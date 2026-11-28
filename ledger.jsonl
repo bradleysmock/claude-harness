@@ -165,3 +165,4 @@
 {"event":"claim","number":91,"slug":"review-until-clean","title":"Review until blockers and majors are resolved, then one verification round","owner":"bradleysmock@gmail.com","branch":"ticket/0091-review-until-clean","ts":"2026-11-28T17:56:20+00:00"}
 {"event":"delivered","number":86,"sha":"64363ec91b20aca9078916e79256d67f968ea112","ts":"2026-11-28T18:42:37+00:00"}
 {"event":"delivered","number":87,"sha":"64363ec91b20aca9078916e79256d67f968ea112","ts":"2026-11-28T18:42:40+00:00"}
+{"event":"delivered","number":88,"sha":"99a3a201f11a4ec9fcebc72c9811253787292795","ts":"2026-11-28T22:29:07+00:00"}
