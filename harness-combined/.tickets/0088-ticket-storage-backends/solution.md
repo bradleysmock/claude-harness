@@ -50,15 +50,15 @@ Only numbered ticket dirs and the three archives are excluded; standards, learni
 | FR-4 | Integration | Remote inspected; hook never asks to push local ledger |
 | FR-5 | Integration | Lifecycle, cancel, abandon; size limit chunking |
 | FR-6 | Unit | Wrong repo, unbound issue, read-only author, lookup failure |
-| FR-7 | Integration | Edited label changes nothing; second clone delivery; failed fetch and lost record block; marker cleared |
+| FR-7 | Integration | Edited label changes nothing; second clone delivery; failed fetch, lost record, digest mismatch block |
 | FR-8 | Integration | Partial publish retry; dirty fetch refusal |
 | FR-9 | Integration | Fake applies create then fails; retry does not duplicate |
 | FR-10 | Integration | Repo with remote: both ledger directions |
-| FR-11 | Integration | Dry run; unknown file refusal; second clone claim and reopen blocked |
-| FR-12 | Integration | Six directions, full file set, abandoned; collisions refused or left; next number fresh |
+| FR-11 | Integration | Dry run; refusal clears marker; second clone claim and reopen blocked |
+| FR-12 | Integration | Six directions, full file set, abandoned; archive never tracked or pushed; next number fresh |
 | FR-13 | Unit | Missing flag; public warning |
 | FR-14 | Integration | Setup choices; watcher refusal |
-| FR-15 | Integration | Stale second clone cannot claim or push after migration; never-migrated repo unaffected |
+| FR-15 | Integration | Stale clone blocked; `--this-clone` leaves a second clone unaffected; failed fetch blocks |
 | NFR-1 | Unit | Argument list, stdin, timeout, second page |
 | NFR-2 | Integration | Existing suite green; batch delivery and autopilot docs unchanged in effect |
 | NFR-3 | Unit | Unfinished mode rejected |

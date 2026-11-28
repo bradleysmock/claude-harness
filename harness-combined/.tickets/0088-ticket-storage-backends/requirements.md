@@ -11,15 +11,15 @@
 4. In `local` mode the harness must never send ticket documents to a remote (files, ledger ref, PR body, review comments, changelog), and delivery must refuse history containing ticket paths; titles, slugs, and lead-approved learnings are the stated exceptions.
 5. In `github` mode each ticket must be one issue (status label, `problem.md` in the body, other documents in marked, chunked comments) with no ticket files committed.
 6. In `github` mode every call must name the repository recorded at setup, and only content from the ledger-bound issue, authored by users with write permission, must be read; a failed permission check, or a known document rejected by this filter, must block.
-7. Status, branch, approval (with approved document digests), markers, dependencies, and verdicts must live in harness control records (never issue text or labels), shared across clones in `github` mode; preflights fetch them and block on a failed fetch or missing record.
+7. Status, branch, approval (with document digests), markers, dependencies, and verdicts must live in harness control records, never issue text or labels; in `github` mode they are shared and preflights block on a failed fetch or missing record; build and delivery halt on digest mismatch.
 8. Publish must be resumable and stop on remote change; fetch must refuse to overwrite unpublished edits and must show remote changes before a build consumes them.
 9. A `gh` or API failure must fail the operation and never change mode; every create must first look up a deterministic hidden marker so retries after lost responses do not duplicate.
 10. Ticket numbers must stay ledger-allocated; `local` mode must use a separate local ref seeded from the shared ledger.
-11. `ticket.py migrate-storage --to MODE` must default to a dry run, require `--apply`, first set a shared-ledger marker that blocks claim and reopen from all clones, then refuse while tickets are in flight, dirty, or hold unrecognized files.
-12. Migration must copy delivered, cancelled, and abandoned tickets with every file; merge local ledger events, refusing duplicate numbers unless `--leave-colliding` keeps those tickets local; verify before removing sources; warn that teammates lose archived files; be re-runnable per clone; and switch last.
+11. `ticket.py migrate-storage --to MODE` must default to a dry run (stating every clone needs this version) and require `--apply`; a project-wide run sets a shared-ledger marker blocking claim and reopen, cleared on refusal or success, then refuses in-flight, dirty, or unrecognized files.
+12. Migration must copy delivered, cancelled, and abandoned tickets with every file, verify before removing sources, merge local ledger events, refuse duplicate numbers unless `--leave-colliding` moves them to a read-only `.tickets/local-archive/` excluded in every mode, be re-runnable, and switch last.
 13. Migration out of `local` must require a confirmation flag, and `github` setup must warn on a public repository.
 14. `/init` must ask for the mode; the autopilot watcher must refuse non-`committed` modes.
-15. A migration must record a mode epoch on the shared ledger, and every claim and every push or remote publish must fetch it and fail when the effective setting disagrees (except `local` tightening).
+15. A project-wide migration must record a mode epoch that claims and pushes fetch, failing on mismatch or failed fetch (except `local` tightening); `--this-clone` migration into or out of the local override must never write the marker or epoch or remove shared state.
 
 ## Non-Functional Requirements
 
