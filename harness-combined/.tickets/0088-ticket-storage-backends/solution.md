@@ -22,25 +22,24 @@ A directory of ticket files stays the working form and persistence becomes a bac
 ## Interface contract
 | Operation | Semantics |
 |-----------|-----------|
-| read, list, read_at(rev) | Network-free; `None` is absent; `StorageReadError` otherwise |
-| claim | Ledger event, branch, worktree, stub, on the backend's ledger ref |
-| ticket_dir | Working copy materialized by claim or fetch |
-| control get/set/delete | Status, markers, approval, dependencies, verdicts, backend bindings |
+| read, list, read_at(rev) | Network-free; `None` is absent; `StorageReadError` otherwise; without git documents, read_at returns current state |
+| claim, ticket_dir | Ledger event, branch, worktree, stub on the backend's ledger ref; working copy materialized by claim or sync |
+| sync, brief | Refresh the working copy; return document text for a model; no-op and plain text in `committed` |
+| control get/set/delete | Status, markers, approval, dependencies, verdicts, bindings; gate findings and spec coverage are written to the ticket dir and lifted at publish |
 | publish(event), fetch | FR-8; either can report "remote changed" and stop |
 | preflight, approve, verify_approval | Called by build and deliver flows; `committed` adds no halt |
-| close_stage, close_finalize, reopen, import_member | FR-9; a backend without git writes stages nothing |
+| close_stage, close_finalize(outcome), reopen, import_member | FR-9; outcome is delivered, cancelled, or abandoned; no git writes means nothing staged |
 | dirty_state, classify_path | Used by commit guard and diff hook |
-| capabilities | `may_publish_documents`, `untrusted_documents`; briefs and PR, review, changelog paths consult them |
+| capabilities | `may_publish_documents`, `untrusted_documents`, behind `may-publish` and `brief` |
+
+## Flow call sites
+| Flows | Calls |
+|-------|-------|
+| problem, requirements, solution, refine, replan, write-spec | sync, brief, publish |
+| build, autopilot, review, critique | sync, preflight build, brief, publish |
+| deliver, batch | sync, preflight deliver, verify-approval per member, may-publish, close |
 
 Migration operations (enumerate, import with outcome, remove, merge ledger) are added by 0089.
-
-## Tech Choices
-
-| Choice | Rationale |
-|--------|-----------|
-| File directory as working form | Gates and validators already work on files |
-| Contract suite with a no-git stub | Fixes the bar before a second backend exists |
-| Ship epoch refusal now | Clones on this version honor later migrations |
 
 ## Test Plan
 
@@ -55,25 +54,25 @@ Migration operations (enumerate, import with outcome, remove, merge ledger) are 
 | FR-7 | Integration | Claim, design, approve, watcher drift, commit guard, coverage sidecar absent, refine marker, smoke revert, post-delivery rebase downgrade, `--pr`, cancel, abandon, reopen with stale remote branch, batch, ledger seeding, dependency cycles |
 | FR-8 | Integration | Rejected push, diverged, unpushed, no upstream, no remote, uncommitted code |
 | FR-9 | Contract | Both phases, failed push between them, member import |
-| FR-10 | Integration | Marker, stale epoch, offline with and without a seen epoch |
+| FR-10 | Integration | Each write op under marker and stale epoch, reopen and cancel included; offline with and without a seen epoch |
 | FR-11 | Unit | CRLF equals LF; document change differs |
+| FR-12 | Content | Each flow contains its calls; `brief` wraps for an untrusted stub |
 | NFR-1 | Integration | Flat and nested; unreadable ledger blocks |
 | NFR-2 | Contract | Stub passes through the CLI without document edits |
 
 ## Tradeoffs
-
+- **Chose files as the working form** (gates already use them) and **a no-git contract stub** to fix the bar early.
+- **Chose shipping epoch refusal now** so clones on this version honor later migrations.
 - **Chose a wider interface now over extending later because**: later extension would mean editing the flows again.
 - **Accepting risk of**: some operations have no real second implementation until 0089 or 0090.
 
 ## Risks
-
 - A missed reader: the allow-list test covers all shipped sources.
 - Prose-only flow steps cannot be characterized: move them into CLI calls first.
 - Content tests to rewrite include 0003, 0033, 0039, 0078, 0081, autopilot-batch docs, and the patch targets in 0056.
 
 ## Implementation Order
-
 1. Precondition: 0086 delivered and this branch rebased onto it.
-2. Inventory readers and writers; shrinking allow-list test; characterization tests.
+2. Inventory; shrinking allow-list test; move prose-only ticket steps into CLI calls unchanged; characterize.
 3. `gitio`, interface, digest, contract suite, committed backend.
 4. CLI verbs; then hooks and gates, readers, documents, keeping tests green at each step.
