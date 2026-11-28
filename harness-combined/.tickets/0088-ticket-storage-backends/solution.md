@@ -12,7 +12,7 @@ A directory of ticket files stays the working form and persistence becomes a bac
 | Component | Responsibility |
 |-----------|----------------|
 | `lib/gitio.py` | Shared git and ledger primitives moved out of `ticket.py` to avoid an import cycle |
-| `lib/storage/base.py` | `Protocol`: claim, import_ticket(number), ticket_dir, read, control get/set, publish, fetch, list, close(outcome), reopen, remove; typed errors |
+| `lib/storage/base.py` | `Protocol`: claim, import_ticket(number), ticket_dir, read, control get/set/delete, publish, fetch, list, close(outcome), reopen, remove; typed errors |
 | `lib/storage/committed.py`, `local.py` | Today's behavior; local variant |
 | `lib/storage/gh.py`, `codec.py`, `trust.py`, `github.py` | Transport, encoding, author permission, composition |
 | `lib/storage/migrate.py` | Plan, claim lock, copy, verify, remove, switch; journal |
@@ -44,20 +44,21 @@ Only numbered ticket dirs and the three archives are excluded; standards, learni
 
 | Requirement | Test Type   | Scenario(s) |
 |-------------|-------------|-------------|
-| FR-1 | Unit | Precedence, loosening ignored with error, vanished setting |
+| FR-1 | Unit | Precedence, vanished setting, override removed with local tickets |
 | FR-2 | Integration | Characterization tests for committed; each reader per mode; read error blocks |
 | FR-3 | Content | Reject literal ticket paths, branch-ref reads, ticket git commands |
 | FR-4 | Integration | Remote inspected; hook never asks to push local ledger |
 | FR-5 | Integration | Lifecycle, cancel, abandon; size limit chunking |
 | FR-6 | Unit | Wrong repo, unbound issue, read-only author, lookup failure |
-| FR-7 | Integration | Edited label changes nothing; second clone delivery; lost record blocks |
+| FR-7 | Integration | Edited label changes nothing; second clone delivery; failed fetch and lost record block; marker cleared |
 | FR-8 | Integration | Partial publish retry; dirty fetch refusal |
 | FR-9 | Integration | Fake applies create then fails; retry does not duplicate |
 | FR-10 | Integration | Repo with remote: both ledger directions |
-| FR-11 | Integration | Dry run; unknown file refusal; second clone claim blocked |
-| FR-12 | Integration | Six directions, full file set, abandoned; next claim number is fresh |
+| FR-11 | Integration | Dry run; unknown file refusal; second clone claim and reopen blocked |
+| FR-12 | Integration | Six directions, full file set, abandoned; collisions refused or left; next number fresh |
 | FR-13 | Unit | Missing flag; public warning |
 | FR-14 | Integration | Setup choices; watcher refusal |
+| FR-15 | Integration | Stale second clone cannot claim or push after migration; never-migrated repo unaffected |
 | NFR-1 | Unit | Argument list, stdin, timeout, second page |
 | NFR-2 | Integration | Existing suite green; batch delivery and autopilot docs unchanged in effect |
 | NFR-3 | Unit | Unfinished mode rejected |
