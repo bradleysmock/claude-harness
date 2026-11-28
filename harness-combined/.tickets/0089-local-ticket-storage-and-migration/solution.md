@@ -11,7 +11,7 @@ Add a `local` backend on the 0088 interface with a push guard, then a migration 
 
 | Component | Responsibility |
 |-----------|----------------|
-| `lib/storage/local.py` | Ticket dirs in the main project dir; no git writes; local archives; ledger `refs/harness/tickets-local` |
+| `lib/storage/local.py` | `.tickets/local/` in the main project dir; no git writes; ledger `refs/harness/tickets-local` |
 | `lib/storage/guard.py` | Range check, plugged into 0088's single push function |
 | `lib/storage/exclude.py` | Write, verify, and remove `info/exclude` entries |
 | `lib/storage/base.py` | Adds enumerate, import with outcome, remove, merge ledger events |
@@ -19,17 +19,17 @@ Add a `local` backend on the 0088 interface with a push guard, then a migration 
 | `lib/settings.py` | Tighten-only override; last-used mode in `.harness/storage.json` |
 | `commands/storage.md`, `init.md`, watcher | Migration, setup, refusal |
 
-Capability `may_publish_documents = false` gives a PR body of number and title only and suppresses review and changelog text. Only numbered dirs, archives, and `local-archive/` are excluded.
+Capability `may_publish_documents = false` gives a PR body of number and title only and suppresses review and changelog text. Only `.tickets/local/` is excluded.
 
 ## Migration order
 | Step | to `local` | to `committed` |
 |------|-----------|----------------|
-| 1 | Lock, marker | Lock, marker |
-| 2 | Copy and verify locally | Copy and verify into the tree |
-| 3 | One `main` commit: remove `completed/`, set mode and epoch; push | One commit: add `completed/`, set mode and epoch; push |
+| 1 | Lock, `main` equals remote, marker, recheck refusals | Same |
+| 2 | Copy `completed/`, ledger-branch archives, and events into local; verify | Commit archives and merged events to the ledger branch; push; verify |
+| 3 | One `main` commit: remove `completed/`, set mode and epoch; push | One commit: add `completed/`, set mode and epoch; push; verify |
 | 4 | Remove ledger-branch archives, write ledger epoch | Write ledger epoch, then remove local sources |
 | 5 | Clear marker | Clear marker |
-A rejected push at step 3 aborts with sources intact; later failures resume from the journal.
+A rejected push at step 3 resets only the migration commit, keeps sources and excludes, and clears the marker; the journal covers a crash between commit and push.
 
 ## Tech Choices
 
@@ -46,15 +46,15 @@ A rejected push at step 3 aborts with sources intact; later failures resume from
 | FR-1 | Unit | Precedence, vanished setting, override removed with local tickets |
 | FR-2 | Integration | Each channel; each reader in `local`; hook never asks to push |
 | FR-3 | Integration | Ticket file forced into history: every push site refuses; git error blocks |
-| FR-4 | Integration | Missing exclude blocks; nested prefix; worktrees |
+| FR-4 | Integration | Missing exclude blocks; nested prefix; worktrees; pull never touches local tickets |
 | FR-5 | Integration | Absent, corrupt, edited, re-approved after refine |
 | FR-6 | Integration | Concurrent claims; shared claims raise the next number |
 | FR-7 | Integration | Dry run; each refusal |
-| FR-8 | Integration | Second clone blocked; interrupted run resumed; confirmed clear |
-| FR-9 | Integration | CRLF and non-UTF-8 files; abandoned; interrupt at each step |
+| FR-8 | Integration | Second clone blocked; resume; `--recover` after each step |
+| FR-9 | Integration | CRLF, non-UTF-8, cancelled, abandoned; rejected push; interrupt at each step |
 | FR-10 | Integration | Refusal; archive never tracked or pushed |
 | FR-11 | Integration | Missing flag; second-clone import with a collision |
-| FR-12 | Integration | Stale clone blocked; `--this-clone` leaves others unaffected |
+| FR-12 | Integration | Stale clone blocked, then adopts in both directions; change without new epoch fails; `--this-clone` isolation |
 | FR-13 | Integration | Setup choices and warnings; watcher refusal |
 | NFR-1 | Integration | 0088 characterization suite green |
 | NFR-2 | Unit | Incomplete backend rejected by setup and migration |
