@@ -26,10 +26,13 @@ from types import ModuleType
 from typing import Callable
 
 # The hook runs as a script from `hooks/`; `lib.worktrees` lives at the plugin
-# root. Only that stdlib-only module is imported — never the gate suite.
+# root. Only stdlib-only modules are imported — never the gate suite.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from lib import worktrees  # noqa: E402  (must follow the sys.path insert above)
+from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    storage,
+    worktrees,
+)
 
 PER_GATE_TIMEOUT_SECONDS = 90
 
@@ -144,38 +147,41 @@ def discover_tickets_to_gate(project_root: Path) -> list[TicketContext]:
     If .tickets/.active names a slug, return only that ticket (if review-ready).
     Otherwise return every review-ready ticket that has a matching worktree.
     """
-    tickets_root = project_root / ".tickets"
-    if not tickets_root.is_dir():
+    # A directory that does not use the harness is left alone: no settings to
+    # check and no git to run.
+    uses_harness = (project_root / ".tickets").is_dir() or (project_root / ".harness.toml").is_file()
+    if not uses_harness:
+        return []
+    backend = storage.get_backend(project_root)
+    if not backend.has_tickets(project_root):
         return []
 
-    active_slug = read_active_slug(tickets_root)
+    active_slug = read_active_slug(project_root / ".tickets")
+    # A status that exists but cannot be read raises (and blocks): it must not
+    # pass for "nothing to gate".
+    refs = [ref for ref in backend.list_refs(project_root) if not ref.completed]
 
     if active_slug is not None:
-        ticket_dir = tickets_root / active_slug
-        if not ticket_dir.is_dir():
-            return []
-        status_file = ticket_dir / "status.md"
-        if not status_file.is_file():
-            return []
-        text = status_file.read_text(encoding="utf-8", errors="replace")
-        if "status: review-ready" not in text:
-            return []
-        worktree_dir = _ticket_worktree(project_root, active_slug)
-        if worktree_dir is None:
-            return []
-        return [TicketContext(ticket_dir=ticket_dir, worktree_dir=worktree_dir)]
+        refs = [ref for ref in refs if ref.slug == active_slug]
 
-    # No active session file: gate all review-ready worktrees.
     results: list[TicketContext] = []
-    for status_file in sorted(tickets_root.glob("*/status.md")):
-        text = status_file.read_text(encoding="utf-8", errors="replace")
-        if "status: review-ready" not in text:
+    for ref in refs:
+        if not _is_review_ready(ref.path):
             continue
-        ticket_slug = status_file.parent.name
-        worktree_dir = _ticket_worktree(project_root, ticket_slug)
+        worktree_dir = _ticket_worktree(project_root, ref.slug)
         if worktree_dir is not None:
-            results.append(TicketContext(ticket_dir=status_file.parent, worktree_dir=worktree_dir))
+            results.append(TicketContext(ticket_dir=ref.path, worktree_dir=worktree_dir))
     return results
+
+
+def _is_review_ready(ticket_dir: Path) -> bool:
+    try:
+        text = (ticket_dir / "status.md").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    except (OSError, UnicodeDecodeError) as exc:
+        raise storage.StorageReadError(f"cannot read {ticket_dir / 'status.md'}: {exc}") from exc
+    return "status: review-ready" in text
 
 
 def _python_project_root(worktree_dir: Path) -> Path:
@@ -486,7 +492,11 @@ def main() -> int:
     project_root_str = payload.get("cwd") or ""
     project_root = Path(project_root_str) if project_root_str else Path.cwd()
 
-    tickets = discover_tickets_to_gate(project_root)
+    try:
+        tickets = discover_tickets_to_gate(project_root)
+    except storage.StorageError as exc:
+        sys.stderr.write(f"stop_full_gate blocked completion — cannot read tickets: {exc}\n")
+        return 2
     if not tickets:
         return 0
 

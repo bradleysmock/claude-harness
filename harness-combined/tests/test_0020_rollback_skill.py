@@ -89,11 +89,11 @@ def test_nfr3_empty_argument_stops() -> None:
 
 def test_fr2_completed_first_then_active() -> None:
     content = _content()
-    assert ".tickets/completed/" in content, "must search the completed status file"
-    assert ".tickets/XXXX-" in content, "must fall back to the active status file"
-    completed_pos = content.find(".tickets/completed/")
-    active_pos = content.find(".tickets/XXXX-*/status.md")
-    assert completed_pos >= 0 and active_pos > completed_pos, \
+    completed_pos = content.find("the `completed` entry `ticket.py dirs` lists for XXXX")
+    active_pos = content.find("**Active fallback:** `ticket ticket-dir XXXX`")
+    assert completed_pos >= 0, "must search the completed status file"
+    assert active_pos >= 0, "must fall back to the active status file"
+    assert active_pos > completed_pos, \
         "completed status file must be searched before the active fallback"
 
 

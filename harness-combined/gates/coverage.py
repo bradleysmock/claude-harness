@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import logging
 import os
 import re
 import shutil
@@ -36,7 +37,10 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from lib import storage
 from lib.models import GateError, GateResult
+
+log = logging.getLogger(__name__)
 
 # ── Error / status codes ──────────────────────────────────────────────────────
 COVERAGE_BELOW_THRESHOLD = "COVERAGE_BELOW_THRESHOLD"
@@ -249,8 +253,14 @@ def _active_ticket_dir(standards_path: Path | str) -> Path | None:
         return None
     if not slug:
         return None
-    ticket_dir = tickets_dir / slug
-    return ticket_dir if ticket_dir.is_dir() else None
+    project = tickets_dir.parent
+    try:
+        ref = storage.get_backend(project).find(project, slug)
+    except storage.StorageError as exc:
+        # No sidecar is written, so the delivery preflight stays closed.
+        log.warning("coverage: cannot resolve ticket %r: %s", slug, exc)
+        return None
+    return None if ref is None else ref.path
 
 
 def _atomic_write_json(path: Path, obj: Any) -> None:

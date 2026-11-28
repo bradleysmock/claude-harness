@@ -13,7 +13,7 @@ Initialize the harness pipeline in the current project.
 ├── craft/        ← craft-polish reports (.harness/craft/<ticket>.json) go here (git-ignored)
 └── checkpoints/  ← task resume state
 .tickets/         ← SDLC ticket directory (active tickets live here)
-.tickets/completed/ ← archived tickets (status: done or cancelled)
+  completed/           ← archived tickets (status: done or cancelled)
 <worktree root>/  ← git worktrees (location chosen in step 4b)
 ```
 
@@ -57,7 +57,7 @@ Ensure each of these entries is present in `.gitignore` (append any that are mis
 .tickets/.ticket.lock # transient ticket-number claim lock
 ```
 
-`.harness/` is machine-local scaffolding and is ignored **wholesale** — so `results/`, `critiques/` (the `/critique` reports), `craft/` (the craft-polish reports), `checkpoints/`, and the `memory.db` failure trail all stay out of git under the same rule; none of them should ever land in a commit. `.tickets/` itself (status.md, problem/requirements/solution.md, NEXT_TICKET, the lead-curated `_standards.md` / `_learnings.md`) **stays tracked** — but for an in-flight ticket the dir lives only on its feature branch; a delivered ticket reaches `main` under `.tickets/completed/<slug>/` via the delivery squash (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Only the `.harness/` tree and the two transient `.tickets/` sentinels above are ignored. `.tickets/completed/` is also tracked — delivered tickets are committed to git just like the code that shipped them.
+`.harness/` is machine-local scaffolding and is ignored **wholesale** — so `results/`, `critiques/` (the `/critique` reports), `craft/` (the craft-polish reports), `checkpoints/`, and the `memory.db` failure trail all stay out of git under the same rule; none of them should ever land in a commit. `.tickets/` itself (status.md, problem/requirements/solution.md, NEXT_TICKET, the lead-curated `_standards.md` / `_learnings.md`) **stays tracked** — but for an in-flight ticket the dir lives only on its feature branch; a delivered ticket reaches `main` in the `completed/` archive via the delivery squash (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Only the `.harness/` tree and the two transient `.tickets/` sentinels above are ignored. The `completed/` archive is also tracked — delivered tickets are committed to git just like the code that shipped them.
 
 ### 4a — Bootstrap the `harness-tickets` coordination branch
 
@@ -67,7 +67,7 @@ Ticket-number allocation and the coarse lifecycle log live on a dedicated orphan
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" ensure-branch --push
 ```
 
-This creates the orphan branch with an empty ledger and pushes it to `origin` (when a remote exists). If you are adopting the harness on a repo that already has `.tickets/*` and `.tickets/completed/*` from the pre-ledger model, seed the ledger once with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" migrate --push` (idempotent — it emits a `claim` per existing ticket and a terminal event per completed one, then continues numbering without collision).
+This creates the orphan branch with an empty ledger and pushes it to `origin` (when a remote exists). If you are adopting the harness on a repo that already has ticket directories from the pre-ledger model, seed the ledger once with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" migrate --push` (idempotent — it emits a `claim` per existing ticket and a terminal event per completed one, then continues numbering without collision).
 
 ### 4b — Choose where worktrees live
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from lib import settings, ticket, worktrees
+from lib import gitio, settings, ticket, worktrees
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -38,7 +38,9 @@ def _setting(project: Path, value: str, local: bool = False) -> None:
 
 
 def _ledger(project: Path) -> list[dict]:
-    return ticket.ledger_read(project)
+    # Read below the storage layer: a malformed settings file now blocks it too
+    # (ticket 0088 NFR-1), and this helper must see the ledger regardless.
+    return gitio.ledger_read(project)
 
 
 # ── FR-1 settings ──────────────────────────────────────────────────────────
@@ -564,9 +566,7 @@ def test_documents_use_the_project_dir_where_tickets_live() -> None:
     batch = (_ROOT / "context/flows/autopilot-batch.md").read_text(encoding="utf-8")
     assert "run from that member's project dir" in batch
     gate = (_ROOT / "commands/gate.md").read_text(encoding="utf-8")
-    assert 'Path("<project>") / ".tickets/XXXX-<slug>/gate-findings.md"' in gate or (
-        'project / ".tickets/XXXX-<slug>/gate-findings.md"' in gate
-    )
+    assert 'Path("<ticket-dir>") / "gate-findings.md"' in gate
 
 
 def test_deliver_rebase_step_resolves_each_other_ticket() -> None:

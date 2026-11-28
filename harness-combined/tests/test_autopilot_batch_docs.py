@@ -40,7 +40,7 @@ def test_batch_flow_uses_one_integration_worktree() -> None:
 
 def test_batch_flow_imports_member_design_artifacts() -> None:
     c = read("context/flows/autopilot-batch.md")
-    assert "checkout ticket/XXXX-<slug> -- .tickets/XXXX-<slug>/" in c
+    assert "import-member XXXX-<slug> ticket/XXXX-<slug>" in c
 
 
 def test_batch_flow_delivers_via_helper_one_push() -> None:

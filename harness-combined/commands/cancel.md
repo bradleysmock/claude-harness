@@ -1,5 +1,7 @@
 
 > `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
 
 Cancel an in-flight ticket: removes the worktree, deletes the branch, appends a `cancelled` lifecycle event to the `harness-tickets` ledger, and archives the ticket docs **onto `harness-tickets`** (under `cancelled/XXXX-<slug>/`). This path is **main-free** — a cancelled ticket never merged, so nothing about it lands on `main`. Safe to run at any stage before merge.
 
@@ -11,7 +13,7 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
 
 ## Steps
 
-1. **Read the live `status.md`** for the resolved ticket from its worktree (`<project>/.tickets/XXXX-<slug>/status.md`). Extract:
+1. **Read the live `status.md`** for the resolved ticket from its worktree (`<ticket-dir>/status.md`). Extract:
    - `status` — must not be `done` or `cancelled` (nor `abandoned`). If it is, tell the lead and stop.
    - `branch` — the branch name (e.g. `ticket/XXXX-<slug>`)
    - `ticket` — the four-digit number

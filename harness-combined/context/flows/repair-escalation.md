@@ -1,8 +1,10 @@
 # Flow: repair-escalation
 
 > `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
 
-Entered when BLOCKER/MAJOR findings remain after `MAX_REPAIR_ATTEMPTS` in the post-build critic loop. The worktree exists at `<worktree>`, `gate-findings.md` is current at `.tickets/XXXX-slug/gate-findings.md`, and the latest critic report is in context.
+Entered when BLOCKER/MAJOR findings remain after `MAX_REPAIR_ATTEMPTS` in the post-build critic loop. The worktree exists at `<worktree>`, `gate-findings.md` is current at `<ticket-dir>/gate-findings.md`, and the latest critic report is in context.
 
 This flow returns one of two signals to the caller:
 - **succeeded**: all BLOCKER/MAJOR findings cleared (ticket status remains `review-ready` — unchanged by this flow)
@@ -20,7 +22,7 @@ Spawn a `claude` subagent (fresh context, read-only — it must not write or edi
 > - The failing spec file(s): [list paths from `.harness/specs/` or `.harness/tasks/`]
 > - The current implementation: [`<project>/<target_file>`]
 > - The current tests: [`<project>/tests/`]
-> - Gate findings: `.tickets/XXXX-slug/gate-findings.md`
+> - Gate findings: `<ticket-dir>/gate-findings.md`
 > - BLOCKER/MAJOR findings from the latest critic report: [paste them verbatim]
 >
 > Produce exactly three things:

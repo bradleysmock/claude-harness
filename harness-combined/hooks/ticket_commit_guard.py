@@ -14,16 +14,20 @@ cwd is the main root or inside a worktree — and scans `.tickets/` in each. A t
 dir that is simply absent on `main` (a branch-only ticket) is never flagged: each
 checkout's own `git status` only reports files present in that checkout.
 
-No-op when git is unavailable or no checkout has a `.tickets/` directory.
+No-op when git is unavailable or no checkout has a ticket directory.
 """
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+# The hook runs as a script from `hooks/`; `lib` lives at the plugin root.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lib import storage  # noqa: E402  (must follow the sys.path insert above)
 
 IGNORED = {".tickets/.ticket.lock", ".tickets/.active"}
 # Rename-verify steal temps (ticket 0056): transient, almost always removed
@@ -33,9 +37,6 @@ IGNORED_STALE_PREFIX = ".tickets/.ticket.lock.stale-"
 # The coordination branch (the design's ".harness-tickets"; git ref names cannot
 # begin with a dot, so the on-disk branch drops the leading dot).
 TICKETS_BRANCH = "harness-tickets"
-# In-flight ticket dir: `.tickets/XXXX-<slug>/...`, but NOT `.tickets/completed/...`.
-_INFLIGHT_TICKET_RE = re.compile(r"^\.tickets/\d{4}-[^/]+/")
-
 
 def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -85,19 +86,12 @@ def is_tickets_branch_merge(source_ref: str) -> bool:
 
 
 def staged_inflight_ticket_dirs(project_root: Path) -> list[str]:
-    """Staged (index) paths under an in-flight `.tickets/XXXX-<slug>/` dir on the
-    current branch — `completed/` is allowed, an in-flight dir on a `main` commit
-    is not (Option 1: only delivered ticket docs reach `main`)."""
+    """Staged (index) paths under an in-flight ticket directory on the current
+    branch — archived tickets are allowed, an in-flight one on a `main` commit is
+    not (only delivered ticket docs reach `main`)."""
     if shutil.which("git") is None:
         return []
-    proc = _run(project_root, "diff", "--cached", "--name-only", "--", ".tickets/")
-    if proc.returncode != 0:
-        return []
-    return [
-        line.strip()
-        for line in proc.stdout.splitlines()
-        if line.strip() and _INFLIGHT_TICKET_RE.match(line.strip())
-    ]
+    return storage.get_backend(project_root).staged_inflight(project_root)
 
 
 def _checkout_roots(start: Path) -> list[Path]:
@@ -141,26 +135,16 @@ def dirty_ticket_files(project_root: Path) -> list[str]:
     if not roots:
         return []
     main_root = roots[0]
+    backend = storage.get_backend(main_root)
     dirty: list[str] = []
     for root in roots:
-        if not (root / ".tickets").is_dir():
-            continue
-        proc = subprocess.run(
-            ["git", "-C", str(root), "status", "--porcelain", "--", ".tickets/"],
-            capture_output=True, text=True, check=False,
-        )
-        if proc.returncode != 0:
-            continue
-        for line in proc.stdout.splitlines():
-            if not line.strip():
-                continue
-            path = line[3:].strip()  # strip the 2-char status code + space
-            if " -> " in path:  # rename: keep the destination path
-                path = path.rsplit(" -> ", 1)[1]
+        if not root.is_dir():
+            continue  # a prunable worktree has nothing to commit
+        for path in backend.dirty_state(root):
             if path in IGNORED or path.startswith(IGNORED_STALE_PREFIX):
                 continue
             # Prefix worktree findings so the lead can tell which checkout they
-            # are in; main-root findings keep their bare `.tickets/...` path.
+            # are in; main-root findings keep their bare path.
             if root == main_root:
                 dirty.append(path)
             else:
@@ -172,14 +156,27 @@ def dirty_ticket_files(project_root: Path) -> list[str]:
     return dirty
 
 
+def _uses_harness(project_root: Path) -> bool:
+    """Whether any checkout here holds tickets or harness settings."""
+    roots = [project_root, *(_checkout_roots(project_root) if shutil.which("git") else [])]
+    return any((r / ".tickets").is_dir() or (r / ".harness.toml").is_file() for r in roots)
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
     except json.JSONDecodeError:
         payload = {}
     project_root = Path(payload.get("cwd") or Path.cwd())
-    dirty = dirty_ticket_files(project_root)
-    unpushed = unpushed_ledger_commits(project_root)
+    if not _uses_harness(project_root):
+        return 0  # not a harness project: nothing to check
+    try:
+        storage.check_config(project_root)
+        dirty = dirty_ticket_files(project_root)
+        unpushed = unpushed_ledger_commits(project_root)
+    except storage.StorageError as exc:
+        sys.stderr.write(f"ticket_commit_guard blocked completion — {exc}\n")
+        return 2
     if not dirty and not unpushed:
         return 0
     if dirty:
@@ -187,7 +184,7 @@ def main() -> int:
             "ticket_commit_guard blocked completion — uncommitted ticket metadata:\n\n"
             + "\n".join(f"  {p}" for p in dirty)
             + "\n\nCommit each ticket's metadata before ending the turn "
-            "(use `ticket set-status <id> <status>` or a scoped `git add .tickets/<id>/`).\n"
+            "(use `ticket set-status <id> <status>` or `ticket publish <id> --message ...`).\n"
         )
     if unpushed:
         sys.stderr.write(

@@ -33,6 +33,14 @@ class SettingsError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class TicketSettings:
+    """`[tickets]` from the committed `.harness.toml`."""
+
+    storage: str = "committed"
+    epoch: str | None = None
+
+
+@dataclass(frozen=True)
 class StandardsEntry:
     """One `[[standards]]` mapping: a project-relative folder and its documents."""
 
@@ -49,6 +57,8 @@ def _parse(text: str, path: Path) -> dict[str, Any]:
 
 def _read(path: Path) -> str:
     try:
+        if not path.exists():
+            return ""
         return path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return ""
@@ -62,6 +72,28 @@ def read_table(path: Path, name: str) -> dict[str, Any]:
     if not isinstance(table, dict):
         raise SettingsError(f"malformed settings file {path}: [{name}] is not a table")
     return table
+
+
+def load_ticket_settings(project_dir: Path) -> TicketSettings:
+    """The ticket storage choice. Only the committed file may make it: any
+    `[tickets]` key in the per-clone override is an error."""
+    local = project_dir / LOCAL_SETTINGS_FILE
+    if read_table(local, "tickets"):
+        raise SettingsError(f"{local}: [tickets] may only be set in {SETTINGS_FILE}")
+    path = project_dir / SETTINGS_FILE
+    table = read_table(path, "tickets")
+    unknown = set(table) - {"storage", "epoch"}
+    if unknown:
+        raise SettingsError(f"{path}: unknown [tickets] key(s): {sorted(unknown)}")
+    for key, value in table.items():
+        allowed = (str,) if key == "storage" else (str, int)
+        if isinstance(value, bool) or not isinstance(value, allowed) or value == "":
+            raise SettingsError(f"malformed settings file {path}: tickets.{key} is not valid")
+    epoch = table.get("epoch")
+    return TicketSettings(
+        storage=table.get("storage", "committed"),
+        epoch=None if epoch is None else str(epoch),
+    )
 
 
 def load_worktree_dir(project_dir: Path, *, use_local: bool = True) -> str | None:

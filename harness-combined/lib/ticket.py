@@ -11,11 +11,9 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
-import tempfile
 import time
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 
 # `bin/` and the command documents run this file as a script, where sys.path[0]
@@ -24,25 +22,20 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    gitio,
     settings,
+    storage,
+    ticket_cli,
     worktrees,
 )
+from lib.gitio import (  # noqa: E402  (same)
+    TICKETS_BRANCH,
+    git,
+)
+from lib.storage import layout  # noqa: E402  (same)
+from lib.storage.base import InvalidIdentifier, check_ident  # noqa: E402  (same)
 
-# ── harness-tickets coordination branch ────────────────────────────────────
-# Ticket-number allocation and the coarse lifecycle log live on a dedicated
-# orphan branch, never merged into `main`. `ledger.jsonl` is append-only, one
-# JSON object per line; the next number is derived as max(claim.number)+1.
-# origin's ref is the arbiter, so every mutation commits AND pushes before
-# returning (§1a push invariant).
-#
-# NB: the design names this branch ".harness-tickets", but a git ref component
-# may not begin with a dot (`git check-ref-format` rejects `refs/heads/.harness-
-# tickets`), so the on-disk branch drops the leading dot: `harness-tickets`.
-TICKETS_BRANCH = "harness-tickets"
-LEDGER_FILE = "ledger.jsonl"
-# Explicit refspec so `refs/remotes/origin/harness-tickets` is created/synced
-# even on repos whose remote has no configured fetch refspec (`git remote add`).
-_LEDGER_REFSPEC = f"+refs/heads/{TICKETS_BRANCH}:refs/remotes/origin/{TICKETS_BRANCH}"
+LEDGER_FILE = gitio.LEDGER_FILE
 
 # ── local same-machine claim lock (.tickets/.ticket.lock) ──────────────────
 # Guards `claim()`'s number-scan-through-branch-creation critical section
@@ -59,9 +52,13 @@ _LOCK_MAX_ITERATIONS = 25
 def find_tickets_root(start: Path) -> Path:
     cur = start.resolve()
     for candidate in (cur, *cur.parents):
-        if (candidate / ".tickets").is_dir():
-            return candidate / ".tickets"
+        if layout.tickets_root(candidate).is_dir():
+            return layout.tickets_root(candidate)
     raise FileNotFoundError(f"no .tickets/ found at or above {start}")
+
+
+def _backend(repo: Path) -> storage.TicketStorage:
+    return storage.get_backend(repo)
 
 
 def _ticket_number(dir_name: str) -> int | None:
@@ -69,31 +66,8 @@ def _ticket_number(dir_name: str) -> int | None:
     return int(head) if head.isdigit() else None
 
 
-def _scan_ticket_numbers(tickets_root: Path) -> list[int]:
-    """Ticket numbers found by scanning `.tickets/*` and `.tickets/completed/*`.
-
-    This is the *old* number source. It survives only to seed the ledger during
-    one-time migration (`migrate`); live number allocation now derives from the
-    ledger (`next_number`)."""
-    numbers: list[int] = []
-    for base in (tickets_root, tickets_root / "completed"):
-        if not base.is_dir():
-            continue
-        for child in base.iterdir():
-            if not child.is_dir():
-                continue
-            n = _ticket_number(child.name)
-            if n is not None:
-                numbers.append(n)
-    return numbers
-
-
 def next_number(repo: Path) -> int:
-    """Next ticket number = max(claim.number in ledger) + 1.
-
-    Reads `.harness-tickets:ledger.jsonl` (origin's ref when a remote exists,
-    else the local ref), never the `.tickets/*` working tree. An absent ledger
-    means no ticket has ever been claimed here → 1."""
+    """Next ticket number = max(claim.number in ledger) + 1; 1 with no ledger."""
     return _next_number(ledger_read(repo))
 
 
@@ -101,53 +75,8 @@ def format_number(n: int) -> str:
     return f"{n:04d}"
 
 
-def _parse_status_lines(text: str) -> dict[str, str]:
-    result: dict[str, str] = {}
-    for line in text.splitlines():
-        if ":" in line:
-            key, _, value = line.partition(":")
-            result[key.strip()] = value.strip()
-    return result
-
-
 def parse_status(status_md: Path) -> dict[str, str]:
-    return _parse_status_lines(status_md.read_text(encoding="utf-8"))
-
-
-def git(
-    repo: Path,
-    *args: str,
-    check: bool = True,
-    input: str | None = None,
-    env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
-    run_env = None
-    if env is not None:
-        run_env = {**os.environ, **env}
-    proc = subprocess.run(
-        ["git", "-C", str(repo), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-        input=input,
-        env=run_env,
-    )
-    if check and proc.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
-    return proc
-
-
-def _commit(repo: Path, subject: str, *extra: str) -> None:
-    """Make a commit with GPG signing disabled.
-
-    Every commit this helper makes — the claim stub, status transitions, the
-    reopen restore, and the delivery squash — is harness bookkeeping the ticket
-    contract never signs. Disabling the signature (`-c commit.gpgsign=false`,
-    a per-invocation override that never touches the repo's config) keeps these
-    commits cheap and avoids hammering a per-commit signing hook under the far
-    higher commit volume the ledger model introduces. (Ledger writes themselves
-    use `commit-tree` plumbing, which is unsigned and worktree-free.)"""
-    git(repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", subject, *extra)
+    return layout.parse_fields(status_md.read_text(encoding="utf-8"))
 
 
 def owner(repo: Path) -> str:
@@ -156,98 +85,15 @@ def owner(repo: Path) -> str:
 
 
 def resolve_ticket_dir(tickets_root: Path, ident: str) -> Path:
-    for base in (tickets_root, tickets_root / "completed"):
-        if not base.is_dir():
-            continue
-        matches = sorted(p for p in base.glob(f"{ident}*") if p.is_dir())
-        if len(matches) == 1:
-            return matches[0]
-        if len(matches) > 1:
-            raise RuntimeError(f"ambiguous ticket id {ident!r}: {[m.name for m in matches]}")
-    raise FileNotFoundError(f"no ticket directory for {ident!r}")
-
-
-def _rewrite_field(text: str, key: str, value: str) -> str:
-    lines = text.splitlines()
-    found = False
-    for i, line in enumerate(lines):
-        if line.startswith(f"{key}:"):
-            lines[i] = f"{key}: {value}"
-            found = True
-            break
-    if not found:
-        lines.append(f"{key}: {value}")
-    return "\n".join(lines) + "\n"
+    project = tickets_root.parent
+    ref = _backend(project).find(project, ident)
+    if ref is None:
+        raise FileNotFoundError(f"no ticket directory for {ident!r}")
+    return ref.path
 
 
 def set_status(repo: Path, ident: str, new_status: str, *, push: bool = False) -> str:
-    tickets_root = repo / ".tickets"
-    ticket_dir = resolve_ticket_dir(tickets_root, ident)
-    status_md = ticket_dir / "status.md"
-    text = status_md.read_text(encoding="utf-8")
-    text = _rewrite_field(text, "status", new_status)
-    text = _rewrite_field(text, "updated", date.today().isoformat())
-    status_md.write_text(text, encoding="utf-8")
-
-    number = parse_status(status_md).get("ticket", ident)
-    rel = ticket_dir.relative_to(repo)
-    git(repo, "add", "--", str(rel))
-    subject = f"chore(ticket): {number} → {new_status}"
-    _commit(repo, subject)
-    if push:
-        _push_current_branch(repo)
-    return subject
-
-
-def _has_remote(repo: Path) -> bool:
-    return bool(git(repo, "remote", check=False).stdout.strip())
-
-
-def _push_current_branch(repo: Path) -> bool:
-    """Push HEAD's branch and report whether it is safe to proceed.
-
-    Branch-only ticket states live on a worktree branch with no upstream yet —
-    fall back to `push -u origin <branch>` so the first transition publishes the
-    branch. Returns True when there is nothing to publish (no remote — local-only
-    is expected) or the push succeeded; False only when a remote exists but the
-    push was rejected, so destructive callers (delivery cleanup) can stop."""
-    if not _has_remote(repo):
-        return True
-    proc = git(repo, "push", check=False)
-    if proc.returncode == 0:
-        return True
-    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD", check=False).stdout.strip()
-    if branch and branch != "HEAD":
-        return git(repo, "push", "-u", "origin", branch, check=False).returncode == 0
-    return False
-
-
-# ── ledger access layer (.harness-tickets) ─────────────────────────────────
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _parse_ledger(text: str) -> list[dict]:
-    """Parse `ledger.jsonl` text into a list of event dicts. Blank and
-    unparseable lines are skipped (append-only tolerance)."""
-    records: list[dict] = []
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            obj = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(obj, dict):
-            records.append(obj)
-    return records
-
-
-def _dump_line(event: dict) -> str:
-    """Serialize one ledger event to a single compact JSONL line."""
-    return json.dumps(event, separators=(",", ":")) + "\n"
+    return _backend(repo).set_status(repo, ident, new_status, push=push)
 
 
 def _next_number(records: list[dict]) -> int:
@@ -259,158 +105,19 @@ def _next_number(records: list[dict]) -> int:
     return (max(claims) + 1) if claims else 1
 
 
-def _ledger_ref(repo: Path, remote: bool) -> str | None:
-    """The ref to read the ledger from: origin's when a remote exists (it is the
-    arbiter), else the local orphan branch. Returns None if neither exists."""
-    candidates = (
-        [f"origin/{TICKETS_BRANCH}", TICKETS_BRANCH]
-        if remote
-        else [TICKETS_BRANCH]
-    )
-    for ref in candidates:
-        if git(repo, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0:
-            return ref
-    return None
-
-
-def _show_ledger_text(repo: Path, ref: str) -> str:
-    proc = git(repo, "show", f"{ref}:{LEDGER_FILE}", check=False)
-    return proc.stdout if proc.returncode == 0 else ""
-
+# ── ledger (the backend owns where it lives) ───────────────────────────────
 
 def ledger_read(repo: Path) -> list[dict]:
-    """All ledger events, freshest known source. Does not fetch — callers that
-    need the newest origin state fetch first (the txn helper does)."""
-    remote = _has_remote(repo)
-    ref = _ledger_ref(repo, remote)
-    if ref is None:
-        return []
-    return _parse_ledger(_show_ledger_text(repo, ref))
-
-
-def _create_orphan_ledger(repo: Path, remote: bool) -> None:
-    """Create the orphan `.harness-tickets` branch with an empty `ledger.jsonl`
-    via plumbing (no working-tree disturbance). When a remote exists the branch
-    is created on origin (first-writer-wins — a rejected push means a concurrent
-    writer created it first, so we just re-fetch)."""
-    blob = git(repo, "hash-object", "-w", "--stdin", input="").stdout.strip()
-    tree = git(repo, "mktree", input=f"100644 blob {blob}\t{LEDGER_FILE}\n").stdout.strip()
-    commit = git(
-        repo, "commit-tree", tree, "-m", "chore(harness-tickets): initialize ledger"
-    ).stdout.strip()
-    if remote:
-        push = git(
-            repo, "push", "origin", f"{commit}:refs/heads/{TICKETS_BRANCH}", check=False
-        )
-        git(repo, "fetch", "origin", _LEDGER_REFSPEC, check=False)
-        _ = push  # a rejected push is fine: the fetch above adopts the winner
-    else:
-        git(repo, "update-ref", f"refs/heads/{TICKETS_BRANCH}", commit)
+    """All ledger events, freshest known source. Does not fetch."""
+    return _backend(repo).ledger_read(repo)
 
 
 def ensure_tickets_branch(repo: Path, *, push: bool = True) -> None:
-    """Guarantee the `.harness-tickets` orphan branch exists (bootstrap).
-
-    Fetches origin's ref when a remote exists; creates the orphan (empty ledger)
-    if absent. Idempotent — the `/init` bootstrap and every ticket op call it."""
-    remote = push and _has_remote(repo)
-    if remote:
-        git(repo, "fetch", "origin", _LEDGER_REFSPEC, check=False)
-    if _ledger_ref(repo, remote) is None:
-        _create_orphan_ledger(repo, remote)
-
-
-def _build_tree(repo: Path, base_sha: str, file_updates: dict[str, str]) -> str:
-    """Build a new tree from `base_sha`'s tree with `file_updates` (repo-relative
-    path → text content) added/replaced, using a throwaway index — no worktree,
-    no checkout, no working-tree disturbance. Returns the new tree SHA."""
-    index = Path(tempfile.mkdtemp(prefix="harness-tickets-idx-")) / "index"
-    env = {"GIT_INDEX_FILE": str(index)}
-    try:
-        git(repo, "read-tree", base_sha, env=env)
-        for path, content in file_updates.items():
-            blob = git(repo, "hash-object", "-w", "--stdin", input=content).stdout.strip()
-            git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
-        return git(repo, "write-tree", env=env).stdout.strip()
-    finally:
-        if index.exists():
-            index.unlink()
-        index.parent.rmdir()
-
-
-def _tickets_txn(repo: Path, mutate, *, push: bool = True, max_retries: int = 5):
-    """Run a mutation against the `harness-tickets` tree and publish it, honoring
-    the §1a push invariant — via git **plumbing** (no worktree, no checkout, no
-    signed commit), so the ledger's high write volume never hammers a per-commit
-    signing hook or worktree admin.
-
-    `mutate(records) -> (file_updates, result, subject)` returns the repo-relative
-    files to add/replace on the coordination tree (append `ledger.jsonl`, snapshot
-    ticket docs) or an empty/None `file_updates` for an idempotent no-op. It is
-    re-invoked on every retry against the *newer* ledger, so a `claim` renumbers
-    on a rejected push while an idempotent event simply re-applies on top."""
-    remote = push and _has_remote(repo)
-    delay = 0.02
-    for _attempt in range(max_retries + 1):
-        if remote:
-            git(repo, "fetch", "origin", _LEDGER_REFSPEC, check=False)
-        if _ledger_ref(repo, remote) is None:
-            _create_orphan_ledger(repo, remote)
-            if remote:
-                git(repo, "fetch", "origin", _LEDGER_REFSPEC, check=False)
-        base_ref = _ledger_ref(repo, remote)
-        if base_ref is None:
-            raise RuntimeError("_tickets_txn: harness-tickets ref unavailable")
-        base_sha = git(repo, "rev-parse", base_ref).stdout.strip()
-        records = _parse_ledger(_show_ledger_text(repo, base_ref))
-        file_updates, result, subject = mutate(records)
-        if not file_updates:
-            return result  # idempotent no-op — nothing to write or push
-        tree = _build_tree(repo, base_sha, file_updates)
-        new_sha = git(
-            repo, "commit-tree", tree, "-p", base_sha, "-m", subject
-        ).stdout.strip()
-        if not remote:
-            git(repo, "update-ref", f"refs/heads/{TICKETS_BRANCH}", new_sha)
-            return result
-        pushed = git(
-            repo, "push", "origin", f"{new_sha}:refs/heads/{TICKETS_BRANCH}", check=False
-        )
-        if pushed.returncode == 0:
-            git(repo, "fetch", "origin", _LEDGER_REFSPEC, check=False)  # sync tracking ref
-            return result
-        # Rejected: a concurrent writer advanced origin/harness-tickets first.
-        # Re-fetch and re-run mutate (claim renumbers; other events re-apply).
-        time.sleep(delay)
-        delay = min(delay * 2, 0.5)
-    raise RuntimeError(f"_tickets_txn exhausted {max_retries} retries")
+    _backend(repo).ensure_ledger(repo, push=push)
 
 
 def ledger_append(repo: Path, build, *, push: bool = True, max_retries: int = 5):
-    """Append events to the ledger and publish, honoring the §1a push invariant.
-
-    `build(records)` returns `(events_to_append, result)`; re-invoked on every
-    retry against the *newer* ledger. Empty `events_to_append` short-circuits."""
-
-    def mutate(records: list[dict]):
-        events, result = build(records)
-        if not events:
-            return None, result, ""
-        # Every ledger line was written by `_dump_line`, so re-serializing the
-        # parsed records reproduces the existing bytes; append the new events.
-        new_text = "".join(_dump_line(r) for r in records + events)
-        return {LEDGER_FILE: new_text}, result, _ledger_subject(events)
-
-    return _tickets_txn(repo, mutate, push=push, max_retries=max_retries)
-
-
-def _ledger_subject(events: list[dict]) -> str:
-    head = events[0]
-    event = head.get("event", "event")
-    number = head.get("number")
-    if isinstance(number, int):
-        return f"chore(harness-tickets): {event} {format_number(number)}"
-    return f"chore(harness-tickets): {event}"
+    return _backend(repo).ledger_append(repo, build, push=push, max_retries=max_retries)
 
 
 def _project_offset(repo: Path) -> Path:
@@ -437,53 +144,30 @@ def _project_offset(repo: Path) -> Path:
 
 
 def _join_ticket_dir(worktree: Path, offset: Path, slug: str) -> Path:
-    """Pure join formula behind `_worktree_ticket_dir` — split out so a caller
-    that already holds a precomputed `offset` (e.g. `list_tickets`'s per-ticket
-    loop, which hoists `_project_offset` once for NFR-2) can reuse the exact
-    same join logic without re-invoking `_project_offset` per ticket."""
-    return worktree / offset / ".tickets" / slug
+    """`slug`'s directory inside `worktree` for a precomputed project `offset`
+    (`list_tickets` hoists the offset once, NFR-2)."""
+    return layout.join_ticket_dir(worktree, offset, slug)
 
 
 def _worktree_ticket_dir(repo: Path, worktree: Path, slug: str) -> Path:
-    """The corrected, nesting-aware `.tickets/<slug>` dir inside `worktree` —
-    the single join point every call site goes through: either directly (a
-    one-off lookup), or via `_join_ticket_dir` with a hoisted `offset` (a
-    per-ticket loop)."""
     return _join_ticket_dir(worktree, _project_offset(repo), slug)
 
 
-def _write_stub(ticket_dir: Path, number_str: str, slug: str, title: str, who: str) -> None:
-    ticket_dir.mkdir(parents=True, exist_ok=True)
-    (ticket_dir / "status.md").write_text(
+def _stub_text(number_str: str, slug: str, title: str, who: str) -> str:
+    return (
         f"status: claimed\nticket: {number_str}\ntitle: {title}\n"
         f"branch: ticket/{number_str}-{slug}\nowner: {who}\n"
-        f"source: local\nexternal_id:\nupdated: {date.today().isoformat()}\n",
-        encoding="utf-8",
+        f"source: local\nexternal_id:\nupdated: {date.today().isoformat()}\n"
     )
 
 
 def _create_branch_and_worktree(
     repo: Path, full_slug: str, slug: str, title: str, who: str, *, push: bool
 ) -> None:
-    """Create branch ticket/<full_slug>, its worktree (see `lib.worktrees`), and
-    the `status: claimed` stub — all ON THE BRANCH, never on `main`.
-
-    Called only AFTER the winning ledger claim push (create-after-push), so a
-    renumber-on-reject never leaves an orphaned branch or worktree behind.
-    Best-effort and idempotent: an existing branch (resume) is left as-is, and a
-    stub already committed on the branch is not rewritten."""
-    branch = f"ticket/{full_slug}"
-    worktree = worktrees.create(repo, branch, "HEAD")
-    ticket_dir = _worktree_ticket_dir(repo, worktree, full_slug)
-    if (ticket_dir / "status.md").exists():
-        return  # stub already present on the branch (resume)
-    number_str = full_slug[:4]
-    _write_stub(ticket_dir, number_str, slug, title, who)
-    pathspec = ticket_dir.relative_to(worktree).as_posix() + "/"
-    git(worktree, "add", "--", pathspec)
-    _commit(worktree, f"chore(ticket): {number_str} claim")
-    if push and _has_remote(repo):
-        _push_current_branch(worktree)
+    """Called only AFTER the winning ledger claim push (create-after-push), so a
+    renumber-on-reject never orphans a branch. Idempotent."""
+    stub = _stub_text(full_slug[:4], slug, title, who)
+    _backend(repo).materialize_claim(repo, full_slug, stub, push=push)
 
 
 def _lock_path(tickets_root: Path) -> Path:
@@ -684,11 +368,14 @@ def claim(repo: Path, slug: str, title: str, *, push: bool = False, max_retries:
     Raises `_LockOwnershipLost` if a heartbeat during a retry/renumber iteration
     detects that a successor has stolen `.tickets/.ticket.lock` — this aborts
     before any ledger write, fail-closed against a lost double-claim guard."""
+    check_ident(f"0000-{slug}")  # the slug becomes a path and a branch name
+    if "\n" in title or "\r" in title:
+        raise InvalidIdentifier("a ticket title must be one line")
     who = owner(repo)
     worktrees.relative_root(repo)  # a bad worktree setting fails before any ledger write
     ensure_tickets_branch(repo, push=push)
 
-    tickets_root = repo / ".tickets"
+    tickets_root = layout.tickets_root(repo)
     _acquire_ticket_lock(tickets_root)
     lock_owned = True
 
@@ -710,7 +397,7 @@ def claim(repo: Path, slug: str, title: str, *, push: bool = False, max_retries:
             "title": title,
             "owner": who,
             "branch": f"ticket/{full}",
-            "ts": _now(),
+            "ts": gitio.now(),
         }
         return [event], full
 
@@ -725,30 +412,8 @@ def claim(repo: Path, slug: str, title: str, *, push: bool = False, max_retries:
 
 
 def _fold_archive(repo: Path, slug: str) -> None:
-    """Fold a staged ticket dir into the pending delivery commit.
-
-    OS-mv the (staged) `.tickets/<slug>/` into `completed/`, rewrite its status →
-    `done`, delete any `refine-touched.md` marker, then clear the staged old path
-    and stage the archived one. Mirrors the archive pattern (OS mv + `git rm
-    --cached` + `git add`) — never `git mv`, which is unsound against the index a
-    `merge --squash` / `cherry-pick -n` leaves. The code changes already staged by
-    the caller remain staged. Idempotent: a ticket already archived (dst present,
-    src gone) is left as-is."""
-    completed = repo / ".tickets" / "completed"
-    completed.mkdir(parents=True, exist_ok=True)
-    src = repo / ".tickets" / slug
-    dst = completed / slug
-    if src.is_dir() and not dst.exists():
-        src.rename(dst)
-    status_md = dst / "status.md"
-    if status_md.exists():
-        text = status_md.read_text(encoding="utf-8")
-        text = _rewrite_field(text, "status", "done")
-        text = _rewrite_field(text, "updated", date.today().isoformat())
-        status_md.write_text(text, encoding="utf-8")
-    (dst / "refine-touched.md").unlink(missing_ok=True)
-    git(repo, "rm", "-r", "--cached", "--", f".tickets/{slug}/", check=False)
-    git(repo, "add", "--", f".tickets/completed/{slug}/")
+    """Stage a delivered ticket's archive into the pending delivery commit."""
+    _backend(repo).close_stage(repo, slug, "delivered")
 
 
 def _slug_number(slug: str) -> int | None:
@@ -772,7 +437,7 @@ def _append_lifecycle(
         line = {"event": event, "number": number}
         if extra:
             line.update(extra)
-        line["ts"] = _now()
+        line["ts"] = gitio.now()
         return [line], None
 
     ledger_append(repo, build, push=push, max_retries=5)
@@ -792,20 +457,23 @@ def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, 
             "deliver_commit: refusing to merge .harness-tickets into main "
             "(the coordination branch is never merged)."
         )
+    # A refused write (migration marker, stale epoch) must stop before anything
+    # is staged.
+    _backend(repo).check_writable(repo)
     # 0. Record the pre-merge SHA (used by a post-merge smoke-test revert report;
     #    distinct from the merge-commit SHA captured below).
     pre_merge_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
 
-    # 1. Stage the whole branch diff (code + branch's .tickets/<slug>/) — no commit,
+    # 1. Stage the whole branch diff (code + branch's ticket directory) — no commit,
     #    and no merge commit, so commits-since-claim stays at one.
     git(repo, "merge", "--squash", branch)
 
-    # 2-4. Fold the → done transition + completed/ archive into the pending commit.
+    # 2-4. Fold the → done transition + the archive into the pending commit.
     _fold_archive(repo, slug)
 
-    # 5. One commit: full code diff + completed/<slug>/ at done, no .tickets/<slug>/.
+    # 5. One commit: full code diff + completed/<slug>/ at done, no active ticket directory.
     subject = f"feat: {slug} {title} (squash)"
-    _commit(repo, subject)
+    gitio.commit(repo, subject)
     merge_commit_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
 
     return {
@@ -835,7 +503,10 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
     leave both intact so the lead can rebase and retry — the squashed commit made
     by `deliver_commit()` is never the only copy of the branch's source history
     while it is discarded."""
-    if not _push_current_branch(repo):
+    # The smoke test sits between commit and publish: a marker or epoch set
+    # meanwhile must stop the push, not just the ledger record after it.
+    _backend(repo).check_writable(repo)
+    if not gitio.push_current_branch(repo):
         raise RuntimeError(
             f"deliver_publish: pushing the squashed commit to origin was rejected — "
             f"leaving the worktree and branch {branch!r} intact. Rebase onto the "
@@ -847,6 +518,7 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
     if number is not None:
         sha = git(repo, "rev-parse", "HEAD").stdout.strip()
         _append_lifecycle(repo, "delivered", number, {"sha": sha})
+    _backend(repo).close_finalize(repo, slug, "delivered")
     _remove_worktree_and_branch(repo, branch)
 
 
@@ -881,20 +553,18 @@ def deliver_squash_batch(
     (fail-closed), mirroring `deliver_squash`.
 
     Before any cherry-pick is attempted, every member's branch head is probed
-    (read-only `git show`) for a `refine-touched.md` marker in its ticket
+    (read-only) for a `refine-touched.md` marker in its ticket
     directory. A marker means that member's design scope was machine-adjusted by
     a `/refine` pass and must never merge unseen into an atomic batch — a marked
     member at any position raises RuntimeError before the first cherry-pick, so
     no commit or index state is touched."""
-    marked: list[str] = []
-    for member in members:
-        probe = git(
-            repo, "show",
-            f"{member['head']}:.tickets/{member['slug']}/refine-touched.md",
-            check=False,
-        )
-        if probe.returncode == 0:
-            marked.append(member["slug"])
+    backend = _backend(repo)
+    backend.check_writable(repo)
+    marked = [
+        member["slug"]
+        for member in members
+        if backend.read_at(repo, member["head"], member["slug"], layout.REFINE_MARKER) is not None
+    ]
     if marked:
         raise RuntimeError(
             f"deliver_squash_batch: member(s) {', '.join(marked)} carry a "
@@ -920,7 +590,7 @@ def deliver_squash_batch(
             )
         _fold_archive(repo, slug)
         subject = f"feat: {slug} {title} (squash)"
-        _commit(repo, subject)
+        gitio.commit(repo, subject)
         subjects.append(subject)
         prev = head
 
@@ -928,7 +598,7 @@ def deliver_squash_batch(
     # the source history — otherwise the squashed commits would survive only locally
     # while their branches are deleted. On a rejected push, stop with everything
     # intact so the lead can rebase and retry.
-    if not _push_current_branch(repo):
+    if not gitio.push_current_branch(repo):
         raise RuntimeError(
             f"deliver_squash_batch: pushing the {len(subjects)} squashed commit(s) to "
             f"origin was rejected — leaving the batch branch {batch_branch!r} and every "
@@ -942,6 +612,7 @@ def deliver_squash_batch(
         number = _slug_number(member["slug"])
         if number is not None:
             _append_lifecycle(repo, "delivered", number, {"sha": head_sha})
+        backend.close_finalize(repo, member["slug"], "delivered")
 
     _remove_worktree_and_branch(repo, batch_branch)
     for member in members:
@@ -986,34 +657,13 @@ def _title_of(record: dict, full_slug: str) -> str:
 
 
 def _read_ticket_docs(repo: Path, full_slug: str, branch: str) -> dict[str, str]:
-    """Snapshot a ticket's docs (relpath → text) from its worktree if present,
-    else from its branch ref. Empty when neither is available."""
-    docs: dict[str, str] = {}
-    checkout = worktrees.find(repo, branch)
-    worktree_dir = None if checkout is None else _worktree_ticket_dir(repo, checkout, full_slug)
-    if worktree_dir is not None and worktree_dir.is_dir():
-        for path in sorted(worktree_dir.rglob("*")):
-            if path.is_file():
-                docs[str(path.relative_to(worktree_dir))] = path.read_text(encoding="utf-8")
-        return docs
-    listing = git(repo, "ls-tree", "-r", "--name-only", branch, f".tickets/{full_slug}/", check=False)
-    if listing.returncode != 0:
-        return docs
-    prefix = f".tickets/{full_slug}/"
-    for rel in listing.stdout.splitlines():
-        rel = rel.strip()
-        if not rel.startswith(prefix):
-            continue
-        blob = git(repo, "show", f"{branch}:{rel}", check=False)
-        if blob.returncode == 0:
-            docs[rel[len(prefix):]] = blob.stdout
-    return docs
+    return _backend(repo).documents(repo, full_slug, branch)
 
 
 def _remove_branch_and_worktree(repo: Path, branch: str, *, push: bool) -> None:
     _remove_worktree_and_branch(repo, branch)
-    if push and _has_remote(repo):
-        git(repo, "push", "origin", "--delete", branch, check=False)
+    if push and gitio.has_remote(repo):
+        gitio.push(repo, "origin", "--delete", branch)
 
 
 def _terminate(repo: Path, ident: str, event: str, *, push: bool = True) -> int:
@@ -1021,22 +671,18 @@ def _terminate(repo: Path, ident: str, event: str, *, push: bool = True) -> int:
     archive the ticket docs onto `.harness-tickets` (under `<event>/<slug>/`) in
     one transaction, then remove the branch + worktree. **No `main` commit.**"""
     ensure_tickets_branch(repo, push=push)
+    _backend(repo).check_writable(repo)
     record = _resolve_claim(repo, ident)
     number = record["number"]
     full_slug = _full_slug_of(record)
     branch = _branch_of(record, full_slug)
     docs = _read_ticket_docs(repo, full_slug, branch)
-
-    def mutate(records: list[dict]):
-        if any(r.get("event") == event and r.get("number") == number for r in records):
-            return None, number, ""  # idempotent
-        line = {"event": event, "number": number, "slug": record["slug"], "ts": _now()}
-        updates = {LEDGER_FILE: "".join(_dump_line(r) for r in records + [line])}
-        for rel, content in docs.items():
-            updates[f"{event}/{full_slug}/{rel}"] = content
-        return updates, number, f"chore(harness-tickets): {event} {format_number(number)}"
-
-    _tickets_txn(repo, mutate, push=push)
+    outcome = "cancelled" if event == "cancelled" else "abandoned"
+    backend = _backend(repo)
+    backend.close_stage(repo, full_slug, outcome)
+    line = {"event": event, "number": number, "slug": record["slug"], "ts": gitio.now()}
+    backend.ledger_close(repo, line, docs, push=push)
+    backend.close_finalize(repo, full_slug, outcome)
     _remove_branch_and_worktree(repo, branch, push=push)
     return number
 
@@ -1057,29 +703,16 @@ def _local_branch_exists(repo: Path, branch: str) -> bool:
     return git(repo, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0
 
 
-def _main_head(repo: Path) -> str:
-    """The main checkout's HEAD commit, for repos whose trunk is not `main`."""
-    return git(worktrees.main_project_dir(repo), "rev-parse", "HEAD").stdout.strip()
-
-
-def _remote_branch_sha(repo: Path, branch: str) -> str:
-    """origin's tip of `branch`, or "" when it has none. Raises if unreachable."""
-    listing = git(repo, "ls-remote", "origin", f"refs/heads/{branch}").stdout.split()
-    return listing[0] if listing else ""
-
-
 def reopen(repo: Path, ident: str, *, push: bool = True) -> str:
     """Reopen a terminal ticket onto a fresh branch off `main` HEAD.
 
     Raises when the local branch still exists: its contents would silently
     replace "fresh off main". A delivered ticket's stale remote branch is
-    replaced only under `--force-with-lease`.
-
-    Restores the ticket dir from its archive — `main`'s `completed/<slug>/` for a
-    delivered ticket, else `.harness-tickets`'s `cancelled/`/`abandoned/` — sets
-    `status: solution` on the branch, and appends a `reopened` ledger event."""
+    replaced only under `--force-with-lease`. The backend restores the archived
+    documents at `status: solution`; a `reopened` ledger event follows."""
     worktrees.relative_root(repo)  # a bad worktree setting fails before any ledger write
     ensure_tickets_branch(repo, push=push)
+    _backend(repo).check_writable(repo)  # refuse before anything else is looked at
     record = _resolve_claim(repo, ident)
     number = record["number"]
     full_slug = _full_slug_of(record)
@@ -1090,80 +723,26 @@ def reopen(repo: Path, ident: str, *, push: bool = True) -> str:
         )
     who = record.get("owner", owner(repo))
     title = _title_of(record, full_slug)
-
-    # Locate the archived docs: main's completed/ (delivered) else the ledger.
-    docs: dict[str, str] = {}
-    completed = repo / ".tickets" / "completed" / full_slug
-    delivered = completed.is_dir()
-    if delivered:
-        for path in sorted(completed.rglob("*")):
-            if path.is_file():
-                docs[str(path.relative_to(completed))] = path.read_text(encoding="utf-8")
-    else:
-        ref = _ledger_ref(repo, _has_remote(repo))
-        for event in ("cancelled", "abandoned"):
-            if ref is None:
-                break
-            listing = git(repo, "ls-tree", "-r", "--name-only", ref, f"{event}/{full_slug}/", check=False)
-            prefix = f"{event}/{full_slug}/"
-            for rel in listing.stdout.splitlines():
-                rel = rel.strip()
-                if rel.startswith(prefix):
-                    blob = git(repo, "show", f"{ref}:{rel}", check=False)
-                    if blob.returncode == 0:
-                        docs[rel[len(prefix):]] = blob.stdout
-            if docs:
-                break
-
-    publish = push and _has_remote(repo)
-    remote_sha = _remote_branch_sha(repo, branch) if publish else ""
-    base = "main" if _local_branch_exists(repo, "main") else _main_head(repo)
-    worktree = worktrees.create(repo, branch, base)
-    ticket_dir = _worktree_ticket_dir(repo, worktree, full_slug)
-    ticket_dir.mkdir(parents=True, exist_ok=True)
-    if not docs:
-        _write_stub(ticket_dir, full_slug[:4], record["slug"], title, who)
-    for rel, content in docs.items():
-        dst = ticket_dir / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(content, encoding="utf-8")
-    status_md = ticket_dir / "status.md"
-    text = status_md.read_text(encoding="utf-8") if status_md.exists() else "status: solution\n"
-    text = _rewrite_field(text, "status", "solution")
-    text = _rewrite_field(text, "updated", date.today().isoformat())
-    status_md.write_text(text, encoding="utf-8")
-    git(worktree, "add", "-A")
-    _commit(worktree, f"chore(ticket): {full_slug[:4]} → solution (reopened)")
-    if publish:
-        lease = (
-            [f"--force-with-lease=refs/heads/{branch}:{remote_sha}"]
-            if delivered and remote_sha
-            else []
-        )
-        pushed = git(worktree, "push", *lease, "-u", "origin", branch, check=False)
-        if pushed.returncode != 0:
-            _remove_worktree_and_branch(repo, branch)
-            raise RuntimeError(
-                f"reopen: pushing {branch!r} was rejected, nothing was reopened: "
-                f"{pushed.stderr.strip()}"
-            )
-
+    backend = _backend(repo)
+    _docs, delivered = backend.archived_documents(repo, full_slug)
+    stub = _stub_text(full_slug[:4], record["slug"], title, who)
+    backend.reopen(repo, full_slug, stub, delivered=delivered, push=push)
     _append_lifecycle(repo, "reopened", number, {"slug": record["slug"]}, push=push)
     return full_slug
 
 
-# ── migration: seed the ledger from the pre-existing .tickets/* tree ────────
+# ── migration: seed the ledger from the pre-existing ticket directories ────────
 
 def migrate(repo: Path, *, push: bool = True) -> int:
-    """One-shot: seed `ledger.jsonl` from the existing `.tickets/*` (in-flight)
-    and `.tickets/completed/*` (terminal) trees. Emits a `claim` per ticket and a
+    """One-shot: seed `ledger.jsonl` from the existing in-flight
+    and completed (terminal) ticket directories. Emits a `claim` per ticket and a
     `delivered`/`cancelled`/`abandoned` for terminal ones. Idempotent — a number
     already claimed in the ledger is skipped, so re-running never duplicates.
     Returns the count of events appended. Existing `main` claim stubs are left as
     history; the helper simply stops writing new ones."""
     ensure_tickets_branch(repo, push=push)
     who = owner(repo)
-    scanned = _scan_for_migration(repo / ".tickets", who)
+    scanned = _scan_for_migration(repo, who)
 
     def build(records: list[dict]) -> tuple[list[dict], int]:
         have_claim = {r["number"] for r in records if r.get("event") == "claim"}
@@ -1184,12 +763,12 @@ def migrate(repo: Path, *, push: bool = True) -> int:
                         "title": entry["title"],
                         "owner": entry["owner"],
                         "branch": f"ticket/{number:04d}-{entry['slug']}",
-                        "ts": _now(),
+                        "ts": gitio.now(),
                     }
                 )
             terminal = entry.get("terminal")
             if terminal and (terminal, number) not in have_terminal:
-                events.append({"event": terminal, "number": number, "ts": _now()})
+                events.append({"event": terminal, "number": number, "ts": gitio.now()})
         return events, len(events)
 
     return ledger_append(repo, build, push=push)
@@ -1197,7 +776,7 @@ def migrate(repo: Path, *, push: bool = True) -> int:
 
 def list_tickets(repo: Path) -> list[dict]:
     """Enumerate tickets for cross-cutting queries (`/sprint`, `/stale`,
-    `/ticket-status`) from the ledger — NOT a `.tickets/*` scan on `main`, which
+    `/ticket-status`) from the ledger — NOT a directory scan on `main`, which
     no longer holds in-flight tickets.
 
     In-flight = a `claim` with no terminal (`delivered`/`cancelled`/`abandoned`)
@@ -1237,11 +816,15 @@ def list_tickets(repo: Path) -> list[dict]:
             repo, claim_rec.get("branch", f"ticket/{full}"), entries, project
         )
         if worktree is not None:
-            corrected_status = _join_ticket_dir(worktree, offset, full) / "status.md"
-            legacy_status = worktree / ".tickets" / full / "status.md"
-            worktree_status = corrected_status if corrected_status.exists() else legacy_status
-            if worktree_status.exists():
-                fields = parse_status(worktree_status)
+            # The nested location, else the flat one older checkouts used.
+            for directory in (
+                _join_ticket_dir(worktree, offset, full),
+                _join_ticket_dir(worktree, Path("."), full),
+            ):
+                text = _read_status(directory)
+                if text is not None:
+                    fields = layout.parse_fields(text)
+                    break
         out.append(
             {
                 "number": format_number(num),
@@ -1257,60 +840,61 @@ def list_tickets(repo: Path) -> list[dict]:
             }
         )
 
-    completed_root = repo / ".tickets" / "completed"
-    if completed_root.is_dir():
-        for child in sorted(completed_root.iterdir()):
-            n = _ticket_number(child.name) if child.is_dir() else None
-            if n is None:
-                continue
-            status_md = child / "status.md"
-            fields = parse_status(status_md) if status_md.exists() else {}
-            out.append(
-                {
-                    "number": format_number(n),
-                    "slug": child.name[5:] if len(child.name) > 5 else child.name,
-                    "title": fields.get("title", child.name),
-                    "status": fields.get("status", "done"),
-                    "owner": fields.get("owner", ""),
-                    "effort": fields.get("effort"),
-                    "depends_on": fields.get("depends-on", fields.get("depends_on", "")),
-                    "branch": fields.get("branch", f"ticket/{child.name}"),
-                    "updated": fields.get("updated", ""),
-                    "completed": True,
-                }
-            )
+    for ref in _backend(repo).list_refs(repo):
+        n = _ticket_number(ref.slug)
+        if not ref.completed or n is None:
+            continue
+        text = _read_status(ref.path)
+        fields = {} if text is None else layout.parse_fields(text)
+        out.append(
+            {
+                "number": format_number(n),
+                "slug": ref.slug[5:] if len(ref.slug) > 5 else ref.slug,
+                "title": fields.get("title", ref.slug),
+                "status": fields.get("status", "done"),
+                "owner": fields.get("owner", ""),
+                "effort": fields.get("effort"),
+                "depends_on": fields.get("depends-on", fields.get("depends_on", "")),
+                "branch": fields.get("branch", f"ticket/{ref.slug}"),
+                "updated": fields.get("updated", ""),
+                "completed": True,
+            }
+        )
     return out
+
+
+def _read_status(ticket_dir: Path) -> str | None:
+    """A report reader's tolerance: an unreadable `status.md` reads as absent."""
+    try:
+        return (ticket_dir / "status.md").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ticket: skipping unreadable {ticket_dir / 'status.md'}: {exc}", file=sys.stderr)
+        return None
 
 
 _STATUS_TO_TERMINAL = {"done": "delivered", "cancelled": "cancelled", "abandoned": "abandoned"}
 
 
-def _scan_for_migration(tickets_root: Path, default_owner: str) -> list[dict]:
-    """Scan `.tickets/*` and `.tickets/completed/*` into migration entries, sorted
-    by number. Completed tickets carry a `terminal` event derived from status."""
+def _scan_for_migration(repo: Path, default_owner: str) -> list[dict]:
+    """The repo's ticket directories as migration entries, sorted by number.
+    Completed tickets carry a `terminal` event derived from status."""
     entries: dict[int, dict] = {}
-    for base, completed in ((tickets_root, False), (tickets_root / "completed", True)):
-        if not base.is_dir():
+    for ref in _backend(repo).list_refs(repo):
+        number = _ticket_number(ref.slug)
+        if number is None:
             continue
-        for child in sorted(base.iterdir()):
-            if not child.is_dir():
-                continue
-            number = _ticket_number(child.name)
-            if number is None:
-                continue
-            slug = child.name[5:] if len(child.name) > 5 else child.name
-            fields: dict[str, str] = {}
-            status_md = child / "status.md"
-            if status_md.exists():
-                fields = parse_status(status_md)
-            entry = {
-                "number": number,
-                "slug": fields.get("branch", "").replace(f"ticket/{number:04d}-", "") or slug,
-                "title": fields.get("title", slug),
-                "owner": fields.get("owner", default_owner),
-                "terminal": _STATUS_TO_TERMINAL.get(fields.get("status", "")) if completed else None,
-            }
-            entries[number] = entry
+        slug = ref.slug[5:] if len(ref.slug) > 5 else ref.slug
+        status_md = ref.path / "status.md"
+        fields = parse_status(status_md) if status_md.exists() else {}
+        entries[number] = {
+            "number": number,
+            "slug": fields.get("branch", "").replace(f"ticket/{number:04d}-", "") or slug,
+            "title": fields.get("title", slug),
+            "owner": fields.get("owner", default_owner),
+            "terminal": _STATUS_TO_TERMINAL.get(fields.get("status", "")) if ref.completed else None,
+        }
     return [entries[n] for n in sorted(entries)]
 
 
@@ -1365,18 +949,34 @@ def _worktree_cli(repo: Path, argv: list[str]) -> int:
 
 
 def _main(argv: list[str]) -> int:
+    try:
+        return _run(argv)
+    except storage.StorageError as exc:
+        print(f"ticket: {exc}", file=sys.stderr)
+        return 1
+
+
+def _run(argv: list[str]) -> int:
     if not argv:
         print(
             "usage: ticket <claim|set-status|owner|cancel|abandon|reopen|deliver|"
             "deliver-commit|deliver-publish|deliver-batch|ensure-branch|migrate|"
-            "next-number|list-json|worktree> ...",
+            "next-number|list-json|worktree|"
+            + "|".join(ticket_cli.VERBS) + "> ...",
             file=sys.stderr,
         )
         return 2
-    repo = find_tickets_root(Path.cwd()).parent
     cmd = argv[0]
+    try:
+        repo = find_tickets_root(Path.cwd()).parent
+    except FileNotFoundError:
+        if cmd != "title-at":  # reads a revision; the checkout may predate tickets
+            raise
+        repo = Path.cwd()
     if cmd == "worktree":
         return _worktree_cli(repo, argv[1:])
+    if cmd in ticket_cli.VERBS:
+        return ticket_cli.run(cmd, repo, argv[1:])
     if cmd == "owner":
         print(owner(repo))
         return 0
@@ -1406,7 +1006,7 @@ def _main(argv: list[str]) -> int:
             docs = _read_ticket_docs(repo, full_slug, branch)
             if "status.md" not in docs:
                 raise FileNotFoundError(f"no status.md found for {full_slug!r}")
-            status = _parse_status_lines(docs["status.md"]).get("status", "")
+            status = layout.parse_fields(docs["status.md"]).get("status", "")
             if status != "review-ready":
                 print(
                     f"deliver: {full_slug!r} is at status {status!r}, not "

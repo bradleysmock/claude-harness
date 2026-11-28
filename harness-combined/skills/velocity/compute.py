@@ -34,6 +34,11 @@ import sys
 from datetime import date
 from pathlib import Path
 
+# The skill runs this file as a script; `lib` lives at the plugin root.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from lib import storage  # noqa: E402  (must follow the sys.path insert above)
+
 # Strict YYYY-MM-DD only; any other shape is treated as malformed.
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _START_RE = re.compile(r"\*\*Date\*\*:\s*(\d{4}-\d{2}-\d{2})")
@@ -115,7 +120,7 @@ def is_contained(candidate: object, root: object) -> bool:
 
 
 def scan_completed(root: object) -> tuple[list[dict[str, str]], list[tuple[str, str]]]:
-    """Scan ``<root>/.tickets/completed/*/`` into ticket entries + skip notes.
+    """Scan the archived tickets under ``root`` into entries + skip notes.
 
     Returns ``(entries, skipped)`` where each entry is
     ``{"id", "title", "start", "end"}`` and each skip note is
@@ -125,13 +130,13 @@ def scan_completed(root: object) -> tuple[list[dict[str, str]], list[tuple[str, 
     scan the ``/velocity`` skill documents.
     """
     root_path = Path(str(root)).resolve()
-    completed = root_path / ".tickets" / "completed"
     entries: list[dict[str, str]] = []
-    skipped: list[tuple[str, str]] = []
-    if not completed.is_dir():
-        return entries, skipped
-    for ticket_dir in sorted(completed.glob("*")):
-        if not ticket_dir.is_dir():
+    escaped: list[str] = []
+    refs = storage.get_backend(root_path).list_refs(root_path, escaped=escaped)
+    skipped: list[tuple[str, str]] = [(name, "path escapes harness root") for name in escaped]
+    for ref in refs:
+        ticket_dir = ref.path
+        if not ref.completed:
             continue
         if not is_contained(ticket_dir, root_path):
             skipped.append((ticket_dir.name, "path escapes harness root"))

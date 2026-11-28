@@ -12,7 +12,7 @@ package, and a same-named local module would shadow it (or, once installed, be
 shadowed by it) depending on ``sys.path`` order — a fragile, environment-dependent
 binding. Keeping our module under a distinct name removes that hazard entirely.
 
-Design constraints (see ``.tickets/0037-*/solution.md``):
+Design constraints (see ticket 0037's solution):
 
 * **Stdlib only.** ``json`` / ``pathlib`` / ``os`` / ``tempfile`` — zero new
   runtime dependencies; SARIF is plain JSON.

@@ -1,11 +1,13 @@
 
 > `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
 
-Manual gate runner — runs the full gate suite against a ticket's worktree using the harness MCP tools. Writes structured findings to `.tickets/XXXX-<slug>/gate-findings.md`.
+Manual gate runner — runs the full gate suite against a ticket's worktree using the harness MCP tools. Writes structured findings to `<ticket-dir>/gate-findings.md`.
 
 ## Ticket resolution
 
-A ticket number argument is required. If none is provided, scan `.tickets/` (not `.tickets/completed/`) for tickets with `status: implementing` or `status: review-ready`. If exactly one exists, use it. Otherwise list candidates and stop. For direct ticket ID resolution, check `.tickets/<arg>*/` first, then `.tickets/completed/<arg>*/`.
+A ticket number argument is required. If none is provided, take from `ticket list-json` (not completed) the tickets with `status: implementing` or `status: review-ready`. If exactly one exists, use it. Otherwise list candidates and stop. For direct ticket ID resolution, use `ticket ticket-dir <arg>` (active, else completed).
 
 Read each ticket's status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: when a worktree `<worktree>` exists, its `.tickets/` copy of `status.md` is authoritative (it carries `implementing` / `review-ready`); the root copy shows only claim/terminal states.
 
@@ -25,7 +27,7 @@ Read each ticket's status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN
 
    **Fail closed**: if `.harness/flaky-report.json` is absent, unreadable, or unparseable, `annotate_failures` returns every failure unchanged — all failures remain hard blockers — and the error is logged. A missing or malformed flaky report never downgrades a failure. (When the run used the pre-rendered `findings_md` body, apply the annotation to that body's failure lines before writing it verbatim.)
 
-5. **Write `.tickets/XXXX-<slug>/gate-findings.md`** (a single write, using the in-memory annotated failures from step 4). When the response includes `findings_md`, write it verbatim under the header. Otherwise render the same structure yourself:
+5. **Write `<ticket-dir>/gate-findings.md`** (a single write, using the in-memory annotated failures from step 4). When the response includes `findings_md`, write it verbatim under the header. Otherwise render the same structure yourself:
 
    ```markdown
    # Gate Findings — XXXX-<slug>
@@ -93,7 +95,7 @@ from gates.pr_commenter import post_findings, format_summary
 
 worktree = Path("<worktree>")  # git root of the checkout
 project = Path("<project>")    # where .tickets/ lives
-findings = parse_gate_findings(project / ".tickets/XXXX-<slug>/gate-findings.md", worktree)
+findings = parse_gate_findings(Path("<ticket-dir>") / "gate-findings.md", worktree)
 result = post_findings(findings, worktree, should_post=True, kind="gate", cwd=worktree)
 print(format_summary(result))   # "Posted N inline comments (M skipped as duplicates)."
 ```

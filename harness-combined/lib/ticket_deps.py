@@ -3,7 +3,7 @@
 Two cleanly separated layers:
 
 * **I/O layer** — :func:`load_ticket_statuses` scans ``.tickets/`` and
-  ``.tickets/completed/`` for ``status.md`` files, parses the optional
+  its ``completed/`` archive for ``status.md`` files, parses the optional
   ``depends-on:`` field, normalizes ticket numbers to 4-digit zero-padded
   strings, and contains every scanned path within the tickets root before
   opening it (fail-closed path-traversal guard).
@@ -174,6 +174,36 @@ def load_ticket_statuses(tickets_root: Path) -> dict[str, TicketInfo]:
             depends_on=parsed.depends_on,
         )
     return infos
+
+
+def load_project_statuses(project: Path) -> dict[str, TicketInfo]:
+    """`load_ticket_statuses` over the tickets the storage backend lists."""
+    # Imported here: the backend itself uses this module for cycle checks.
+    from lib import storage
+
+    infos: dict[str, TicketInfo] = {}
+    for ref in storage.get_backend(project).list_refs(project):
+        text = _read_status(ref.path / "status.md", ref.path)
+        if text is None:
+            continue
+        number = normalize_ticket_number(ref.slug)
+        parsed = _parse_status_file(text, number)
+        infos[number] = TicketInfo(
+            number=number,
+            status=parsed.status,
+            title=parsed.title,
+            depends_on=parsed.depends_on,
+        )
+    return infos
+
+
+def _read_status(path: Path, root: Path) -> str | None:
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"Refusing to read status file outside its ticket: {path}")
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
 
 
 # --------------------------------------------------------------------------- #

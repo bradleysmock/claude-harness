@@ -81,7 +81,7 @@ def test_reference_drops_implementing_to_main_causal_note() -> None:
 
 def test_problem_design_commit_is_on_branch_not_main() -> None:
     c = read("commands/problem.md")
-    assert 'git -C <worktree> commit -m "chore(ticket): XXXX design' in c
+    assert 'publish XXXX --message "chore(ticket): XXXX design (status: solution)" --push' in c
     # the bare (main) design commit must be gone
     assert 'git commit -m "chore(ticket): XXXX design' not in c
 
@@ -136,17 +136,17 @@ def test_reference_documents_guard_worktree_discovery() -> None:
 # ── FR-9: status-reading skills read the worktree status.md when present ──────
 def test_status_skill_reads_worktree() -> None:
     c = read("skills/status/SKILL.md")
-    assert "<project>/.tickets/<slug>/status.md" in c
+    assert "<ticket-dir>/status.md" in c
     assert "limitation" in c.lower()
 
 
 def test_ticket_status_reads_worktree() -> None:
     c = read("commands/ticket-status.md")
-    assert "<project>/.tickets/<slug>/status.md" in c
+    assert "<ticket-dir>/status.md" in c
     assert "limitation" in c.lower()
 
 
 def test_suggest_skill_reads_worktree() -> None:
     c = read("skills/suggest/SKILL.md")
-    assert "<project>/.tickets/<slug>/status.md" in c
+    assert "<ticket-dir>/status.md" in c
     assert "limitation" in c.lower()

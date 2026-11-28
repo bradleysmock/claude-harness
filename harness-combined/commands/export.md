@@ -40,6 +40,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -120,18 +121,37 @@ def ticket_commits(branch: str) -> tuple[list[dict[str, str]], bool]:
     return commits, len(lines) == COMMIT_LIMIT
 
 
+def engine_dirs():
+    """[(directory, is_completed)] from the ticket storage engine (`ticket.py
+    dirs`), or None when it is unreachable and the direct scan must stand in."""
+    plugin_root = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    ticket_py = Path(plugin_root or "") / "lib" / "ticket.py"
+    if not plugin_root or not ticket_py.is_file():
+        return None
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(ticket_py), "dirs"],
+            capture_output=True, text=True, timeout=30,
+        )
+        if proc.returncode != 0:
+            return None
+        return [(Path(row["path"]), bool(row["completed"])) for row in json.loads(proc.stdout)]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+
+
 def iter_ticket_dirs(root: Path) -> Iterator[Path]:
     """Yield validated ticket directories under `root` and `root/completed`."""
-    bases: list[Path] = []
-    if root.is_dir():
-        bases.append(root)
-    completed = root / "completed"
-    if completed.is_dir():
-        bases.append(completed)
-    for base in bases:
-        for entry in sorted(base.iterdir()):
-            if entry.is_dir() and TICKET_DIR_RE.fullmatch(entry.name):
-                yield entry
+    listed = engine_dirs()
+    if listed is not None:
+        entries = [path for path, _done in listed]
+    else:  # fallback scan
+        entries = []
+        for base in (root, root / "completed"):
+            entries += sorted(base.iterdir()) if base.is_dir() else []
+    for entry in entries:
+        if entry.is_dir() and TICKET_DIR_RE.fullmatch(entry.name):
+            yield entry
 
 
 def build_record(ticket_dir: Path) -> dict[str, object]:

@@ -18,9 +18,8 @@ so the downstream `candidate-learnings-flow.md` never sees unsanitized content.
 
 **Inputs**
 - `findings_path` — the caller-resolved path to the findings file. The caller passes
-  wherever the file currently lives: during `/build` that is
-  `<project>/.tickets/XXXX-<slug>/<file>`; during `/deliver` the
-  ticket has already been archived, so it is `.tickets/completed/XXXX-<slug>/<file>`.
+  wherever the file currently lives, `<ticket-dir>/<file>`, resolved at the time of
+  reading: the worktree copy during `/build`, the archived copy during `/deliver`.
   This helper does not assume a path — it reads whatever `findings_path` it is given.
 - `source_kind` — `"gate"` (default) or `"critic"`. Selects the parser:
   `"gate"` reads the `/gate` output shape (Step 2), `"critic"` reads the persisted

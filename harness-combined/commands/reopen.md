@@ -1,7 +1,9 @@
 
 > `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
 
-Reopen a terminal ticket onto a fresh branch forked from `main` HEAD and set its status to `solution`. Eligible tickets are those with a terminal event on the `harness-tickets` ledger — `delivered`, `cancelled`, or `abandoned`. The ticket dir is restored from its archive: `main`'s `.tickets/completed/XXXX-<slug>/` for a **delivered** ticket, or the `harness-tickets` `cancelled/`/`abandoned/XXXX-<slug>/` archive for a **cancelled/abandoned** one.
+Reopen a terminal ticket onto a fresh branch forked from `main` HEAD and set its status to `solution`. Eligible tickets are those with a terminal event on the `harness-tickets` ledger — `delivered`, `cancelled`, or `abandoned`. The ticket dir is restored from its archive: `main`'s `completed/` entry for a **delivered** ticket, or the `harness-tickets` `cancelled/`/`abandoned/XXXX-<slug>/` archive for a **cancelled/abandoned** one.
 
 ## Ticket Resolution
 
@@ -9,7 +11,7 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
 
 ## Steps
 
-1. **Read the archived `status.md`** for the resolved ticket (`main`'s `.tickets/completed/XXXX-<slug>/status.md` for a delivered ticket, else the `harness-tickets` archive). Extract:
+1. **Read the archived `status.md`** for the resolved ticket (`ticket brief XXXX status.md` for a delivered ticket, else the `harness-tickets` archive). Extract:
    - `status` — must be `done`, `cancelled`, or `abandoned`. If it is any other value, tell the lead and stop.
    - `ticket` — the four-digit number
    - `slug` — the full `XXXX-<slug>` directory name
@@ -42,6 +44,6 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
 5. **Audit record (ticket 0075).** `lib.audit.record("reopen", "XXXX", "lead-confirmed reopen", root=project_root)`.
 
 6. **Report completion.**
-   Confirm the ticket dir is restored at `<project>/.tickets/XXXX-<slug>/` with `status: solution` on the fresh branch. Remind the lead:
+   Confirm the ticket dir is restored at `<ticket-dir>/` with `status: solution` on the fresh branch. Remind the lead:
    - Run `/build XXXX` before resuming implementation — existing specs may be stale; `/build` resumes this worktree.
    - The next `/deliver` squashes the reopened work into a **further** commit on `main`.
