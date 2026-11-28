@@ -5,20 +5,22 @@
 
 ## Approach
 
-Keep the root standards document as the base layer and let `.harness.toml` map folders to extra documents.
-A resolver CLI computes the effective text for a set of files; commands load its output instead of `@`-including one file.
-Machine-read configuration stays root-only and is rejected elsewhere, so nothing is silently ignored.
+The root standards document stays the base layer; `.harness.toml` maps folders to extra documents.
+A resolver CLI produces one labelled block per distinct chain, and flows read its output file.
+Machine-read configuration stays root-only and is rejected elsewhere.
 
 ## Components
 
 | Component | Responsibility |
 |-----------|----------------|
-| `lib/settings.py` (from 0086) | Parse and validate `[[standards]]` entries |
-| `lib/standards.py` (new) | `scopes(repo)`, `resolve(repo, files)`, section merge, CLI `resolve` with `--files` or `--all` |
-| `validators/standards_validator.py` | New `--all-scopes` mode; existing positional form unchanged |
-| `commands/problem.md`, `commands/init.md` | Validate all scopes; load labelled output; offer mappings |
-| `context/flows/`, `skills/review`, `skills/critique` | Resolve by target or reviewed files |
-| `context/harness-reference.md`, README | Document layout, precedence, root-only keys |
+| `lib/settings.py` (from 0086) | Return frozen `StandardsEntry(path, files)` records; reject bad shapes |
+| `lib/standards.py` (new) | `resolve(project, files)` returning typed blocks; one `StandardsError`; `ROOT_ONLY` constant; CLI `resolve --files -- ...` or `--all` |
+| `validators/standards_validator.py` | `--all-scopes` mode; positional form unchanged; works with entries but no root document |
+| `commands/problem.md`, `context/critic-brief.md`, Phase 5 brief | Validate, load all scopes, pass blocks to critic |
+| `context/flows/build-*.md`, `write-spec-*.md`, `repair-escalation.md` | Validate, resolve per target in Step 4b, pass to subagents |
+| `skills/review`, `skills/critique` | Resolve by reviewed files; strip worktree prefixes first |
+| `commands/init.md` | Offer mappings; create title-only documents that validate |
+| `harness-reference.md`, README | Layout, precedence, root-only list |
 
 Example: `path = "web"`, `files = [".tickets/standards/typescript.md"]`.
 
@@ -26,41 +28,47 @@ Example: `path = "web"`, `files = [".tickets/standards/typescript.md"]`.
 
 | Choice | Rationale |
 |--------|-----------|
-| Central mapping, not discovery of nested files | Explicit, reviewable, lets one document serve several folders |
-| Heading-level override | Predictable and deterministic; no prose merging |
-| Longest and all ancestors apply | Matches how directory-scoped rules are usually read |
+| Central mapping, not nested-file discovery | Reviewable; one document can serve several folders |
+| Main checkout is authoritative | A branch cannot author its own constraints |
+| `##` subtree override | Deterministic; no prose merging |
+| Output file, not stdout | Large command output can be truncated and drop rules |
 
 ## Test Plan
 
 | Requirement | Test Type   | Scenario(s) |
 |-------------|-------------|-------------|
-| FR-1 | Unit | Valid, missing key, wrong type |
-| FR-2 | Unit | Root, parent, child ordering |
-| FR-3 | Unit | Sibling-prefix folder not matched |
-| FR-4 | Unit | Deeper wins; same-depth duplicate errors |
-| FR-5 | Integration | Partial scoped document passes via root |
-| FR-6 | Integration | Missing, escaping, stub documents |
-| FR-7 | Unit | Each root-only key in a scoped document |
-| FR-8 | Content | Flows resolve per `target_file` |
-| FR-9 | Content | `problem.md` loads labelled scopes |
-| FR-10 | Content | Review and critique skills resolve by files |
-| FR-11 | Content | `init.md` proposes manifest folders |
+| FR-1 | Unit | Each rejected entry shape; local file ignored |
+| FR-2 | Integration | Mixed multi-file grouping; sibling-prefix folder |
+| FR-3 | Unit | Subsections, title, preamble, fenced `#` lines |
+| FR-4 | Unit | Duplicate errors; repeated document deduplicated |
+| FR-5 | Integration | Partial scope passes; deeper stub over good section fails |
+| FR-6 | Integration | Missing, symlink escape, oversize, forbidden dirs, run from worktree |
+| FR-7 | Unit | Parametrized over `ROOT_ONLY`; prose mentions allowed |
+| FR-8 | Content | Each flow has validate and halt wording; no root document case |
+| FR-9 | Integration | Non-zero exit leaves no output file, including stale ones |
+| FR-10 | Content | Per-target and agent briefs |
+| FR-11 | Content | Review and critique resolve only with entries |
+| FR-12 | Integration | Manifest discovery skips vendored and worktree dirs; re-run is a no-op |
+| NFR-1 | Integration | No-entry output identical; `test_0006` unmodified |
+| NFR-2 | Unit | Shuffled entry order, same output |
+| NFR-3 | Integration | Worktree edits do not affect resolution |
 
 ## Tradeoffs
 
-- **Chose context-only scoping over per-folder gates because**: per-folder gate runs change coverage sidecars and suite scheduling.
-- **Accepting risk of**: gates and written standards disagreeing for a folder until a follow-up ticket.
+- **Chose context-only scoping over per-folder gates because**: per-folder runs change coverage sidecars and scheduling.
+- **Accepting risk of**: gates and written standards disagreeing for a folder until a follow-up.
+- **Accepting that**: in one session an earlier folder's block stays in context, so each block is labelled with its target.
 
 ## Risks
 
-- A lead puts `[gates]` in a folder document expecting it to work; the validator rejects it with the reason.
-- Loading every scope in `/problem` grows context; print total size and warn past a fixed limit.
-- A repo without a root document but with entries: required sections must then come from each scope.
+- Required-section matching stays substring-based while override is exact; document that a renamed heading adds a section.
+- 0086 must expose a loader that tolerates other tables; settle that API before step 2.
+- Writing `.harness.toml` reuses 0086's validated writer.
 
 ## Implementation Order
 
-1. Tests, then settings parsing for `[[standards]]`.
+1. Tests, then entry parsing (after 0086 lands).
 2. Tests, then `lib/standards.py`.
-3. Validator `--all-scopes` mode.
-4. Update commands, flows, skills, with content tests.
-5. `/init` offer and documentation.
+3. Validator `--all-scopes`.
+4. Flows, skills, briefs with content tests.
+5. `/init` and documentation.
