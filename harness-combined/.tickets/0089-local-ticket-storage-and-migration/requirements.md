@@ -5,21 +5,24 @@
 
 ## Functional Requirements
 
-1. `.harness/local.toml` must only be able to tighten the mode to `local`; a vanished recorded mode, or removing the override while local tickets exist, must fail.
-2. In `local` mode the harness must never send ticket documents to a remote (files, ledger ref, PR body, review comments, changelog), and delivery must refuse history containing ticket paths; titles, slugs, and lead-approved learnings are the stated exceptions.
-3. In `local` mode approval must record document digests; build and delivery must halt on mismatch.
-4. Ticket numbers must stay ledger-allocated; `local` mode must use a separate local ref seeded from the shared ledger.
-5. `ticket.py migrate-storage --to MODE` must default to a dry run (stating every clone needs this version) and require `--apply`; a project-wide run sets a shared-ledger marker blocking claim and reopen, cleared on refusal or success, then refuses in-flight, dirty, or unrecognized files.
-6. Migration must copy delivered, cancelled, and abandoned tickets with every file, verify before removing sources, merge local ledger events, be re-runnable, and switch last.
-7. Migration must refuse duplicate numbers unless `--leave-colliding` moves them to a read-only `.tickets/local-archive/` that every mode excludes.
-8. Migration out of `local` must require a confirmation flag.
-9. `/init` must ask for the mode, and the autopilot watcher must refuse `local` mode.
-10. A project-wide migration must record a mode epoch that claims and pushes fetch, failing on mismatch or failed fetch (except `local` tightening); `--this-clone` migration into or out of the local override must never write the marker or epoch or remove shared state.
+1. `.harness/local.toml` must only be able to tighten the mode to `local`; the mode a clone last used must be recorded, and a resolved mode that differs without a migration, or removing the override while local tickets exist, must fail.
+2. In `local` mode the harness must never send ticket documents to a remote (files, ledger ref, PR body, review comments, changelog); titles, slugs, and lead-approved learnings are the stated exceptions.
+3. Before every harness push, every commit in the pushed range must be checked for ticket paths, flat or nested, blocking on a hit or a git error; only migration removals are exempt.
+4. Local ticket directories must be excluded through `.git/info/exclude`, verified before every claim and ticket write.
+5. Approval must record canonical digests as a control record; build and delivery must halt when it is absent, unreadable, or mismatched; `/refine` must clear it.
+6. Numbers must be the next after both the local ledger and, when reachable, the fetched shared ledger; the local ledger ref must be outside `refs/heads`, never pushed, and updated by compare-and-swap.
+7. `ticket.py migrate-storage --to MODE` must default to a dry run (stating every clone needs this version) and require `--apply`; it refuses in-flight, dirty, or unrecognized files.
+8. A project-wide run must set a shared-ledger marker blocking claim and reopen, owned by that clone, resumable by it, and clearable by a confirmed command.
+9. Migration must copy delivered, cancelled, and abandoned tickets byte for byte with every file, verify hashes before removing sources, merge ledger events, and be re-runnable.
+10. Migration must refuse duplicate numbers unless `--leave-colliding` moves them to a read-only `.tickets/local-archive/` that every mode excludes.
+11. Leaving `local` must require confirmation that states other clones' local tickets are not copied; `--import-local` must let each such clone add them later under the same rules.
+12. A project-wide switch must record a new mode epoch; `--this-clone` into or out of the override must hold the local lock and never write marker or epoch or remove shared state.
+13. `/init` must ask for the mode and warn that local files are lost with the clone and numbers are invisible to others; the watcher must refuse `local`.
 
 ## Non-Functional Requirements
 
 1. Existing `committed` projects must see no behavior change.
-2. `local` must not be selectable until its readers, hooks, and leak tests pass.
+2. Neither selection nor migration of `local` is possible until its readers, hooks, and leak tests pass.
 
 ## Test Strategy
 
@@ -31,9 +34,9 @@
 
 ## Acceptance Criteria
 
-- After a `local` lifecycle including `--pr`, the bare remote holds no ticket path, document text, or `harness-tickets-local` ref.
-- Committed to local to committed preserves every ticket number and file.
-- A refine marker halts delivery in `local` mode.
+- After `/problem` to `/deliver` with `--pr`, the bare remote holds no ticket path, document text, or local ledger ref.
+- Committed to local to committed yields byte-identical ticket files and the same numbers.
+- A refine marker halts single and batch delivery in `local` mode.
 
 ## Open Questions
 
