@@ -1,0 +1,2 @@
+# Gate timeouts. The test suite runs for about 190s, above the 180s default.
+test_timeout_seconds = 420
