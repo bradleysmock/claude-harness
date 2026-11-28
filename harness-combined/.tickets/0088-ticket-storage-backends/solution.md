@@ -25,7 +25,7 @@ A directory of ticket files stays the working form and persistence becomes a bac
 | committed | worktree | as today, sidecars and markers included | `completed/` on `main`; cancelled, abandoned on ledger branch | shared, pushed |
 | local | main project dir, numbered dirs excluded | none | local `completed/`, `cancelled/`, `abandoned/` | `harness-tickets-local` |
 | github | gitignored cache in main project dir | control records on ledger branch | closed issue | shared, pushed |
-Only numbered ticket dirs and the three archives are excluded; standards, learnings, templates, and thresholds stay tracked.
+Only numbered ticket dirs, the three archives, and `local-archive/` (excluded in every mode) are excluded; standards, learnings, templates, and thresholds stay tracked.
 
 ## GitHub trust and sync
 - Issue: `problem`, `requirements`, `solution`, `critic-findings`. Control records (`control/` on the ledger branch): `status.md`, gate findings, spec coverage, markers. Other files block migration.
