@@ -11,6 +11,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" .tickets/_stan
 
 A non-zero exit **halts** the pipeline — show the validator's stderr (the missing or stubbed sections) and stop; do not run any generative phase until `.tickets/_standards.md` is filled in. This call runs **before** the `@.tickets/_standards.md` load below, so stub content never enters context on a failing run.
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve --all` (every scope, labelled; pass the same file to the Phase 5 critic) and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 If `.tickets/_standards.md` exists, load it via @.tickets/_standards.md as context — project engineering standards.
 If `.tickets/_learnings.md` exists, load it via @.tickets/_learnings.md as context — past must-fix patterns the lead has captured.
 
@@ -335,6 +337,7 @@ Both branches spawn the **critic subagent** (`subagent_type: critic`) with this 
 > Ticket: **XXXX-<slug>**
 > Round: **1** (max 2)
 > Panels: **<this agent's assigned panels, comma-separated>**
+> Standards: **<when `scoped`, the contents of the standards file resolved above; otherwise omit this line>**
 >
 > Follow `@${CLAUDE_PLUGIN_ROOT}/context/critic-brief.md`. The artifact files to review are (in the worktree):
 >

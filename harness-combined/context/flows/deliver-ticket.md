@@ -460,19 +460,19 @@ rm -f .tickets/.active
 ## Step 7 — Rebase in-flight worktrees
 
 For each active ticket in `.tickets/` (not `.tickets/completed/`) that is not XXXX:
-1. Read its `branch` from `status.md`. If empty, skip.
-2. Check for mid-rebase state: `git -C <worktree> rev-parse --git-dir`
-3. Attempt: `git -C <worktree> rebase main`
-   - Success: record "YYYY: rebased OK", then **re-gate before deciding status** — a clean rebase must not downgrade a ticket by ceremony alone. Call `gate_run_on_dir("<project>", "auto", project_root)`:
+1. Read its `branch` from `status.md`. If empty, skip. Then resolve **that ticket's own** paths, never XXXX's: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree path YYYY-<slug>` is `<other-worktree>`, `worktree project-dir YYYY-<slug>` is `<other-project>`. On exit code 3 skip the ticket; on any other failure report it and move on.
+2. Check for mid-rebase state: `git -C <other-worktree> rev-parse --git-dir`
+3. Attempt: `git -C <other-worktree> rebase main`
+   - Success: record "YYYY: rebased OK", then **re-gate before deciding status** — a clean rebase must not downgrade a ticket by ceremony alone. Call `gate_run_on_dir("<other-project>", "auto", project_root)`:
      - **Gate passes**: keep the ticket at `review-ready` and record "YYYY: re-gated clean after rebase". No status change, no branch commit.
      - **Gate fails**: the rebase introduced a semantic conflict the merge did not flag. If the ticket was `review-ready`, downgrade it to `implementing` (record the failing gate). Only an actual gate failure downgrades a ticket.
-   - Failure: run `git -C <worktree> rebase --abort`, record failure with manual recovery instructions.
+   - Failure: run `git -C <other-worktree> rebase --abort`, record failure with manual recovery instructions.
 
 If any ticket was downgraded to `implementing` here (i.e. its post-rebase re-gate failed), commit that transition **on its own branch** (inside its worktree — the `implementing` state is branch-only, never committed to `main`), and push:
 ```
-git -C <project> add .tickets/YYYY-<slug>/status.md
-git -C <worktree> commit -m "chore(ticket): YYYY → implementing (rebased onto main)"
-git -C <worktree> push
+git -C <other-project> add .tickets/YYYY-<slug>/status.md
+git -C <other-worktree> commit -m "chore(ticket): YYYY → implementing (rebased onto main)"
+git -C <other-worktree> push
 ```
 
 ## Step 8 — Report

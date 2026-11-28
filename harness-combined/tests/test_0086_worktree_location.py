@@ -493,3 +493,84 @@ def test_resolve_step_states_the_failure_rules() -> None:
 def test_init_shows_and_persists_the_root() -> None:
     text = (_ROOT / "commands" / "init.md").read_text(encoding="utf-8")
     assert "worktree root --no-local" in text and "worktree persist" in text
+
+
+# ── critic round 1 ─────────────────────────────────────────────────────────
+
+def test_symlink_to_a_tracked_directory_is_rejected(tmp_path: Path) -> None:
+    project = _init(tmp_path / "r")
+    (project / ".github").mkdir()
+    (project / ".github" / "f").write_text("x", encoding="utf-8")
+    _git(project, "add", "-f", ".github/f")
+    (project / ".link").symlink_to(project / ".github")
+    with pytest.raises(worktrees.WorktreeError, match="tracked"):
+        worktrees.validate_root(project, ".link")
+
+
+def test_foreign_worktree_does_not_hide_its_parent_from_scanners(tmp_path: Path) -> None:
+    project = _init(tmp_path / "r")
+    _git(project, "worktree", "add", "-q", "src/scratch", "-b", "feature/x")
+    (project / "src" / "real.py").write_text("x = 1\n", encoding="utf-8")
+    skipped = worktrees.scan_exclusions(project)
+    assert project.resolve() / "src" not in skipped
+    assert project.resolve() / "src" / "scratch" in skipped
+
+
+def test_rejected_reopen_push_reopens_nothing(tmp_path: Path) -> None:
+    project = _with_remote(tmp_path)
+    slug = ticket.claim(project, "widget", "Widget", push=True)
+    ticket.cancel(project, slug, push=True)
+    hook = tmp_path / "origin.git" / "hooks" / "pre-receive"
+    hook.write_text(
+        "#!/bin/sh\nwhile read old new ref; do\n"
+        '  case "$ref" in refs/heads/ticket/*) exit 1;; esac\ndone\n',
+        encoding="utf-8",
+    )
+    hook.chmod(0o755)
+    with pytest.raises(RuntimeError, match="rejected"):
+        ticket.reopen(project, slug, push=True)
+    assert _git(project, "branch", "--list", f"ticket/{slug}") == ""
+    assert worktrees.find(project, f"ticket/{slug}") is None
+    assert [e for e in _ledger(project) if e.get("event") == "reopened"] == []
+
+
+def test_list_tickets_with_missing_worktree_falls_back_to_claimed(tmp_path: Path) -> None:
+    project = _init(tmp_path / "r")
+    slug = ticket.claim(project, "widget", "Widget")
+    subprocess.run(["rm", "-rf", str(project / ".worktrees" / slug)], check=True)
+    assert ticket.list_tickets(project)[0]["status"] == "claimed"
+
+
+def test_deliver_with_missing_worktree_still_deletes_branch(tmp_path: Path) -> None:
+    project = _init(tmp_path / "r")
+    slug = ticket.claim(project, "widget", "Widget")
+    checkout = project / ".worktrees" / slug
+    (checkout / "feature.txt").write_text("x", encoding="utf-8")
+    _git(checkout, "add", "-A")
+    _git(checkout, "commit", "-qm", "feat: x")
+    subprocess.run(["rm", "-rf", str(checkout)], check=True)
+    ticket.deliver_squash(project, f"ticket/{slug}", slug, "Widget")
+    assert _git(project, "branch", "--list", f"ticket/{slug}") == ""
+    assert (project / "feature.txt").exists()
+
+
+# ── monorepo-sensitive document instructions ───────────────────────────────
+
+def test_documents_use_the_project_dir_where_tickets_live() -> None:
+    build = (_ROOT / "context/flows/build-ticket.md").read_text(encoding="utf-8")
+    assert 'standards_path = Path("<project>") / ".tickets" / "_standards.md"' in build
+    assert "set-status XXXX implementing --push   # cwd = <project>" in build
+    assert "worktree_dir /" not in build and "worktree_dir/" not in build
+    batch = (_ROOT / "context/flows/autopilot-batch.md").read_text(encoding="utf-8")
+    assert "run from that member's project dir" in batch
+    gate = (_ROOT / "commands/gate.md").read_text(encoding="utf-8")
+    assert 'Path("<project>") / ".tickets/XXXX-<slug>/gate-findings.md"' in gate or (
+        'project / ".tickets/XXXX-<slug>/gate-findings.md"' in gate
+    )
+
+
+def test_deliver_rebase_step_resolves_each_other_ticket() -> None:
+    text = (_ROOT / "context/flows/deliver-ticket.md").read_text(encoding="utf-8")
+    step = text.split("## Step 7 — Rebase in-flight worktrees", 1)[1].split("\n## ", 1)[0]
+    assert "worktree path YYYY-<slug>" in step and "exit code 3" in step
+    assert "<worktree>" not in step and "<project>" not in step

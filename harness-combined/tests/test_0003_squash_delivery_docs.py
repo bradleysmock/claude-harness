@@ -40,7 +40,7 @@ def test_deliver_folds_done_and_archive_into_one_commit() -> None:
 def test_problem_creates_branch_and_worktree_at_claim() -> None:
     c = read("commands/problem.md")
     assert "create-after-push" in c
-    assert "<worktree>" in c
+    assert "branch `ticket/XXXX-<slug>` + worktree `<worktree>`" in c
     assert "ticket/XXXX-<slug>" in c
 
 

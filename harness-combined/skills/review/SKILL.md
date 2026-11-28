@@ -35,6 +35,8 @@ Read only the panel files for active panels. Do not read inactive panels.
 
 ### Step 4 — Read worktree + gate findings
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <changed files> --git-relative --skip-outside` for the files under review (report any it skips) and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 Read all implementation and test files in the worktree (`<worktree>`).
 
 If `.tickets/XXXX-<slug>/gate-findings.md` exists, read it. **Do not re-flag what the gates already caught** — your value is the panel-level lens gates can't apply.

@@ -91,8 +91,9 @@ from pathlib import Path
 from gates.finding_parser import parse_gate_findings
 from gates.pr_commenter import post_findings, format_summary
 
-worktree = Path("<worktree>")
-findings = parse_gate_findings(worktree / ".tickets/XXXX-<slug>/gate-findings.md", worktree)
+worktree = Path("<worktree>")  # git root of the checkout
+project = Path("<project>")    # where .tickets/ lives
+findings = parse_gate_findings(project / ".tickets/XXXX-<slug>/gate-findings.md", worktree)
 result = post_findings(findings, worktree, should_post=True, kind="gate", cwd=worktree)
 print(format_summary(result))   # "Posted N inline comments (M skipped as duplicates)."
 ```

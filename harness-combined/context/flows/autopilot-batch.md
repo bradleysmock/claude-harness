@@ -70,6 +70,8 @@ If a member's integration gate cannot go green after `MAX_REPAIR_ATTEMPTS`, **st
 
 ## Step 3 — Combined critic over the union + auto-repair
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <changed files> --git-relative --skip-outside` for the union diff, load the file it prints, and paste its contents into the critic brief — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 With every member built into the one worktree, the tree is the true integration state. Run the gate once more over the whole worktree, then spawn **one** critic subagent (`critic`, Phase `code`, Round 1) over the union of all member changes. Follow the same severity policy and auto-repair loop as `build-ticket.md` Steps 7/7a (up to `MAX_REPAIR_ATTEMPTS`), committing each repair round on the batch branch.
 
 **Persist the full combined report.** Write the critic's full structured report to `.harness/critiques/batch-<lead-slug>-<YYYY-MM-DD>.md` at the main project root (never inside the integration worktree), using the naming logic from `skills/critique/SKILL.md`'s Output Format section (the same date/counter scheme, keyed here on the batch slug rather than a single target). Then append a `## Critique pointers` line (create the heading if absent) to **every** member's `critic-findings.md`, each carrying the same four fields as the single-ticket pointer rule — date, target (the batch slug), verdict, and this one report path — so every member has a discoverable trail back to the combined review. Print only a compact summary to the session — the header, the verdict, and the BLOCKER/MAJOR/MINOR/OBS finding-count table, plus this file's path — never the full combined report.
@@ -88,7 +90,7 @@ Members touched by a `/refine`-style semantic scope change are out of scope for 
 A batch is atomic: if any member cannot be cleared, none deliver. Do **not** deliver a subset.
 
 1. Leave the integration worktree and batch branch intact.
-2. Transition **each** member's `status.md` to `changes-requested` on its own `ticket/XXXX-<slug>` branch (branch-only — never `main`), committing+pushing per member via `ticket.py set-status XXXX changes-requested --push` run from that member's worktree.
+2. Transition **each** member's `status.md` to `changes-requested` on its own `ticket/XXXX-<slug>` branch (branch-only — never `main`), committing+pushing per member via `ticket.py set-status XXXX changes-requested --push` run from that member's project dir (`ticket.py worktree project-dir XXXX-<slug>`).
 3. Show the residual BLOCKER/MAJOR findings and tell the lead:
    > Autopilot batch could not clear all BLOCKER/MAJOR findings after full auto-repair. The integration worktree `<worktree>` is intact. Options:
    > - Fix in the integration worktree, then re-run `/autopilot XXXX YYYY …`.

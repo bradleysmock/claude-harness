@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,14 @@ _WORKTREES_HEADER = re.compile(r"^\s*\[\s*worktrees\s*\]\s*(#.*)?$")
 
 class SettingsError(RuntimeError):
     """A settings file is unreadable or malformed — always fail closed."""
+
+
+@dataclass(frozen=True)
+class StandardsEntry:
+    """One `[[standards]]` mapping: a project-relative folder and its documents."""
+
+    path: str
+    files: tuple[str, ...]
 
 
 def _parse(text: str, path: Path) -> dict[str, Any]:
@@ -98,13 +107,92 @@ def write_worktree_dir(project_dir: Path, value: str) -> bool:
     candidate = "\n".join(lines) + "\n"
     if _parse(candidate, path).get("worktrees", {}).get("dir") != value:
         raise SettingsError(f"refusing to write {path}: the result would not set worktrees.dir")
-    handle, tmp = tempfile.mkstemp(dir=project_dir, prefix=".harness.toml.")
+    _replace(path, candidate)
+    return True
+
+
+def _replace(path: Path, text: str) -> None:
+    """Atomically replace `path` with `text`, keeping its mode."""
+    handle, tmp = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(candidate)
+            stream.write(text)
         os.chmod(tmp, path.stat().st_mode if path.exists() else 0o644)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def normalize_entry_path(project_dir: Path, value: str) -> str:
+    """`value` as a project-relative posix folder, or raise. Case must match disk."""
+    label = f"[[standards]] path {value!r}"
+    parts = value.rstrip("/").split("/")
+    if os.path.isabs(value) or any(part in ("", ".", "..") for part in parts):
+        raise SettingsError(f"{label}: must be a relative folder without '.' or '..'")
+    current = project_dir
+    for part in parts:
+        if not current.is_dir() or part not in os.listdir(current):
+            raise SettingsError(f"{label}: no such directory (names are case-sensitive)")
+        current = current / part
+    if not current.is_dir():
+        raise SettingsError(f"{label}: not a directory")
+    return "/".join(parts)
+
+
+def load_standards_entries(project_dir: Path) -> list[StandardsEntry]:
+    """`[[standards]]` from the committed `.harness.toml`, sorted by path.
+
+    The per-clone override is deliberately not consulted: standards are a team
+    contract."""
+    path = project_dir / SETTINGS_FILE
+    data = _parse(_read(path), path)
+    if "standard" in data:
+        raise SettingsError(f"{path}: unknown table 'standard' — did you mean [[standards]]?")
+    raw = data.get("standards", [])
+    if not isinstance(raw, list) or not all(isinstance(item, dict) for item in raw):
+        raise SettingsError(f"{path}: standards must be written as [[standards]] tables")
+    entries: dict[str, StandardsEntry] = {}
+    for item in raw:
+        unknown = set(item) - {"path", "files"}
+        if unknown:
+            raise SettingsError(f"{path}: unknown [[standards]] key(s): {sorted(unknown)}")
+        folder, files = item.get("path"), item.get("files")
+        if not isinstance(folder, str):
+            raise SettingsError(f"{path}: every [[standards]] entry needs a string 'path'")
+        if (
+            not isinstance(files, list)
+            or not files
+            or not all(isinstance(name, str) and name for name in files)
+        ):
+            raise SettingsError(f"{path}: [[standards]] {folder!r} needs a non-empty 'files' list")
+        folder = normalize_entry_path(project_dir, folder)
+        if folder in entries:
+            raise SettingsError(f"{path}: duplicate [[standards]] path {folder!r}")
+        entries[folder] = StandardsEntry(folder, tuple(files))
+    return [entries[key] for key in sorted(entries)]
+
+
+def add_standards_entry(project_dir: Path, entry: StandardsEntry) -> bool:
+    """Append `entry` to `.harness.toml`; False when it is already there.
+
+    A different mapping for the same path is an error rather than an edit."""
+    current = {item.path: item for item in load_standards_entries(project_dir)}
+    if entry.path in current:
+        if current[entry.path] == entry:
+            return False
+        raise SettingsError(f"[[standards]] already maps {entry.path!r}; edit .harness.toml by hand")
+    path = project_dir / SETTINGS_FILE
+    text = _read(path)
+    if text and not text.endswith("\n"):
+        text += "\n"
+    block = (
+        ("\n" if text else "")
+        + "[[standards]]\n"
+        + f"path = {json.dumps(entry.path)}\n"
+        + f"files = {json.dumps(list(entry.files))}\n"
+    )
+    candidate = text + block
+    _parse(candidate, path)
+    _replace(path, candidate)
     return True

@@ -220,6 +220,31 @@ Rules:
 
 ---
 
+## Scoped standards
+
+`.tickets/_standards.md` is the base layer. Optional `[[standards]]` entries in `.harness.toml` add documents for folders:
+
+```toml
+[[standards]]
+path = "web"
+files = [".tickets/standards/typescript.md"]
+```
+
+- A `##` section (with its subsections) is the unit: a deeper folder's section replaces the shallower one with the same heading, and new headings are appended. Headings are compared ignoring case.
+- A folder document holds only an optional `#` title and `##` sections.
+- Root-only, rejected elsewhere: `gates`, `policy`, `external_gates` blocks, `parallel_gate_limit`, `sarif_output`, `smoke_test_*`, `stale_threshold_days`, `language:` / `framework:` / `runtime:` keys, `## Custom Sections`, `## Commit Lint`.
+- Required sections are checked against the merged result of every scope.
+- Entries and documents are read from the **main checkout**, so a ticket's edits to standards prose apply only after delivery. Gate configuration keeps following the root file in the worktree.
+- Gate commands are not per folder.
+
+| Command (`python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py"` …) | Result |
+|---|---|
+| `mode` | `root-only` or `scoped` |
+| `resolve <files>` / `resolve --all` | writes a labelled standards file under `.harness/standards/` and prints its path |
+| `discover` / `check` / `write` | `/init` support |
+
+A non-zero exit always halts the calling flow.
+
 ## Worktrees
 
 - **Branch naming**: `ticket/XXXX-<slug>`

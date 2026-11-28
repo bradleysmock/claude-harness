@@ -23,6 +23,18 @@ For line-level operational detail (exact config syntax, status-transition tables
 
 ---
 
+## Per-folder standards
+
+A repository with more than one language can give folders their own standards. `.tickets/_standards.md` stays the base; add to `.harness.toml`:
+
+```toml
+[[standards]]
+path = "web"
+files = [".tickets/standards/typescript.md"]
+```
+
+A `##` section in a folder document replaces the same section from above; other sections are added. Machine-read settings stay in the root document, and gate commands are not per folder. `/init` offers mappings.
+
 ## Worktree location
 
 Ticket work happens in git worktrees. Choose where they go in `.harness.toml`:

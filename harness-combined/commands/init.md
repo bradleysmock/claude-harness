@@ -156,6 +156,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/learnings.py" stub .tickets/_learnings.md
 
 This is idempotent and skip-safe: it writes the stub only if the file does not already exist, matching "skip whichever file already exists. Do not overwrite." above. The written header documents the lead-curated, append-only contract (`/deliver` and `/harvest-learnings` append only after the lead accepts each candidate, via a template-field-only write path — never raw extracted text) and the `<date> | <gate> | <ticket> | <pattern>` format, with worked examples the lead deletes once real entries accumulate.
 
+### 5a — Offer per-folder standards (optional)
+
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" discover`. If it lists folders, offer one mapping per folder to its own document (for example `.tickets/standards/typescript.md`); several folders may share one. For each the lead accepts:
+
+1. Check the candidate: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" check --path <folder> --file <document>`. If it says the root sections are unfilled, tell the lead to fill `.tickets/_standards.md` and **re-run /init** — do not write anything.
+2. Show the entry and ask for confirmation.
+3. Only then: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" write --path <folder> --file <document>` (creates a missing document with just a title; running it again changes nothing).
+
 ### 6 — Confirm and orient the user
 
 Report what was created, then:

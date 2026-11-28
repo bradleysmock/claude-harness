@@ -137,7 +137,10 @@ def validate_root(project: Path, value: str) -> str:
         _check_parts(resolved.relative_to(project).parts, via)
     if resolved.exists() and not resolved.is_dir():
         raise WorktreeError(f"{label}: is a file")
-    if _tracked(project, written):
+    forms = {written}
+    if resolved != path:
+        forms.add(resolved.relative_to(project).as_posix())
+    if any(_tracked(project, form) for form in forms):
         raise WorktreeError(f"{label}: holds tracked files")
     return written
 
@@ -299,15 +302,28 @@ def create(repo: Path, branch: str, base: str, *, resume: bool = False) -> Path:
     return target
 
 
+def _holder(entry: Entry, target: Path) -> Path:
+    """What to skip for one worktree: its parent only for a harness worktree
+    kept under a hidden directory, else just the worktree itself — a stray
+    `git worktree add src/x` must not take all of `src/` out of the scan."""
+    path = entry.path.resolve()
+    parent = path.parent
+    harness = bool(entry.branch and entry.branch.startswith(_HARNESS_PREFIXES))
+    hidden = parent.is_relative_to(target) and any(
+        part.startswith(".") for part in parent.relative_to(target).parts
+    )
+    return parent if harness and hidden else path
+
+
 def scan_exclusions(target: Path) -> list[Path]:
     """Directories a scanner of `target` must skip: the worktree root and the
-    parents of git-listed worktrees, only when strictly inside `target`.
+    places holding git-listed worktrees, only when strictly inside `target`.
 
     If resolution fails nothing is excluded, so the scan still happens."""
     try:
         target = Path(target).resolve()
         entries = branch_map(target)
-        candidates = {entry.path.resolve().parent for entry in entries[1:]}
+        candidates = {_holder(entry, target) for entry in entries[1:]}
         candidates.add(worktree_root(target).resolve())
         return sorted(path for path in candidates if _inside(path, target))
     except (OSError, RuntimeError, subprocess.SubprocessError):

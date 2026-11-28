@@ -21,6 +21,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/context/score-spec.md` in full and apply the checks 
 
 ## Step 2 — Read only the named files
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve --all` before deriving specs, so each spec carries its folder's constraints and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 - `solution.md` → Components section names the modules to write.
 - `solution.md` → Implementation Order section names the sequence.
 - `requirements.md` → Acceptance Criteria become spec acceptance criteria.

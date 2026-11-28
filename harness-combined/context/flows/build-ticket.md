@@ -18,7 +18,7 @@ Read `.harness/config.py` if it exists to get `LANGUAGE`, `PROJECT_ROOT`, `MAX_R
 <!-- batch-mode-override -->
 **Batch-mode override (autopilot batch only).** When this flow runs as a per-member sub-flow of `/autopilot`'s **batch** mode (see `${CLAUDE_PLUGIN_ROOT}/context/flows/autopilot-batch.md`), the batch flow supplies a shared integration worktree and drives these overrides — do **not** apply them for single-ticket `/build` or single-ticket `/autopilot`:
 
-- **Worktree.** `worktree_dir` is the shared batch worktree (created and seeded with this member's design artifacts by the batch flow), **not** the member's own ticket worktree: resolve `<worktree>` and `<project>` from `batch/<lead-slug>`. **Skip Step 2 entirely** — do not resume or create the per-ticket worktree, and do not write the `.tickets/.active` sentinel (the batch flow owns it). Every `<worktree>` / `<project>` in Steps 4–6 therefore means the batch worktree's.
+- **Worktree.** Work in the shared batch worktree (created and seeded with this member's design artifacts by the batch flow), **not** the member's own ticket worktree: resolve `<worktree>` and `<project>` from `batch/<lead-slug>`. **Skip Step 2 entirely** — do not resume or create the per-ticket worktree, and do not write the `.tickets/.active` sentinel (the batch flow owns it). Every `<worktree>` / `<project>` in Steps 4–6 therefore means the batch worktree's.
 - **Commit boundary.** Step 5 commits this member's build as one commit on the batch branch (`feat: XXXX <desc>`); the batch flow records the resulting rev as the member's delivery boundary. Do **not** commit a per-member `→ review-ready` transition to a per-ticket branch (Step 6's status commit is skipped — the batch flow sets member statuses at delivery).
 - **Critic.** **Skip Step 7** (the per-ticket critic). The batch flow runs one combined critic over the union of all members after every member is built, and owns the auto-repair loop.
 
@@ -68,6 +68,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" .tickets/_stan
 ```
 
 A non-zero exit **halts** the build — show the validator's stderr (the missing or stubbed sections) and stop. This call runs **before** the `@.tickets/_standards.md` include, so stub content never enters context on a failing run.
+
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <target_file>` for each spec's `target_file` before generating it and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
 
 If `.tickets/_standards.md` exists, load it via `@.tickets/_standards.md`.
 If `.tickets/_learnings.md` exists, load it via `@.tickets/_learnings.md`.
@@ -158,10 +160,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree create XXXX-<slug> --resu
 Then transition `status: implementing` **on the branch** (branch only — it must **not** touch `main`), committing+pushing inside the worktree by running the helper from within it:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" set-status XXXX implementing --push   # cwd = <worktree>
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" set-status XXXX implementing --push   # cwd = <project>
 ```
 
-Run with the worktree as the cwd so the helper resolves the worktree's `.tickets/` and commits to the branch; `--push` publishes the branch (setting upstream on first push).
+Run with `<project>` as the cwd so the helper resolves the branch's `.tickets/` (from a monorepo's checkout top it would walk up to the main checkout's) and commits to the branch; `--push` publishes the branch (setting upstream on first push).
 
 From here, **all** implementation status churn (`implementing`, `review-ready`, `changes-requested`) is **branch only** — committed inside the worktree and pushed, never to `main`. `main` stays untouched — the coarse `claimed` state lives on the `harness-tickets` ledger, not on `main` — until `/deliver` squash-merges the branch.
 
@@ -200,7 +202,7 @@ memory(action="gotchas", target_file=spec.target_file, description=spec.descript
 
 If the returned block is non-empty, prepend it to the generation context as a hard "avoid these known failure modes (and apply their known fixes)" note. If empty, generate normally. This is additive to — not a replacement for — the reactive `memory(action="retrieve", ...)` call in Step 4f's repair loop.
 
-Write the spec's test source **directly** to its target test location (e.g. `worktree_dir/tests/test_<module>.py`) — no fenced `# implementation` / `# tests` blocks. This sub-step writes the test only; no implementation exists yet.
+Write the spec's test source **directly** to its target test location (e.g. `<project>/tests/test_<module>.py`) — no fenced `# implementation` / `# tests` blocks. This sub-step writes the test only; no implementation exists yet.
 
 **d. Red-gate check (pre-implementation, exact node id, never the full suite).**
 
@@ -212,7 +214,7 @@ For attempt `N` (1 … `MAX_REPAIR_ATTEMPTS`): call `gate_run_red_check(director
 
 **e. Write the implementation directly (only after a `proceed`).**
 
-Write the spec's implementation source **directly** to `worktree_dir / spec.target_file` — no fenced blocks. If the target file already exists, integrate intelligently — don't overwrite unrelated content.
+Write the spec's implementation source **directly** to `<project>/<spec.target_file>` — no fenced blocks. If the target file already exists, integrate intelligently — don't overwrite unrelated content.
 
 **f. Integration gate (directory mode):**
 
@@ -221,7 +223,7 @@ Call `gate_run_on_dir("<project>", "auto", project_root)`, then evaluate the pro
 ```python
 from gates.policy import load_policy, evaluate_promotion
 
-standards_path = Path("<worktree>") / ".tickets" / "_standards.md"
+standards_path = Path("<project>") / ".tickets" / "_standards.md"
 text = standards_path.read_text(encoding="utf-8") if standards_path.exists() else ""
 policy = load_policy(text)  # no [policy] block -> default: every gate required, on_block="fail"
 verdict = evaluate_promotion(language_results, [], policy)
@@ -295,6 +297,8 @@ Show a summary:
 
 After the diff is shown, spawn the critic subagent (`critic`) with the following parameters:
 
+When standards are `scoped`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <changed files> --git-relative --skip-outside` (halt on a non-zero exit) and paste the contents of the printed file into the critic brief; the same applies to every later critic round.
+
 - **Phase**: `code`
 - **Ticket**: `XXXX-<slug>`
 - **Round**: 1
@@ -366,6 +370,8 @@ Announce `started` (once per invocation).
 For each iteration `N` (1 … `CRAFT_MAX_ITERATIONS`):
 
 1. **Spawn the `craft` subagent** (`craft`) with `Ticket: XXXX-<slug>`, the ticket intent (`solution.md` description + constraints), and the current worktree implementation + tests. Announce `iteration` (once per iteration, including the terminal convergence one). It returns JSON: `reasoning`, `improvements[]` (`{category, location_hint, rationale}`), `polished_implementation`, `polished_tests`.
+
+   When standards are `scoped`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <files being polished> --skip-outside` (halt on a non-zero exit) and paste the contents of the printed file into that brief.
    - **If `improvements` is empty** → the code has converged: set `final_status="converged"`, stop. This counts as an iteration run (`iterations_run` includes it). The worktree is unchanged.
 2. **Apply** `polished_implementation` / `polished_tests` to the worktree files.
 3. **Behaviour-preservation gate (discard-on-break).** Both sub-checks must pass or the round is reverted:

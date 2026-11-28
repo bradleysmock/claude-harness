@@ -17,6 +17,8 @@ The argument is a free-form description. Explore the codebase first, then write 
 
 ## Choose a path
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve --all` before writing, so each spec carries its folder's constraints and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 **Single spec** — if all of the following are true:
 - One class, one function group, or one module boundary
 - Acceptance criteria can be tested in one test file without mocking upstream harness specs

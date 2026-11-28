@@ -65,6 +65,8 @@ The critic agent (`${CLAUDE_PLUGIN_ROOT}/agents/critic.md`) runs in design-mode 
 
 ## Step 2: Load Panel Definitions
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <reviewed files> --skip-outside` for the files under review (report any it skips) and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 Read only the panel files for active panels. Core is always active. Do not read panel files for inactive panels.
 
 The Secondary panel (`${CLAUDE_PLUGIN_ROOT}/context/panels/secondary.md`) is loaded on demand — only when the primary panels reach a genuine impasse synthesis cannot resolve.

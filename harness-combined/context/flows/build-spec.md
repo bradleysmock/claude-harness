@@ -19,6 +19,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" .tickets/_stan
 
 A non-zero exit **halts** the build — show the validator's stderr (the missing or stubbed sections) and stop; do not generate or gate any code until `.tickets/_standards.md` is filled in. This call runs **before** any `_standards.md` context load, so stub content never enters context on a failing run.
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <target_file>` for the spec's `target_file` before generating (use `--all` while only generating the spec) and load the file it prints — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 Decide by what `$ARGUMENTS` is and whether a file matches:
 
 - **Existing spec file** — `.harness/specs/$ARGUMENTS.py` exists → **spec path** (below).

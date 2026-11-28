@@ -10,6 +10,8 @@ This flow returns one of two signals to the caller:
 
 ## Phase 1 — Diagnostic subagent
 
+**Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <target files>` for the failing files, load the file it prints, and paste its contents into the subagent brief here and in later phases — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
+
 Spawn a `claude` subagent (fresh context, read-only — it must not write or edit files) with the following brief. Substitute the actual ticket slug, spec paths, implementation paths, and critic findings before spawning:
 
 > You are a diagnostic engineer. A build repair loop has exhausted MAX_REPAIR_ATTEMPTS without clearing all BLOCKER/MAJOR findings. Do not write or edit anything — only diagnose.
@@ -44,7 +46,7 @@ Spawn a `claude` subagent (fresh context, read-only — it must not write or edi
    memory(action="record", spec_id="XXXX-slug", gate="critic", errors_text="<root cause + prior failed strategy>", attempt=<repair attempt count>, outcome="escalated", project_root=project_root)
    ```
 
-Apply the subagent's fix strategy: make the targeted edits directly in `<worktree>`, targeting only the file(s) identified in the subagent's "Target locations" output above. Then commit the repair edits:
+Apply the subagent's fix strategy: make the targeted edits directly in `<project>`, targeting only the file(s) identified in the subagent's "Target locations" output above. Then commit the repair edits:
 
 ```
 git -C <worktree> commit -am "fix: address post-build critic repair-escalation Phase 1 findings"

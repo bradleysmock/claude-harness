@@ -6,7 +6,7 @@ worktree — `server.py` derives `standards_path` as
 `<directory>/.tickets/_standards.md`) naming the ticket. Step 2 previously
 wrote it only in a rare fallback branch, with a bare relative path that's
 ambiguous about cwd. These tests pin the fix's *position*, not just its
-presence: a write grouped with the later `# cwd = <worktree>`
+presence: a write grouped with the later `# cwd = <project>`
 block would double the worktree path and silently reintroduce the bug on
 every `/build`, unconditionally instead of only in the rare fallback.
 """
@@ -19,7 +19,7 @@ DOC = Path(__file__).parent.parent / "context" / "flows" / "build-ticket.md"
 
 _CORRECT_ACTIVE_LINE = "echo 'XXXX-<slug>' > <project>/.tickets/.active"
 _OLD_BARE_ACTIVE_LINE = "echo 'XXXX-<slug>' > .tickets/.active"
-_CWD_ANNOTATION = "# cwd = <worktree>"
+_CWD_ANNOTATION = "# cwd = <project>"
 _CYCLE_CHECK_MARKER = "assert_acyclic(parse_deps(Path(\".tickets\")))"
 _STEP2_HEADER = "## Step 2 — Resume the claim worktree (do not create one)"
 _STEP3_HEADER = "## Step 3 — Load DAG and checkpoint"

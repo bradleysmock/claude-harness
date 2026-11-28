@@ -83,6 +83,8 @@ For **design review** mode, skip this step — the design isn't implemented yet;
 
 ## Step 3 — Read all in-scope content
 
+If the brief carries engineering-standards blocks (`=== STANDARDS for … ===`), judge each file only against `base` and the block whose scope covers it; the deepest matching folder wins.
+
 For **code review**: read the worktree's implementation and test files, plus `problem.md` / `requirements.md` / `solution.md` as the ticket baseline (for Step 2.5).
 
 For an **incremental round**: read the brief's embedded "Prior BLOCKER/MAJOR findings" section and "Round diff" instead of re-reading the full worktree. This is a starting point, not a hard boundary — you retain full Read/Grep access to the worktree, and Step 4 requires using it: every prior finding's actual current `file:line` must be read directly, whether or not that file appears in the diff. Read `solution.md`'s Test Plan section for the still-active weakened-tests check (Step 2.5). Evaluating a genuinely new finding (one absent from the prior-findings section) is limited to the diff's touched files.
