@@ -9,14 +9,14 @@
 2. With no setting, the resolver must return the common parent of existing `ticket/*` and `batch/*` worktrees when exactly one parent exists inside the project and passes FR-5.
 3. Otherwise it must return `.worktrees`, or `.harness-worktrees` when `.worktrees` is a file, holds tracked files, or holds a checkout of another repo; OS junk and empty leftovers are not collisions; if both collide it must fail.
 4. The resolver must never auto-select a path under `.claude/` unless rule 2 finds harness worktrees there.
-5. The resolver must reject a root that is absolute, escapes the project, lacks a hidden first component, has a component outside `[A-Za-z0-9._-]`, matches `.git`, `.tickets`, or `.harness` case-insensitively, is a file, or holds tracked files.
-6. Lookup of an existing worktree must return only a git-listed, non-main, existing, in-project checkout matched by branch (or by slug directory name when detached); a miss must be an error, never a computed path.
-7. A Python create operation must validate the root, add it to the exclude file from `git rev-parse --git-path info/exclude` when not ignored, and fail if `git worktree add` fails.
+5. The resolver must reject, checking both the written and symlink-resolved forms, a root that is absolute, escapes the project, lacks a hidden first component, has a component outside `[A-Za-z0-9._-]`, matches `.git`, `.tickets`, or `.harness` case-insensitively, is a file, or holds tracked files.
+6. Lookup must return only a git-listed, non-main, existing, in-project checkout matched by branch (or slug directory name when detached); on a miss, read paths must fall back or skip, cleanup must prune and still delete the branch, and path-consuming commands must error.
+7. `create(branch, base)` must return an existing worktree, else attach the existing branch, else create it from base; it must validate the root, add a pattern anchored at the git top level to the exclude file (resolved from `git rev-parse --git-path info/exclude`), and fail if `git worktree add` fails.
 8. `claim` and `reopen` must validate the root before writing any ledger event.
 9. The CLI must expose, for a ticket or batch branch, the checkout root and the project dir inside it as separate commands, plus a create command.
 10. All Python call sites and command, flow, skill, and agent documents must use the resolver; documents must use the placeholders `<worktree>` and `<project>`, never a shell variable, and must stop on non-zero exit or empty output.
-11. The stop hook must exit 2 naming the file on a settings error; the watcher must log it and dispatch nothing.
-12. `/init` must persist the chosen root through a Python writer that validates, appends the table after existing keys, and re-parses the file.
+11. Gate scanners must skip the worktree root only when it lies strictly inside the scan target, never when the target is the root or is under it.
+12. `/init` must persist the root through a Python writer that leaves an identical value alone, replaces an existing table, parses the candidate before touching the file, and writes atomically.
 
 ## Non-Functional Requirements
 

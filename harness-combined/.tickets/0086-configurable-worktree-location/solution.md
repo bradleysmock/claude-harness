@@ -16,8 +16,8 @@ Documents ask the CLI for paths and creation instead of spelling them.
 | `lib/settings.py` (new) | Typed load of `[worktrees]`; validated writer; gate timeout keys untouched and not overridable locally |
 | `lib/worktrees.py` (new) | `main_project_dir()`, `worktree_root()`, `branch_map()` (one git call, reused), `find()`, `create()`, `project_dir()` |
 | `lib/ticket.py` | Replace every literal (including batch and reopen paths); `worktree path`, `project-dir`, `create` subcommands |
-| `lib/autopilot_watch.py`, `hooks/stop_full_gate.py` | Locate tickets only via `find()`; error handling per FR-11 |
-| Gate scanners | Exclude the resolved root explicitly (bandit `--exclude`, `os.walk` pruning) |
+| `lib/autopilot_watch.py`, `hooks/stop_full_gate.py` | Locate tickets only via `find()`; they read no settings |
+| Gate scanners | Target-anchored exclusion per FR-11 (bandit matches substrings of full paths) |
 | `commands/`, `context/`, `skills/`, `agents/` | One resolve step in `harness-reference.md`; placeholders elsewhere |
 | `skills/critique/SKILL.md` | Detect "inside a worktree" by comparing against `--git-common-dir` |
 | `commands/init.md` | Show, confirm, persist the root (also when it is the default) |
@@ -39,14 +39,14 @@ Documents ask the CLI for paths and creation instead of spelling them.
 | FR-2 | Integration | One parent reused; two parents or invalid parent fall through |
 | FR-3 | Unit | Each collision; junk ignored; both colliding fails |
 | FR-4 | Unit | `.claude/worktrees` only with harness branches there |
-| FR-5 | Unit | Each rejected shape: newline, glob, case variant, symlink, tracked dir |
-| FR-6 | Integration | Detached rebase, main-checkout branch, foreign and prunable entries, miss |
-| FR-7 | Integration | Ignored once; failed add raises and writes no stub |
+| FR-5 | Unit | Newline, glob, case variant, hidden symlink to `.tickets`, tracked dir |
+| FR-6 | Integration | Detached rebase, foreign and prunable entries; list, cancel, deliver with missing worktree |
+| FR-7 | Integration | Resume, reopen, recovery, batch base; nested repo from inside a worktree; failed add |
 | FR-8 | Integration | Bad setting leaves ledger unchanged |
 | FR-9 | Integration | Both values for ticket and batch; CLI exit codes |
 | FR-10 | Content | Scan `lib/`, `hooks/`, and documents; `docs/` and the README default mention allowed |
-| FR-11 | Integration | Hook exit 2; watcher dispatches nothing |
-| FR-12 | Integration | Write into a file with timeout keys, timeouts still load |
+| FR-11 | Integration | Planted finding still reported scanning `<worktree>`; siblings skipped from project dir |
+| FR-12 | Integration | Run twice; rejected candidate leaves file byte-identical; timeouts still load |
 | NFR-1 | Content | Imports limited to stdlib and `tomli` fallback |
 | NFR-2 | Unit | Malformed file message contains path |
 | NFR-3 | Integration | Existing suite green; custom root end to end including batch cleanup and `list_tickets` |
@@ -59,7 +59,7 @@ Documents ask the CLI for paths and creation instead of spelling them.
 
 ## Risks
 
-- Content tests assert literals being removed (`test_0003`, `test_0039`, `test_0067`, `test_0078`, `test_0080`, `test_0081`, `test_autopilot_batch_docs`, `test_ticket_archiving`); rewrite each assertion with equal strictness, none deleted.
+- Content tests assert literals being removed (`test_0003`, `test_0008`, `test_0039`, `test_0067`, `test_0078`, `test_0080`, `test_0081`, `test_autopilot_batch_docs`, `test_ticket_archiving`); rewrite each assertion with equal strictness, none deleted.
 
 ## Implementation Order
 
