@@ -1,4 +1,4 @@
-status: solution
+status: implementing
 ticket: 0089
 title: Local-only ticket storage and migration to and from committed
 type: feature (inferred)
