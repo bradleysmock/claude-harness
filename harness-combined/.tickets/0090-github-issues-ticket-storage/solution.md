@@ -13,8 +13,8 @@ A `github` backend on the 0088 interface: documents in the issue, control state 
 |-----------|----------------|
 | `lib/storage/gh.py` | Transport with explicit host and repository |
 | `lib/storage/codec.py`, `trust.py` | Chunking, markers; digest and author rules; `adopt` |
-| `lib/storage/github.py` | Composition; gitignored cache; closed issue is the archive |
-| `lib/gitio.py` | Adds compare-and-set, delete, strict fetch for control records |
+| `lib/storage/github.py` | Composition; gitignored cache; close is resumable after a delivery push; read_at returns current state |
+| `lib/gitio.py`, `digest.py` | Compare-and-set, delete, strict fetch; per-document digest |
 | `lib/storage/migrate.py`, `init.md`, watcher | `github` pairs, offer, warning, refusal |
 
 Capability `untrusted_documents = true`; 0088's briefs then quote fetched text.
@@ -28,9 +28,11 @@ Capability `untrusted_documents = true`; 0088's briefs then quote fetched text.
 Approval digests cover problem, requirements, and solution.
 
 ## Sync rules
-- Publish writes issue content first, then the manifest by compare-and-set; per-clone `.harness/` holds only dirty and base state.
+- Publish: pending manifest (compare-and-set, owner), issue writes, promote; resume accepts old or pending digests. Per-clone `.harness/` holds only dirty and base state.
+- Once a manifest exists, chunks are found by its comment IDs; unlisted non-writer comments are ignored. Dotfiles in the cache are ignored.
 - Create order: ledger claim, issue with marker (repository, ticket, document, chunk, epoch), then binding. A retry adopts the single match of the same epoch; migrating back creates new issues.
-- A revoked author's published content stays readable through its digest.
+- A revoked author's content stays readable by digest; a writer's later edit to it goes through `adopt`.
+- Migration follows the 0089 step order, verifies the newline-normalized form, refuses non-UTF-8 in the dry run, and backs off on rate limits.
 - A residual check-then-write race on issue text is detected by the next manifest check.
 
 ## Tech Choices
@@ -47,8 +49,8 @@ Approval digests cover problem, requirements, and solution.
 |-------------|-------------|-------------|
 | FR-1 | Integration | Full lifecycle, cancel, abandon, reopen; remote inspected; unknown file |
 | FR-2 | Unit | `GH_HOST`/`GH_REPO` set, edited setting |
-| FR-3 | Integration | Fresh clone after partial publish and deleted chunk |
-| FR-4 | Unit | Unbound issue, read-only author, revoked author, edited chunk, adopt |
+| FR-3 | Integration | Interrupt after each write; deleted, extra, duplicate chunk; two publishers |
+| FR-4 | Unit | Unbound issue, read-only and revoked authors, edit between adopt display and confirm |
 | FR-5 | Integration | Concurrent writes; delete; edited label ignored; failed fetch |
 | FR-6 | Integration | Stale cache with edited remote halts |
 | FR-7 | Integration | Partial retry; remote change stops; dirty fetch refused |
@@ -62,19 +64,16 @@ Approval digests cover problem, requirements, and solution.
 | NFR-3 | Integration | Each reader and hook in `github`, offline; refine marker; incomplete backend rejected |
 
 ## Tradeoffs
-
 - **Chose `adopt` over accepting web edits silently because**: issue text is writable by more people than the repo.
-- **Accepting risk of**: issue history stays on GitHub after migrating away.
+- **Accepting risk of**: issue history stays after migrating away; a repository later made public exposes tickets and gate findings (the setup warning says so).
 
 ## Risks
-
 - Depends on 0089 (migration, approval records) and 0088 (interface, capabilities, digest).
 - A fake `gh` can drift: step 1 captures real responses from a scratch repository the lead names.
 
 ## Implementation Order
-
-1. Verify size limit, permission endpoint, pagination, newline handling on real `gh`; capture fixtures.
-2. Transport, codec, trust.
-3. Control records, backend, reader and hook tests, contract suite.
+1. With 0088 and 0089 delivered and rebased: verify size limit, permissions, pagination, newlines on real `gh`; capture fixtures.
+2. Transport, codec, control-record primitives.
+3. Trust, backend, reader and hook tests, contract suite.
 4. Migrations, behind the same completeness gate.
 5. Make `github` selectable: setup, warning, watcher refusal, documentation.
