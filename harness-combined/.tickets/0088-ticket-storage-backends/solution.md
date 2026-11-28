@@ -12,7 +12,7 @@ A directory of ticket files stays the working form and persistence becomes a bac
 | Component | Responsibility |
 |-----------|----------------|
 | `lib/gitio.py` | Shared git and ledger primitives moved out of `ticket.py` to avoid an import cycle |
-| `lib/storage/base.py` | `Protocol`: claim, read, set_status, publish, fetch, list, close(outcome), reopen; frozen record; errors Conflict, Unavailable, Untrusted, Absent |
+| `lib/storage/base.py` | `Protocol`: claim, import_ticket(number), ticket_dir, read, control get/set, publish, fetch, list, close(outcome), reopen, remove; typed errors |
 | `lib/storage/committed.py`, `local.py` | Today's behavior; local variant |
 | `lib/storage/gh.py`, `codec.py`, `trust.py`, `github.py` | Transport, encoding, author permission, composition |
 | `lib/storage/migrate.py` | Plan, claim lock, copy, verify, remove, switch; journal |
@@ -22,14 +22,14 @@ A directory of ticket files stays the working form and persistence becomes a bac
 ## Per-mode behavior
 | Mode | Ticket dir | Git writes | Archive | Ledger |
 |------|------------|-----------|---------|--------|
-| committed | worktree | as today | `completed/` on `main`; cancelled on ledger branch | shared, pushed |
-| local | main project dir, numbered dirs excluded | none | local `completed/`, `cancelled/` | `harness-tickets-local` |
-| github | gitignored cache in main project dir | none | closed issue plus cache | shared, pushed |
-Only numbered ticket dirs, `completed/`, and `cancelled/` are excluded; standards, learnings, templates, and thresholds stay tracked.
+| committed | worktree | as today, sidecars and markers included | `completed/` on `main`; cancelled, abandoned on ledger branch | shared, pushed |
+| local | main project dir, numbered dirs excluded | none | local `completed/`, `cancelled/`, `abandoned/` | `harness-tickets-local` |
+| github | gitignored cache in main project dir | control records on ledger branch | closed issue | shared, pushed |
+Only numbered ticket dirs and the three archives are excluded; standards, learnings, templates, and thresholds stay tracked.
 
 ## GitHub trust and sync
-- Synced: `problem`, `requirements`, `solution`, `critic-findings`; names allow-listed. Sidecars and markers stay in `.harness/`.
-- Per-document digests live in `.harness/`; newlines normalized; "remote equals intended" counts as done.
+- Issue: `problem`, `requirements`, `solution`, `critic-findings`. Control records (`control/` on the ledger branch): `status.md`, gate findings, spec coverage, markers. Other files block migration.
+- Per-document digests live in `.harness/`; newlines normalized; "remote equals intended" counts as done; creates are looked up by hidden marker, filtered by author.
 - Fetched text is wrapped as quoted data in briefs. A residual check-then-write race is documented.
 
 ## Tech Choices
@@ -50,12 +50,12 @@ Only numbered ticket dirs, `completed/`, and `cancelled/` are excluded; standard
 | FR-4 | Integration | Remote inspected; hook never asks to push local ledger |
 | FR-5 | Integration | Lifecycle, cancel, abandon; size limit chunking |
 | FR-6 | Unit | Wrong repo, unbound issue, read-only author, lookup failure |
-| FR-7 | Integration | Edited label and deleted comment change no decision |
+| FR-7 | Integration | Edited label changes nothing; second clone delivery; lost record blocks |
 | FR-8 | Integration | Partial publish retry; dirty fetch refusal |
-| FR-9 | Integration | Failure after claim and after delivery, then retry |
+| FR-9 | Integration | Fake applies create then fails; retry does not duplicate |
 | FR-10 | Integration | Repo with remote: both ledger directions |
-| FR-11 | Integration | Dry run changes nothing; in-flight and dirty refusal |
-| FR-12 | Integration | All six directions; interrupted re-run; duplicate numbers |
+| FR-11 | Integration | Dry run; unknown file refusal; second clone claim blocked |
+| FR-12 | Integration | Six directions, full file set, abandoned; next claim number is fresh |
 | FR-13 | Unit | Missing flag; public warning |
 | FR-14 | Integration | Setup choices; watcher refusal |
 | NFR-1 | Unit | Argument list, stdin, timeout, second page |
