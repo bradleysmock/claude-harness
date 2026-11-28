@@ -38,17 +38,17 @@ Example: `path = "web"`, `files = [".tickets/standards/typescript.md"]`.
 | Requirement | Test Type   | Scenario(s) |
 |-------------|-------------|-------------|
 | FR-1 | Unit | Each rejected entry shape; local file ignored |
-| FR-2 | Integration | Mixed grouping; nested repo, custom worktree root, git-relative and outside inputs |
-| FR-3 | Unit | Subsections, title, preamble, fenced `#` lines |
+| FR-2 | Integration | Mixed grouping; nested repo, custom worktree root, relative prefix, git-relative, outside inputs |
+| FR-3 | Unit | Subsections, title, preamble, fenced `#` lines, the `/init` stub's `#` lines retained |
 | FR-4 | Unit | Duplicate errors; repeated document deduplicated |
-| FR-5 | Integration | Partial scope passes; deeper stub over good section fails |
+| FR-5 | Integration | Partial scope passes; deeper stub over good section fails; entries without root fail |
 | FR-6 | Integration | Missing, symlink escape, oversize, forbidden dirs, run from worktree |
 | FR-7 | Unit | Parametrized over `ROOT_ONLY`; prose mentions allowed |
-| FR-8 | Content | Both branches (include vs resolver); halt wording; no root document |
-| FR-9 | Integration | Parallel runs do not collide; size failure; non-zero exit prints no path |
-| FR-10 | Content | Per-target and agent briefs |
+| FR-8 | Content | Both branches (include vs resolver); halt wording |
+| FR-9 | Integration | Overriding scope output shape; parallel runs; size failure; no path on error |
+| FR-10 | Content | Per-target, agent briefs including craft |
 | FR-11 | Content | Review and critique resolve only with entries |
-| FR-12 | Integration | Discovery skips vendored and worktrees; no write without confirm; unmet root refused |
+| FR-12 | Integration | Fresh stub root asks for re-run; vendored and worktrees skipped; no write without confirm |
 | NFR-1 | Integration | No-entry output identical; `test_0006` unmodified |
 | NFR-2 | Unit | Shuffled entry order, same output |
 | NFR-3 | Integration | Worktree edits do not affect resolution |

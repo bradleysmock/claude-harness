@@ -8,17 +8,17 @@ All paths are relative to the project dir (the folder holding `.tickets/`), incl
 ## Functional Requirements
 
 1. The loader must read `[[standards]]` entries (`path`, non-empty `files`) from the main checkout's working-tree `.harness.toml` only, rejecting unknown keys, a `standard` table, and duplicate, absolute, `..`, `.`, non-directory, or case-mismatched paths.
-2. The resolver must normalize each input (project-relative, git-relative, or absolute inside the main checkout or a worktree), fail on outside paths, resolve root plus matching entries shallow to deep, and group identical chains into labelled blocks without merging siblings.
-3. The merge unit must be a `##` section with its subsections, keyed by case-folded heading; deeper replaces shallower; fenced lines are not headings; root title and preamble are kept, and other content before a scoped document's first `##` must fail.
+2. The resolver must normalize each input (project-relative by default, git-relative only when declared, absolute or worktree-prefixed), fail on outside paths (review and critique skip and report them), resolve root plus matching entries shallow to deep, and group identical chains into labelled blocks.
+3. The merge unit must be a `##` section with its subsections, keyed by case-folded heading; deeper replaces shallower; fenced lines are not headings; every root line is retained (later `#` lines are body); other content before a scoped document's first `##` must fail.
 4. A repeated `##` within one document or between documents of one entry must fail naming both; a document repeated in a chain counts once, at its deepest position.
-5. The validator must check required sections, including stubs, against the merged result of every scope, so a scoped document only needs what differs.
+5. The validator must check required sections, including stubs, against the merged result of every scope; entries with no root `_standards.md` must fail naming it.
 6. Documents must be read from the main checkout, be regular `.md` files under 64 KiB inside the project after symlink resolution, and not under `.git`, `.harness`, or the worktree root.
 7. A scoped document containing a root-only construct must fail: `gates`, `policy`, or `external_gates` blocks, `parallel_gate_limit`, `sarif_output`, `smoke_test_*`, `stale_threshold_days`, stack-advisor keys, `## Custom Sections`, `## Commit Lint`.
 8. Every standards-loading flow must keep today's check and, when entries exist, also validate all scopes, skip the `_standards.md` include so resolver output is the only standards context, and halt on non-zero exit.
-9. The resolver must atomically write a unique file under the main checkout's `.harness/standards/`, print its path only on success, emit the shared root once in all-scope mode, and fail over 128 KiB; flows must read it to the end.
-10. Build must resolve per spec `target_file`; spec generation and `/problem` must load all labelled scopes; repair, escalation, and critic agents must receive the block for their files.
+9. The resolver must atomically write a unique file under the main checkout's `.harness/standards/`, print its path only on success, and fail over 128 KiB; all-scope output is one base block of root sections no scope overrides, then one block per scope holding its effective version of every overridden section.
+10. Build must resolve per spec `target_file`; spec generation and `/problem` must load all labelled scopes; repair, escalation, critic, and craft agents must receive the block for their files.
 11. `/review` and `/critique` must resolve standards from the files under review when entries exist.
-12. `/init` must offer entries for manifest folders through Python discovery and a writer, validate the proposed result before writing, refuse when required sections would be unmet, write only after confirmation, and be idempotent.
+12. `/init` must offer entries for manifest folders through Python subcommands (discover, check candidate, write); while root required sections are unmet it must tell the lead to fill them and re-run; it writes only after confirmation, idempotently.
 
 ## Non-Functional Requirements
 
