@@ -5,69 +5,81 @@
 
 ## Approach
 
-Keep the ticket directory of Markdown files as the working form in every mode, and make persistence a backend.
-Committed mode wraps today's behavior; local mode keeps files at the main root; github mode treats that directory as a cache of an issue.
-Numbers stay ledger-allocated, so switching modes never renames branches or `depends-on` references.
+A directory of ticket files stays the working form; persistence becomes a backend.
+Control state stays in harness-owned records, so remote text is never an authority.
+Delivered in three slices, each making a mode selectable only when complete.
 
 ## Components
 
 | Component | Responsibility |
 |-----------|----------------|
-| `lib/storage/base.py` | Interface: claim, ticket_dir, fetch, publish, list, finalize, reopen |
-| `lib/storage/committed.py` | Existing git logic moved from `ticket.py` |
-| `lib/storage/local.py` | Main-root dirs, unpushed ledger ref, exclude rules |
-| `lib/storage/github.py` | `gh` adapter, body and comment encoding, digests, author filter |
-| `lib/storage/migrate.py` | Plan, copy, verify, remove, switch; journal in `.harness/` |
-| `lib/ticket.py` | CLI facade; new `ticket-dir`, `publish`, `fetch`, `migrate-storage` |
-| `commands/storage.md` (new), `commands/init.md` | Migration and setup steps |
-| Hooks, watcher, readers, flows | Use the interface |
+| `lib/gitio.py` | Shared git and ledger primitives moved out of `ticket.py` to avoid an import cycle |
+| `lib/storage/base.py` | `Protocol`: claim, read, set_status, publish, fetch, list, close(outcome), reopen; frozen record; errors Conflict, Unavailable, Untrusted, Absent |
+| `lib/storage/committed.py`, `local.py` | Today's behavior; local variant |
+| `lib/storage/gh.py`, `codec.py`, `trust.py`, `github.py` | Transport, encoding, author permission, composition |
+| `lib/storage/migrate.py` | Plan, claim lock, copy, verify, remove, switch; journal |
+| `lib/ticket.py`, `commands/storage.md`, `init.md` | CLI, migration, setup |
+| Hooks, gates, readers, flows | Interface only; git delivery stays outside the backend |
+
+## Per-mode behavior
+
+| Mode | Ticket dir | Git writes | Archive | Ledger |
+|------|------------|-----------|---------|--------|
+| committed | worktree | as today | `completed/` on `main`; cancelled on ledger branch | shared, pushed |
+| local | main project dir, numbered dirs excluded | none | local `completed/`, `cancelled/` | `harness-tickets-local` |
+| github | gitignored cache in main project dir | none | closed issue plus cache | shared, pushed |
+
+Only numbered ticket dirs, `completed/`, and `cancelled/` are excluded; standards, learnings, templates, and thresholds stay tracked.
+
+## GitHub trust and sync
+
+- Synced: `problem`, `requirements`, `solution`, `critic-findings`; names allow-listed. Sidecars and markers stay in `.harness/`.
+- Per-document digests live in `.harness/`; newlines normalized; "remote equals intended" counts as done.
+- Fetched text is wrapped as quoted data in briefs. A residual check-then-write race is documented.
 
 ## Tech Choices
 
 | Choice | Rationale |
 |--------|-----------|
-| `gh` CLI | Handles auth; no token handling or new dependency |
-| Ledger numbers kept | Issue numbers share a sequence with PRs and could collide with delivered tickets |
-| Local ledger ref in `local` mode | Same numbering code, never pushed |
-| Fake `gh` in tests | No network or real issues in the suite |
+| `gh` with explicit repo | Handles auth; never guesses a fork or upstream |
+| Ledger numbers | Issue numbers share a sequence with PRs and could collide |
+| Quiesced migration | Removes branch-history leaks and concurrent-claim races |
 
 ## Test Plan
 
 | Requirement | Test Type   | Scenario(s) |
 |-------------|-------------|-------------|
-| FR-1 | Unit | Default and persisted mode; local override |
-| FR-2 | Integration | Lifecycle run against each backend |
-| FR-3 | Content | No literal ticket `git add` remains |
-| FR-4 | Integration | Bare remote inspected after lifecycle |
-| FR-5 | Unit | Encode and decode round-trip, size limit error |
-| FR-6 | Unit | Foreign comment and unlabelled issue ignored |
-| FR-7 | Integration | Remote edit between fetch and publish |
-| FR-8 | Unit | Missing binary, auth error, HTTP failure |
-| FR-9 | Unit | Id and `external_id` after claim |
-| FR-10 | Integration | Rejected push leaves issue open |
-| FR-11 | Integration | Dry run leaves repo and fake GitHub untouched |
-| FR-12 | Integration | Kill mid-migration, re-run, compare |
-| FR-13 | Unit | Refusal without the flag |
-| FR-14 | Integration | Each reader per backend; watcher refusal |
+| FR-1 | Unit | Precedence, loosening ignored with error, vanished setting |
+| FR-2 | Integration | Characterization tests for committed; each reader per mode; read error blocks |
+| FR-3 | Content | Reject literal ticket paths, branch-ref reads, ticket git commands |
+| FR-4 | Integration | Remote inspected; hook never asks to push local ledger |
+| FR-5 | Integration | Lifecycle, cancel, abandon; size limit chunking |
+| FR-6 | Unit | Wrong repo, unbound issue, read-only author, lookup failure |
+| FR-7 | Integration | Edited label and deleted comment change no decision |
+| FR-8 | Integration | Partial publish retry; dirty fetch refusal |
+| FR-9 | Integration | Failure after claim and after delivery, then retry |
+| FR-10 | Integration | Repo with remote: both ledger directions |
+| FR-11 | Integration | Dry run changes nothing; in-flight and dirty refusal |
+| FR-12 | Integration | All six directions; interrupted re-run; duplicate numbers |
+| FR-13 | Unit | Missing flag; public warning |
+| FR-14 | Integration | Setup choices; watcher refusal |
+| NFR-1 | Unit | Argument list, stdin, timeout, second page |
+| NFR-2 | Integration | Existing suite green; batch delivery and autopilot docs unchanged in effect |
+| NFR-3 | Unit | Unfinished mode rejected |
 
 ## Tradeoffs
 
-- **Chose a file cache over rewriting flows to read issues because**: gates, validators, and prose already work on files.
-- **Chose to keep delivered history in place on migration because**: rewriting `main` is destructive.
-- **Accepting risk of**: previously pushed ticket files remaining on the remote after moving to `local`.
+- **Chose a file cache over rewriting flows because**: gates and validators already work on files.
+- **Accepting risk of**: history already pushed stays on the remote; local files are lost with the clone (setup says so).
 
 ## Risks
 
-- Large ticket: deliver the interface with committed mode first, with the existing suite green, before new backends.
-- Local files are not backed up and are lost with the clone; setup says so.
-- Issue text is untrusted input to the model; author filtering limits who can write it, and it is treated as data.
-- Teammates on different modes would diverge; the committed setting is authoritative and a local override warns.
+- Depends on 0086 (resolver and settings); hooks that run standalone must use a network-free read path.
+- Teammates with a local override cannot see each other's numbers; setup warns.
 
 ## Implementation Order
 
-1. Interface and committed backend as a pure refactor.
-2. `ticket-dir` and `publish`; update documents.
-3. Local backend.
-4. GitHub backend with fake `gh`.
-5. Migration command.
-6. Setup step, readers, hooks, documentation.
+1. Slice A: characterization tests, `gitio`, interface, committed backend, all readers and documents rewired.
+2. Slice B: local backend with its guards, then migration between committed and local.
+3. Slice C: GitHub transport, codec, trust, backend with fake `gh`, then its migrations.
+4. Setup choice and documentation as each slice completes.
