@@ -157,3 +157,4 @@
 {"event":"delivered","number":84,"sha":"bc35166fa05b11c3423c387d4d8d18e2b7127d02","ts":"2026-09-17T19:46:43+00:00"}
 {"event":"claim","number":85,"slug":"reorganize-root-python-modules","title":"Reorganize harness-combined's flat root Python modules into a subpackage","owner":"bradleysmock@navapbc.com","branch":"ticket/0085-reorganize-root-python-modules","ts":"2026-09-17T21:19:38+00:00"}
 {"event":"delivered","number":85,"sha":"cf1868393b224592091b51dcd461d8ceb818e704","ts":"2026-09-18T19:23:24+00:00"}
+{"event":"claim","number":86,"slug":"configurable-worktree-location","title":"Configurable worktree location with collision-free default","owner":"bradleysmock@gmail.com","branch":"ticket/0086-configurable-worktree-location","ts":"2026-11-28T16:28:41+00:00"}
