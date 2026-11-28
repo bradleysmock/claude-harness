@@ -1,28 +1,26 @@
 # Problem Statement
 
 **Ticket**: 0088
-**Title**: Selectable ticket storage (local, committed, GitHub Issues) with migration
+**Title**: Ticket storage interface with the committed backend
 **Date**: 2026-11-28
 
 ## Problem
 
-Ticket state requires a committed `.tickets/` folder: files are committed on ticket branches, pushed, and archived into `main`.
-Leads who track work in GitHub Issues, or who do not want planning documents leaving their machine, have no option.
-There is no way to move an existing project from one method to another.
+Commands, flows, hooks, and gates read ticket files and run ticket git commands directly, assuming a committed `.tickets/` folder.
+No other storage method can be added (0089 local, 0090 GitHub Issues) without changing every one of them.
 
 ## Impact
 
-- Teams duplicate tickets between GitHub and the repo, or avoid the harness.
-- Planning documents reach remotes that some leads do not want them on.
+- Leads cannot choose where tickets live.
+- A reader missed by a later mode would leak documents or pass a gate on absent state.
 
 ## Success Criteria
 
-- A setup step chooses `local`, `committed` (today's behavior), or `github`.
-- A migration step switches an existing project between any two without losing ticket content.
-- The pipeline from `/problem` to `/deliver` works in all three modes.
+- All ticket artifact access goes through one storage interface.
+- Today's behavior is the `committed` backend and is unchanged.
+- A later backend plugs in without editing command or flow documents.
 
 ## Out of Scope
 
-- Trackers other than GitHub Issues; GitHub Projects boards.
-- Rewriting git history to erase previously pushed ticket files.
-- Importing issues that the harness did not create.
+- `local` mode, migration, and the setup question (0089).
+- GitHub Issues mode (0090).
