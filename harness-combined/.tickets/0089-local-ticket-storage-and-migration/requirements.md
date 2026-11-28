@@ -14,10 +14,11 @@
 7. `ticket.py migrate-storage --to MODE` must default to a dry run (stating every clone needs this version) and require `--apply`; it refuses in-flight, dirty, or unrecognized files (rechecked after the marker is set) and a `main` that differs from its remote.
 8. A project-wide run must set a shared-ledger marker blocking claim and reopen, resumable by its owner; a confirmed `--recover` from any clone must roll forward when the migration commit is on the remote and back otherwise, stating what a lost clone held.
 9. Migration must copy delivered, cancelled, and abandoned tickets byte for byte with every file and merge ledger events, verify against the pushed destination before removing any source, undo its own commit on a rejected push, and be re-runnable.
-10. Migration must refuse duplicate numbers unless `--leave-colliding` moves them to a read-only `.tickets/local/archive/`.
+10. Migration must refuse duplicate numbers unless `--leave-colliding` moves them to a read-only `.tickets/local/archive/`; every refusal and move must be logged (number, paths, action) and listed to the lead.
 11. Leaving `local` must require confirmation that states other clones' local tickets are not copied; `--import-local` must let each such clone add them later under the same rules.
 12. A project-wide switch must record a new mode epoch, which other clones must adopt automatically when the tracked epoch matches the ledger's (updating excludes and last-used mode, keeping local tickets); `--this-clone` into or out of the override must hold the local lock and never write marker or epoch or remove shared state.
-13. `/init` must ask for the mode and warn that local files are lost with the clone and numbers are invisible to others; the watcher must refuse `local`.
+13. `/init` must ask for the mode and warn that local files are lost with the clone and numbers are invisible to others.
+14. The autopilot watcher must work in `local` mode, dispatching a ticket once per approval digest and never when approval is absent, unreadable, or mismatched.
 
 ## Non-Functional Requirements
 
@@ -41,5 +42,4 @@
 
 ## Open Questions
 
-- Confirm: migration only with no tickets in flight, no watcher in `local` mode, and the FR-2 exceptions.
-- Local tickets whose numbers collide are refused or left local, never renumbered; confirm.
+None. Lead decisions (2026-11-28): migration only with no tickets in flight; the watcher runs in `local` mode; the FR-2 exceptions are accepted; clashing numbers are never renumbered, and are logged and surfaced.

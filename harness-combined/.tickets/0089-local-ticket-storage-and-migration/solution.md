@@ -17,7 +17,8 @@ Add a `local` backend on the 0088 interface with a push guard, then a migration 
 | `lib/storage/base.py` | Adds enumerate, import with outcome, remove, merge ledger events |
 | `lib/storage/migrate.py` | Plan, lock, marker, copy, verify, switch, remove; journal |
 | `lib/settings.py` | Tighten-only override; last-used mode in `.harness/storage.json` |
-| `commands/storage.md`, `init.md`, watcher | Migration, setup, refusal |
+| `commands/storage.md`, `init.md` | Migration, setup, collision report |
+| `lib/autopilot_watch.py`, `base.py` | Discovery and approval through the backend; `local` dispatch keyed on approval digest |
 
 Capability `may_publish_documents = false` gives a PR body of number and title only and suppresses review and changelog text. Only `.tickets/local/` is excluded.
 
@@ -52,10 +53,11 @@ A rejected push at step 3 resets only the migration commit, keeps sources and ex
 | FR-7 | Integration | Dry run; each refusal |
 | FR-8 | Integration | Second clone blocked; resume; `--recover` after each step |
 | FR-9 | Integration | CRLF, non-UTF-8, cancelled, abandoned; rejected push; interrupt at each step |
-| FR-10 | Integration | Refusal; archive never tracked or pushed |
+| FR-10 | Integration | Refusal and move logged and listed; archive never tracked or pushed |
 | FR-11 | Integration | Missing flag; second-clone import with a collision |
 | FR-12 | Integration | Stale clone blocked, then adopts in both directions; change without new epoch fails; `--this-clone` isolation |
-| FR-13 | Integration | Setup choices and warnings; watcher refusal |
+| FR-13 | Integration | Setup choices and warnings |
+| FR-14 | Integration | Dispatch once; edited or missing approval not dispatched; `committed` content-drift check unchanged |
 | NFR-1 | Integration | 0088 characterization suite green |
 | NFR-2 | Unit | Incomplete backend rejected by setup and migration |
 
@@ -74,4 +76,4 @@ A rejected push at step 3 resets only the migration commit, keeps sources and ex
 1. Exclusion, local backend passing the contract suite, approval digests.
 2. Push guard and remote-inspection tests.
 3. Migration framework and both directions; exit when the 0088 characterization suite is green.
-4. Make `local` selectable: setup, watcher refusal, documentation.
+4. Watcher support; then make `local` selectable: setup and documentation.
