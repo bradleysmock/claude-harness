@@ -5,12 +5,12 @@
 
 ## Functional Requirements
 
-1. The mode must come from `.harness.toml` in the main checkout (absent means `committed`); `.harness/local.toml` may only tighten it to `local`; unknown values or a previously recorded mode with no setting must fail.
+1. The mode must come from `.harness.toml` in the main checkout (absent means `committed`); `.harness/local.toml` must only be able to tighten it to `local`; unknown values or a previously recorded mode with no setting must fail.
 2. Every reader and writer of ticket artifacts (commands, flows, hooks, gates, delivery preflights, dependency checks, reports) must use one storage interface; a read error must block and differ from absent.
 3. The CLI must provide `ticket-dir`, `publish`, and `fetch`, replacing hardcoded ticket paths and ticket git commands in documents.
-4. In `local` mode nothing derived from ticket documents may reach a remote: no ticket files, ledger ref, PR body, or review comment; delivery must refuse a branch whose history contains ticket paths.
+4. In `local` mode the harness must never send ticket-document content to a remote: no ticket files, ledger ref, PR body, or review comment; delivery must refuse a branch whose history contains ticket paths.
 5. In `github` mode each ticket must be one issue (status label, `problem.md` in the body, other documents in marked, chunked comments) with no ticket files committed.
-6. In `github` mode every call must name the repository recorded at setup, and only content from the issue number bound in the ledger, authored by users with write permission, may be read; a failed permission check must block.
+6. In `github` mode every call must name the repository recorded at setup, and only content from the issue number bound in the ledger, authored by users with write permission, must be read; a failed permission check must block.
 7. Status, branch, approval, refine markers, dependencies, and gate verdicts must be authoritative in harness state, never taken from issue text or labels.
 8. Publish must be resumable and stop on remote change; fetch must refuse to overwrite unpublished edits and must show remote changes before a build consumes them.
 9. A `gh` or API failure must fail the operation, record the pending remote action for idempotent retry, and never fall back to another mode.

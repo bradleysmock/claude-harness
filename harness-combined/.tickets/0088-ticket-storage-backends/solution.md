@@ -5,9 +5,7 @@
 
 ## Approach
 
-A directory of ticket files stays the working form; persistence becomes a backend.
-Control state stays in harness-owned records, so remote text is never an authority.
-Delivered in three slices, each making a mode selectable only when complete.
+A directory of ticket files stays the working form and persistence becomes a backend. Control state stays in harness-owned records. Three slices, each making a mode selectable only when complete.
 
 ## Components
 
@@ -22,17 +20,14 @@ Delivered in three slices, each making a mode selectable only when complete.
 | Hooks, gates, readers, flows | Interface only; git delivery stays outside the backend |
 
 ## Per-mode behavior
-
 | Mode | Ticket dir | Git writes | Archive | Ledger |
 |------|------------|-----------|---------|--------|
 | committed | worktree | as today | `completed/` on `main`; cancelled on ledger branch | shared, pushed |
 | local | main project dir, numbered dirs excluded | none | local `completed/`, `cancelled/` | `harness-tickets-local` |
 | github | gitignored cache in main project dir | none | closed issue plus cache | shared, pushed |
-
 Only numbered ticket dirs, `completed/`, and `cancelled/` are excluded; standards, learnings, templates, and thresholds stay tracked.
 
 ## GitHub trust and sync
-
 - Synced: `problem`, `requirements`, `solution`, `critic-findings`; names allow-listed. Sidecars and markers stay in `.harness/`.
 - Per-document digests live in `.harness/`; newlines normalized; "remote equals intended" counts as done.
 - Fetched text is wrapped as quoted data in briefs. A residual check-then-write race is documented.
@@ -71,14 +66,10 @@ Only numbered ticket dirs, `completed/`, and `cancelled/` are excluded; standard
 
 - **Chose a file cache over rewriting flows because**: gates and validators already work on files.
 - **Accepting risk of**: history already pushed stays on the remote; local files are lost with the clone (setup says so).
-
 ## Risks
-
 - Depends on 0086 (resolver and settings); hooks that run standalone must use a network-free read path.
 - Teammates with a local override cannot see each other's numbers; setup warns.
-
 ## Implementation Order
-
 1. Slice A: characterization tests, `gitio`, interface, committed backend, all readers and documents rewired.
 2. Slice B: local backend with its guards, then migration between committed and local.
 3. Slice C: GitHub transport, codec, trust, backend with fake `gh`, then its migrations.
