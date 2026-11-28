@@ -5,37 +5,39 @@
 
 ## Functional Requirements
 
-1. A settings loader must read `[worktrees] dir` from `.harness/local.toml`, then `.harness.toml`, with the local file taking precedence.
-2. With no setting, the resolver must return the common parent of existing `ticket/*` and `batch/*` worktrees when exactly one such parent exists inside the project.
-3. With no setting and no single existing parent, the resolver must return `.worktrees`, or `.harness-worktrees` when `.worktrees` is a file, holds tracked files, or holds entries that are not worktrees of this repo.
-4. The resolver must never auto-select a path under `.claude/` unless rule 2 finds existing harness worktrees there.
-5. A configured dir must be rejected with a non-zero exit when it is absolute, escapes the project, has no hidden (dot-prefixed) first component, or is inside `.git`, `.tickets`, or `.harness`.
-6. Lookup of an existing ticket or batch worktree must use `git worktree list` by branch, so a changed setting does not orphan in-flight tickets.
-7. Before creating a worktree, the harness must ensure the root is git-ignored, appending to `.git/info/exclude` when no ignore rule matches.
-8. `ticket.py worktree-path` must print the absolute worktree path for a ticket id, including the monorepo project offset used by callers.
-9. All Python call sites and all command, flow, and skill documents must obtain the path from the resolver and must not hardcode `.worktrees/`.
-10. `/init` must show the resolved root and let the lead persist a different one in `.harness.toml`.
+1. The loader must read `[worktrees] dir` from `.harness/local.toml`, then `.harness.toml` (local wins per key), both from the main checkout's project dir (main root plus monorepo offset), even when run inside a worktree.
+2. With no setting, the resolver must return the common parent of existing `ticket/*` and `batch/*` worktrees when exactly one parent exists inside the project and passes FR-5.
+3. Otherwise it must return `.worktrees`, or `.harness-worktrees` when `.worktrees` is a file, holds tracked files, or holds a checkout of another repo; OS junk and empty leftovers are not collisions; if both collide it must fail.
+4. The resolver must never auto-select a path under `.claude/` unless rule 2 finds harness worktrees there.
+5. The resolver must reject a root that is absolute, escapes the project, lacks a hidden first component, has a component outside `[A-Za-z0-9._-]`, matches `.git`, `.tickets`, or `.harness` case-insensitively, is a file, or holds tracked files.
+6. Lookup of an existing worktree must return only a git-listed, non-main, existing, in-project checkout matched by branch (or by slug directory name when detached); a miss must be an error, never a computed path.
+7. A Python create operation must validate the root, add it to the exclude file from `git rev-parse --git-path info/exclude` when not ignored, and fail if `git worktree add` fails.
+8. `claim` and `reopen` must validate the root before writing any ledger event.
+9. The CLI must expose, for a ticket or batch branch, the checkout root and the project dir inside it as separate commands, plus a create command.
+10. All Python call sites and command, flow, skill, and agent documents must use the resolver; documents must use the placeholders `<worktree>` and `<project>`, never a shell variable, and must stop on non-zero exit or empty output.
+11. The stop hook must exit 2 naming the file on a settings error; the watcher must log it and dispatch nothing.
+12. `/init` must persist the chosen root through a Python writer that validates, appends the table after existing keys, and re-parses the file.
 
 ## Non-Functional Requirements
 
-1. Stdlib only; TOML via `tomllib` with the existing `tomli` fallback.
-2. A malformed settings file must fail closed with the file path in the message, never fall back silently.
-3. Repos with only `.worktrees/` and no settings file must behave exactly as before.
+1. Stdlib only; TOML read via `tomllib` with the existing `tomli` fallback.
+2. A malformed settings file must fail closed with its path.
+3. Repos with only `.worktrees/` and no settings must behave as before.
 
 ## Test Strategy
 
 | Type        | Rationale |
 |-------------|-----------|
-| Unit        | Precedence, auto-detection, path validation |
-| Integration | Real git repos, flat and monorepo, claim through cleanup |
-| Content     | No hardcoded `.worktrees/` left in shipped documents |
+| Unit        | Precedence, detection, validation, TOML writer |
+| Integration | Real git repos, flat and nested, run from main and from a worktree |
+| Content     | No hardcoded root or shell variable in shipped files |
 
 ## Acceptance Criteria
 
-- A repo with `dir = ".claude/worktrees"` claims, gates, delivers, and cancels a ticket under that directory.
-- A repo with no settings and existing `.worktrees/` ticket worktrees resolves to `.worktrees`.
+- With `dir = ".claude/worktrees"`, claim, gate, deliver, and cancel all work under it.
 - A ticket claimed before a setting change is still found and cleaned up after it.
-- `dir = "../outside"` exits non-zero and creates nothing.
+- `dir = "../outside"` exits non-zero, creates nothing, and leaves the ledger unchanged.
+- A repo with a stray `.DS_Store` in `.worktrees` still resolves to `.worktrees`.
 
 ## Open Questions
 
