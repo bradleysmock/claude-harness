@@ -142,20 +142,35 @@ touching the design files without a fresh approval — is treated as "not
 approved," never built. The watcher is local-worktree-only and strictly
 opt-in: manual `/autopilot XXXX` is unaffected whether or not it is running.
 
+### Resolve the worktree
+
+Every command, flow, skill, and agent document writes two placeholders. Resolve them before the first step that uses one, and substitute the printed absolute paths:
+
+| Placeholder | Meaning | Command |
+|---|---|---|
+| `<worktree>` | checkout root of the ticket (or batch) worktree | `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree path XXXX-<slug>` |
+| `<project>` | project dir inside it (differs from `<worktree>` in a monorepo) | `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree project-dir XXXX-<slug>` |
+
+A batch passes its branch (`batch/<lead-slug>`) instead of the slug. These are placeholders, never shell variables.
+
+- **A path-consuming step** (write, `git -C`, gate run, delete) **stops** on a non-zero exit or empty output.
+- **A read step** falls back (completed archive, ledger, pushed branch) **only** on exit code 3, "no worktree for that ticket". Any other non-zero exit is an error.
+- **Creating** one: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree create XXXX-<slug> [--base REV] [--resume]`.
+
 ### Ticket resolution
 
 Every flow that reads a ticket's live status obeys one **worktree-first** rule. This is the single authoritative resolution rule; the resolver flows (`commands/autopilot.md`, `context/flows/build-ticket.md` Step 1, `context/flows/write-spec-ticket.md` Step 1, `commands/gate.md`, `context/flows/deliver-ticket.md` Step 1) cite it rather than re-deriving their own.
 
-- **When a worktree `.worktrees/XXXX-<slug>` exists**, that worktree's `.tickets/XXXX-<slug>/` copy of `status.md` is **authoritative**. It carries every post-claim implementation-phase state — `solution`, `implementing`, `review-ready`, `changes-requested` — because those states are branch-only (see **One commit on `main`** above).
+- **When a worktree `<worktree>` exists**, that worktree's `.tickets/XXXX-<slug>/` copy of `status.md` is **authoritative**. It carries every post-claim implementation-phase state — `solution`, `implementing`, `review-ready`, `changes-requested` — because those states are branch-only (see **One commit on `main`** above).
 - **For an in-flight ticket there is no root `.tickets/XXXX-<slug>/` copy on `main`** — the dir lives only on the feature branch until delivery. The coarse **claim** state comes from the `harness-tickets` ledger; a remote in-flight ticket owned by another dev is read from its pushed branch (`git show ticket/XXXX-<slug>:.tickets/XXXX-<slug>/status.md`), which the ledger's `branch` field names. After delivery the dir is on `main` under `completed/XXXX-<slug>/` (`done`).
 
-So a resolver: (1) locates the ticket dir — the worktree `.worktrees/XXXX-*`, else `main`'s `.tickets/completed/XXXX-*` (delivered); (2) reads the worktree copy of `status.md` when a worktree exists, otherwise the completed copy; (3) the ledger supplies the coarse `claimed`/terminal state for tickets with no local checkout.
+So a resolver: (1) locates the ticket dir — the worktree `<worktree>`, else `main`'s `.tickets/completed/XXXX-*` (delivered); (2) reads the worktree copy of `status.md` when a worktree exists, otherwise the completed copy; (3) the ledger supplies the coarse `claimed`/terminal state for tickets with no local checkout.
 
 **Worked example.** A ticket claimed and designed to `solution`:
 
 - `main` has **no** `.tickets/0042-foo/` — nothing about the in-flight ticket touches `main`.
 - The `harness-tickets` ledger has `{"event":"claim","number":42,…}` — the coarse claim.
-- `.worktrees/0042-foo/.tickets/0042-foo/status.md` → `status: solution` — authoritative fine status.
+- `<project>/.tickets/0042-foo/status.md` → `status: solution` — authoritative fine status.
 
 A resolver reads the worktree copy whenever the worktree exists; for a remote-owned ticket with no local worktree it reads the pushed branch named by the ledger's `branch` field.
 
@@ -163,7 +178,7 @@ A resolver reads the worktree copy whenever the worktree exists; for a remote-ow
 
 `main` carries only the durable product record — the squashed delivery commit (`done`, under `completed/`). The **coarse** lifecycle (`claim` / `delivered` / `cancelled` / `abandoned` / `reopened`) lives on the `harness-tickets` ledger; the **fine** implementation-phase states (`solution`, `implementing`, `review-ready`, `changes-requested`) are **branch only**, committed inside the claim-time worktree and pushed to origin, never to `main`. Because `main` never held a claim stub, the delivery `git merge --squash` sees the branch's `.tickets/<slug>/` as a pure addition — no stale stub to reconcile — and the whole branch (code + the branch's `.tickets/<slug>/`) collapses into one commit.
 
-The branch `ticket/XXXX-<slug>` and worktree `.worktrees/XXXX-<slug>` are created at **claim time** (`/problem` Phase 1) — but only **after** the ledger claim push wins, so a renumber-on-reject leaves no orphaned branch or worktree. The worktree's lifecycle therefore spans `/problem` → `/build` → `/deliver`. `/build` **resumes** that pre-existing worktree rather than creating one.
+The branch `ticket/XXXX-<slug>` and worktree `<worktree>` are created at **claim time** (`/problem` Phase 1) — but only **after** the ledger claim push wins, so a renumber-on-reject leaves no orphaned branch or worktree. The worktree's lifecycle therefore spans `/problem` → `/build` → `/deliver`. `/build` **resumes** that pre-existing worktree rather than creating one.
 
 `owner` (from `git config user.email`) is recorded on the claim's ledger line. Number claiming is git-coordinated on `harness-tickets`: a `claim` event appended to `ledger.jsonl` and pushed first-wins; a loser re-numbers against the newer ledger and retries. The `ticket.py` helper performs claims and transitions atomically (ledger append + push, then branch stub), encapsulates the squash delivery in `deliver_commit()` (squash + fold archive + commit, gated) and `deliver_publish()` (push + ledger record + cleanup) — composed by `deliver_squash()` for callers that don't need to gate between the two — and the `ticket_commit_guard` Stop hook blocks the turn if any tracked `.tickets/` file is left uncommitted — scanning the main root **and** every active worktree (discovered via `git worktree list`, anchored on `git rev-parse --git-common-dir`) — **or** if a local `harness-tickets` ledger commit is left unpushed to origin (an unpublished number reservation that would collide).
 
@@ -208,7 +223,7 @@ Rules:
 ## Worktrees
 
 - **Branch naming**: `ticket/XXXX-<slug>`
-- **Worktree location**: `.worktrees/XXXX-<slug>` — globally git-ignored
+- **Worktree location**: configurable — `[worktrees] dir` in `.harness.toml` (per-clone override: `.harness/local.toml`); unset, the harness reuses the one directory already holding its worktrees, else a hidden default, and ignores it through `.git/info/exclude`. Never spell the path — resolve it (below).
 - **Created at claim time** (`/problem` Phase 1), only after the ledger claim push wins, so the design phase has a branch to write to and a renumber leaves no orphan. The worktree's lifecycle spans `/problem` → `/build` → `/deliver`; `/build` resumes it.
 - All design artifacts **and** implementation live on the branch in the worktree. **Never commit them to `main` directly** — only the squashed delivery commit touches `main`.
 - The branch is squash-merged to `main` at `/deliver`, then the worktree is removed and the branch deleted.
@@ -588,8 +603,8 @@ append the content as a new section headed by `<section-heading>`, then commit
 it on the branch with a scoped add, never touching `main`:
 
 ```
-git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/critic-findings.md
-git -C .worktrees/XXXX-<slug> commit -m "<commit-message>"
+git -C <project> add .tickets/XXXX-<slug>/critic-findings.md
+git -C <worktree> commit -m "<commit-message>"
 ```
 
 A call site states only what varies — its `<section-heading>` and

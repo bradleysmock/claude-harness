@@ -1,5 +1,7 @@
 # Flow: write-spec — ticket mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Read the approved `solution.md` and derive specs directly. The design phase already explored the codebase; do not re-explore.
 
 <!-- progress-checklist -->
@@ -11,7 +13,7 @@ Read the approved `solution.md` and derive specs directly. The design phase alre
 
 Scan `.tickets/` for the ticket matching `$ARGUMENTS`; if not found, scan `.tickets/completed/`. Read `status.md`, `solution.md`, `requirements.md`, `problem.md`. Use whichever location the ticket is found in for all subsequent file references in this flow.
 
-Resolve status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: when the claim-time worktree `.worktrees/XXXX-<slug>` exists, its `.tickets/` copy of `status.md` and the design artifacts it holds are authoritative; the root copy shows only claim/terminal states.
+Resolve status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: when the claim-time worktree `<worktree>` exists, its `.tickets/` copy of `status.md` and the design artifacts it holds are authoritative; the root copy shows only claim/terminal states.
 
 Confirm `status` is `solution`. If not, tell the user to run `/problem XXXX` first (or `/refine XXXX` if `solution.md` exists but needs work) and stop.
 
@@ -93,7 +95,7 @@ subprocess.run(
 )
 ```
 
-- `ticket_dir_str` → `.tickets/XXXX-<slug>` (or its `.worktrees/...` copy when resolving via a worktree).
+- `ticket_dir_str` → `.tickets/XXXX-<slug>` (or its `<project>/.tickets/...` copy when resolving via a worktree).
 - `specs_dir_str` → `.harness/specs`.
 - `project_root_str` → the plugin/project root that contains `lib/spec_coverage.py`.
 

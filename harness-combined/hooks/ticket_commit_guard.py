@@ -7,7 +7,7 @@ orphaned-update bug exists because status edits and their commits were two
 separate hand-run steps; this guard makes leaving them uncommitted impossible.
 
 With branch-at-claim, ticket metadata lives in two kinds of checkout: the main
-root (`main`'s `.tickets/`) and each active worktree under `.worktrees/<slug>/`.
+root (`main`'s `.tickets/`) and each active git-listed worktree.
 The guard discovers every checkout via `git worktree list` — anchored on the main
 root resolved with `git rev-parse --git-common-dir` so it works whether the turn's
 cwd is the main root or inside a worktree — and scans `.tickets/` in each. A ticket

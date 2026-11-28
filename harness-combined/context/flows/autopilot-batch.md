@@ -1,5 +1,7 @@
 # Flow: autopilot — batch mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Autonomous build-to-deliver pipeline for **two or more related tickets built into
 one integration worktree, tested together, and delivered in a single atomic push**
 (one squashed commit per member). Reached only from `/autopilot` when `$ARGUMENTS`
@@ -36,31 +38,31 @@ Every member has been confirmed at `status: solution`.
 - Require **≥ 2** distinct members (after refine-touched exclusion). If only one
   resolves, tell the lead to use plain `/autopilot XXXX` and stop.
 
-**Build order.** There is no cross-ticket dependency graph in the harness, so default to the order the IDs were given; if the lead gave no meaningful order (e.g. reverse), fall back to ascending ticket number. State the resolved order in one line. The **lead** is the first member in build order; its slug names the batch branch/worktree (`batch/<lead-slug>`, `.worktrees/batch-<lead-slug>`).
+**Build order.** There is no cross-ticket dependency graph in the harness, so default to the order the IDs were given; if the lead gave no meaningful order (e.g. reverse), fall back to ascending ticket number. State the resolved order in one line. The **lead** is the first member in build order; its slug names the batch branch/worktree (`batch/<lead-slug>`, `<worktree>`).
 
 ## Step 1 — Create the integration worktree
 
-`main` is untouched by any in-flight member — each member's number claim lives on the `harness-tickets` ledger, and its `claimed` stub + design artifacts live on its `ticket/XXXX-<slug>` branch. The batch delivery (Step 5, one atomic push) is the first time `main` sees these tickets, and it also appends one `delivered` ledger event per member. Fork a fresh integration worktree from `main` and set the batch sentinel:
+`main` is untouched by any in-flight member — each member's number claim lives on the `harness-tickets` ledger, and its `claimed` stub + design artifacts live on its `ticket/XXXX-<slug>` branch. The batch delivery (Step 5, one atomic push) is the first time `main` sees these tickets, and it also appends one `delivered` ledger event per member. Fork a fresh integration worktree from `main` and set the batch sentinel. For the rest of this flow `<worktree>` and `<project>` mean **this batch worktree's** (resolve them from `batch/<lead-slug>`; see "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
 
 ```
-git worktree add .worktrees/batch-<lead-slug> -b batch/<lead-slug> main
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree create batch/<lead-slug> --base main
 echo 'batch-<lead-slug>' > .tickets/.active
 ```
 
 ## Step 2 — Build each member into the integration worktree (in order)
 
-For each member **in build order**, do the following inside `.worktrees/batch-<lead-slug>`:
+For each member **in build order**, do the following inside `<worktree>`:
 
 1. **Import the member's design artifacts** from its ticket branch onto the batch branch (so the build's inline spec generation has `solution.md` to work from):
    ```
-   git -C .worktrees/batch-<lead-slug> checkout ticket/XXXX-<slug> -- .tickets/XXXX-<slug>/
-   git -C .worktrees/batch-<lead-slug> add .tickets/XXXX-<slug>/
-   git -C .worktrees/batch-<lead-slug> commit -m "chore(batch): import XXXX design artifacts"
+   git -C <project> checkout ticket/XXXX-<slug> -- .tickets/XXXX-<slug>/
+   git -C <project> add .tickets/XXXX-<slug>/
+   git -C <worktree> commit -m "chore(batch): import XXXX design artifacts"
    ```
-2. **Build the member** by following `${CLAUDE_PLUGIN_ROOT}/context/flows/build-ticket.md` under its **batch-mode override** (see the override callout in that flow): write into `.worktrees/batch-<lead-slug>`, run the integration gate there, commit the member's build as `feat: XXXX <desc>` on the batch branch, and **skip Step 2 (worktree), Step 6's status commit, and Step 7 (per-ticket critic)**.
+2. **Build the member** by following `${CLAUDE_PLUGIN_ROOT}/context/flows/build-ticket.md` under its **batch-mode override** (see the override callout in that flow): write into `<worktree>`, run the integration gate there, commit the member's build as `feat: XXXX <desc>` on the batch branch, and **skip Step 2 (worktree), Step 6's status commit, and Step 7 (per-ticket critic)**.
 3. **Record the member's delivery boundary** — the batch-branch rev after its build commit:
    ```
-   git -C .worktrees/batch-<lead-slug> rev-parse HEAD
+   git -C <worktree> rev-parse HEAD
    ```
    Keep an ordered list of `{slug, title, head}` (the member-boundary map).
 
@@ -74,7 +76,7 @@ With every member built into the one worktree, the tree is the true integration 
 
 - Repairs land **after** the last member's boundary, so they fold into the last member's delivery commit. After repairs settle, **update the last member's `head`** in the member-boundary map to the current batch HEAD:
   ```
-  git -C .worktrees/batch-<lead-slug> rev-parse HEAD
+  git -C <worktree> rev-parse HEAD
   ```
 - **If the critic clears (no BLOCKER/MAJOR)** → go to Step 5.
 - **If auto-repair exhausts** → go to Step 4.
@@ -88,7 +90,7 @@ A batch is atomic: if any member cannot be cleared, none deliver. Do **not** del
 1. Leave the integration worktree and batch branch intact.
 2. Transition **each** member's `status.md` to `changes-requested` on its own `ticket/XXXX-<slug>` branch (branch-only — never `main`), committing+pushing per member via `ticket.py set-status XXXX changes-requested --push` run from that member's worktree.
 3. Show the residual BLOCKER/MAJOR findings and tell the lead:
-   > Autopilot batch could not clear all BLOCKER/MAJOR findings after full auto-repair. The integration worktree `.worktrees/batch-<lead-slug>` is intact. Options:
+   > Autopilot batch could not clear all BLOCKER/MAJOR findings after full auto-repair. The integration worktree `<worktree>` is intact. Options:
    > - Fix in the integration worktree, then re-run `/autopilot XXXX YYYY …`.
    > - Run `/review` on a specific member for an interactive deep-dive.
 
@@ -99,7 +101,7 @@ Then stop.
 Show the union diff (informational — not a gate):
 
 ```
-git -C .worktrees/batch-<lead-slug> diff main
+git -C <worktree> diff main
 ```
 
 Then deliver from the main repo root (working tree clean, on `main`). Write the member-boundary map to a transient JSON file and hand it to the batch delivery helper — encapsulated and unit-tested as `ticket.py deliver_squash_batch()`:
@@ -111,7 +113,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" deliver-batch batch/<lead-slug> .t
 rm -f .tickets/.batch-<lead-slug>.json
 ```
 
-The helper cherry-picks each member's cumulative range as one squashed `feat: XXXX <title> (squash)` commit (folding that member's `completed/XXXX-<slug>/` archive at `done`), publishes all commits in **one** push, and — only on a successful push — removes the batch worktree/branch **and** every member's vestigial `ticket/XXXX-<slug>` branch and `.worktrees/XXXX-<slug>` worktree. On a cherry-pick conflict or rejected push it raises with everything intact; surface the error and stop (the lead rebases and re-runs).
+The helper cherry-picks each member's cumulative range as one squashed `feat: XXXX <title> (squash)` commit (folding that member's `completed/XXXX-<slug>/` archive at `done`), publishes all commits in **one** push, and — only on a successful push — removes the batch worktree/branch **and** every member's vestigial `ticket/XXXX-<slug>` branch and `<worktree>` worktree. On a cherry-pick conflict or rejected push it raises with everything intact; surface the error and stop (the lead rebases and re-runs).
 
 Because the whole batch is one push, **no member ever rebases another mid-delivery** — the `deliver-ticket.md` Step 7 sibling-rebase churn does not occur for batch members.
 

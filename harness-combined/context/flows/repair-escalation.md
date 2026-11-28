@@ -1,6 +1,8 @@
 # Flow: repair-escalation
 
-Entered when BLOCKER/MAJOR findings remain after `MAX_REPAIR_ATTEMPTS` in the post-build critic loop. The worktree exists at `.worktrees/XXXX-slug/`, `gate-findings.md` is current at `.tickets/XXXX-slug/gate-findings.md`, and the latest critic report is in context.
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
+Entered when BLOCKER/MAJOR findings remain after `MAX_REPAIR_ATTEMPTS` in the post-build critic loop. The worktree exists at `<worktree>`, `gate-findings.md` is current at `.tickets/XXXX-slug/gate-findings.md`, and the latest critic report is in context.
 
 This flow returns one of two signals to the caller:
 - **succeeded**: all BLOCKER/MAJOR findings cleared (ticket status remains `review-ready` — unchanged by this flow)
@@ -14,8 +16,8 @@ Spawn a `claude` subagent (fresh context, read-only — it must not write or edi
 >
 > Read:
 > - The failing spec file(s): [list paths from `.harness/specs/` or `.harness/tasks/`]
-> - The current implementation: [`.worktrees/XXXX-slug/<target_file>`]
-> - The current tests: [`.worktrees/XXXX-slug/tests/`]
+> - The current implementation: [`<project>/<target_file>`]
+> - The current tests: [`<project>/tests/`]
 > - Gate findings: `.tickets/XXXX-slug/gate-findings.md`
 > - BLOCKER/MAJOR findings from the latest critic report: [paste them verbatim]
 >
@@ -42,16 +44,16 @@ Spawn a `claude` subagent (fresh context, read-only — it must not write or edi
    memory(action="record", spec_id="XXXX-slug", gate="critic", errors_text="<root cause + prior failed strategy>", attempt=<repair attempt count>, outcome="escalated", project_root=project_root)
    ```
 
-Apply the subagent's fix strategy: make the targeted edits directly in `.worktrees/XXXX-slug/`, targeting only the file(s) identified in the subagent's "Target locations" output above. Then commit the repair edits:
+Apply the subagent's fix strategy: make the targeted edits directly in `<worktree>`, targeting only the file(s) identified in the subagent's "Target locations" output above. Then commit the repair edits:
 
 ```
-git -C .worktrees/XXXX-slug commit -am "fix: address post-build critic repair-escalation Phase 1 findings"
+git -C <worktree> commit -am "fix: address post-build critic repair-escalation Phase 1 findings"
 ```
 
 Then run:
 
 ```
-gate_run_on_dir(".worktrees/XXXX-slug", "auto", project_root)
+gate_run_on_dir("<project>", "auto", project_root)
 ```
 
 (`project_root` is inherited from the build phase context, loaded in `build-ticket.md` Step 1 from `.harness/config.py`.)
@@ -66,7 +68,7 @@ Re-spawn the critic subagent (same Phase and Ticket as the caller, next Round nu
 Delete only the file(s) identified in Phase 1's "Target locations" output from the worktree (do not delete all worktree changes; do not use `git checkout` — the goal is a clean slate for the target files, not the last committed version):
 
 ```
-rm .worktrees/XXXX-slug/<target_file>
+rm <project>/<target_file>
 ```
 
 Rewrite the target file(s) from the spec. Prepend the following to the generation context before writing:
@@ -76,7 +78,7 @@ Rewrite the target file(s) from the spec. Prepend the following to the generatio
 After the rewrite, commit the new implementation:
 
 ```
-git -C .worktrees/XXXX-slug commit -am "fix: address post-build critic repair-escalation Phase 2 rewrite"
+git -C <worktree> commit -am "fix: address post-build critic repair-escalation Phase 2 rewrite"
 ```
 
 Run `gate_run_on_dir` and re-spawn the critic. Display the critic's report verbatim. Parse it into `Finding` objects via `gates.critic_finding_parser.parse_critic_findings(report_text, worktree_root)` (all severities). **Reconcile and announce — before persisting**: harvest `prev` via `gates.critic_reconciler.harvest_keys(gates.critic_reconciler.latest_section(<critic-findings.md's current on-disk content>))`, reconstruct each as `Finding(file=k[0], line=k[1], severity=k[2], code=k[3], message="")`, call `reconcile(prev, curr)`, and announce "Round N: F fixed, P persisted, N new BLOCKER/MAJOR." **Persist this round** to `critic-findings.md`, with each finding's `gates.critic_reconciler.marker_for_key(gates.finding.finding_key(f))` marker trailing its header line, exactly as Phase 1 does (same canonical pattern, same `<section-heading>`/`<commit-message>` shape) — no critic round is dropped from the durable file, and every round's markers stay intact. Allow up to `MAX_REPAIR_ATTEMPTS` rounds.

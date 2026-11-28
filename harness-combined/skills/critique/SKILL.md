@@ -5,6 +5,8 @@ description: Apply domain-specialist panels to a chosen scope — Python idioms,
 
 # Expert Code Critique
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Conduct a structured expert critique. Read every file in scope before writing a single finding. The output covers two scopes: **this change** (findings specific to the changed files) and **codebase patterns** (what this change reveals about systemic habits across the broader codebase).
 
 ---
@@ -116,12 +118,12 @@ Do not read files or write anything until you have read all target files. The re
 
 **Report destination.** Write the report to `.harness/critiques/<report-file>`, creating the `.harness/critiques/` directory if it does not exist. This sits beside `.harness/results/` and `.harness/memory.db` in the harness state home, so it inherits the same git-ignore treatment and never leaks into delivered code.
 
-- **Resolve `.harness/` at the main project root, never inside a worktree.** If the current directory is inside a `.worktrees/<slug>/` checkout (a ticket worktree), do **not** write the report there — a report committed into a worktree would be swept into the delivery squash. Resolve the main working tree's root (e.g. the directory holding `.tickets/` and `.harness/`; from within a worktree, the parent of `git rev-parse --git-common-dir`) and write the report to *its* `.harness/critiques/`.
+- **Resolve `.harness/` at the main project root, never inside a worktree.** If the current directory is inside a ticket worktree (`git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`), do **not** write the report there — a report committed into a worktree would be swept into the delivery squash. Resolve the main working tree's root (e.g. the directory holding `.tickets/` and `.harness/`; from within a worktree, the parent of `git rev-parse --git-common-dir`) and write the report to *its* `.harness/critiques/`.
 - **Filename: `<YYYY-MM-DD>-<NN>-<target-slug>.md`.** The date leads the filename so a plain reverse-lexical sort of the reports is globally newest-first **regardless of target** — put the date first, not the slug, or reports for different targets interleave by name instead of by time. `<YYYY-MM-DD>` is today's date. `<NN>` is a two-digit counter (`01`, `02`, …): scan `.harness/critiques/` for existing `<YYYY-MM-DD>-*.md` files (any target) and use the next unused value, so same-day re-runs never collide. `<target-slug>` is a short kebab-case slug of the review target (the file/glob in `$ARGUMENTS`, or the resolved scope when none was given — `since-last-critique`, `uncommitted`, or `codebase`). This makes filenames sort chronologically and collision-free across same-day re-runs, so successive critiques never overwrite each other. Call this resolved path `<report-path>` below.
 
 **Base-commit anchor.** The report header's `Base commit:` line is machine-read: the `since-last-critique` scope resolves the previous anchor by reading the newest report's `Base commit:` (see Scope). Always emit it — a report without it cannot anchor the next incremental critique, forcing a full-codebase fallback. Record `git rev-parse HEAD` at the time the review is conducted.
 
-**Ticket-pointer rule.** When the critique's target files belong to a ticket — a path inside a ticket worktree (`.worktrees/<slug>/…`) or inside a ticket directory (`.tickets/<slug>/…`) — append a one-line pointer to that ticket's `critic-findings.md` (the durable per-ticket findings index; see "Critic findings file" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`), so the report is discoverable from the ticket later. The line carries four fields — date, target, verdict, and report path:
+**Ticket-pointer rule.** When the critique's target files belong to a ticket — a path inside a ticket worktree (`<worktree>/…`) or inside a ticket directory (`.tickets/<slug>/…`) — append a one-line pointer to that ticket's `critic-findings.md` (the durable per-ticket findings index; see "Critic findings file" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`), so the report is discoverable from the ticket later. The line carries four fields — date, target, verdict, and report path:
 
 ```
 - <YYYY-MM-DD> · critique · target: <target> · verdict: <APPROVE|REVISE|MAJOR REWORK> · report: <report-path>

@@ -25,6 +25,12 @@ from pathlib import Path
 from types import ModuleType
 from typing import Callable
 
+# The hook runs as a script from `hooks/`; `lib.worktrees` lives at the plugin
+# root. Only that stdlib-only module is imported — never the gate suite.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lib import worktrees  # noqa: E402  (must follow the sys.path insert above)
+
 PER_GATE_TIMEOUT_SECONDS = 90
 
 # Vendored / cache / generated directories excluded from recursive source probes
@@ -123,6 +129,15 @@ def read_active_slug(tickets_root: Path) -> str | None:
     return slug if slug else None
 
 
+def _ticket_worktree(project_root: Path, slug: str) -> Path | None:
+    """The ticket's checkout as git lists it; warns rather than silently skipping."""
+    try:
+        return worktrees.find(project_root, f"ticket/{slug}")
+    except RuntimeError as exc:
+        print(f"stop_full_gate: cannot locate the worktree for {slug}: {exc}", file=sys.stderr)
+        return None
+
+
 def discover_tickets_to_gate(project_root: Path) -> list[TicketContext]:
     """Return the ticket(s) to gate this turn.
 
@@ -130,8 +145,7 @@ def discover_tickets_to_gate(project_root: Path) -> list[TicketContext]:
     Otherwise return every review-ready ticket that has a matching worktree.
     """
     tickets_root = project_root / ".tickets"
-    worktrees_root = project_root / ".worktrees"
-    if not tickets_root.is_dir() or not worktrees_root.is_dir():
+    if not tickets_root.is_dir():
         return []
 
     active_slug = read_active_slug(tickets_root)
@@ -146,8 +160,8 @@ def discover_tickets_to_gate(project_root: Path) -> list[TicketContext]:
         text = status_file.read_text(encoding="utf-8", errors="replace")
         if "status: review-ready" not in text:
             return []
-        worktree_dir = worktrees_root / active_slug
-        if not worktree_dir.is_dir():
+        worktree_dir = _ticket_worktree(project_root, active_slug)
+        if worktree_dir is None:
             return []
         return [TicketContext(ticket_dir=ticket_dir, worktree_dir=worktree_dir)]
 
@@ -158,8 +172,8 @@ def discover_tickets_to_gate(project_root: Path) -> list[TicketContext]:
         if "status: review-ready" not in text:
             continue
         ticket_slug = status_file.parent.name
-        worktree_dir = worktrees_root / ticket_slug
-        if worktree_dir.is_dir():
+        worktree_dir = _ticket_worktree(project_root, ticket_slug)
+        if worktree_dir is not None:
             results.append(TicketContext(ticket_dir=status_file.parent, worktree_dir=worktree_dir))
     return results
 

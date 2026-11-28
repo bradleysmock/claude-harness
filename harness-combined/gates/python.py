@@ -22,6 +22,7 @@ from gates import (
     run_dir_gates_scheduled,
 )
 from gates._scope import GateSpec, has_scope_match
+from lib import worktrees
 from lib.models import GateError, GateResult
 
 try:  # tomllib is stdlib on Python >= 3.11; tomli is the 3.10 backport
@@ -374,7 +375,16 @@ def _ruff_dir_argv(directory: Path) -> list[str]:
     argv = [sys.executable, "-m", "ruff", "check", ".", "--output-format", "json"]
     if not has_ruff_config(directory):
         argv += ["--select", "E,F,W,I", "--ignore", "E501"]
+    skipped = worktrees.relative_exclusions(directory)
+    if skipped:
+        argv += ["--extend-exclude", ",".join(skipped)]
     return argv
+
+
+def _bandit_dir_excludes(directory: Path) -> str:
+    """Bandit `--exclude` for `-r .`: it matches substrings of `./`-relative paths."""
+    nested = [f"./{rel}/" for rel in worktrees.relative_exclusions(directory)]
+    return ",".join([".venv", "venv", "node_modules", ".git", *nested])
 
 
 # ── Directory mode gates ──────────────────────────────────────────────────────
@@ -458,9 +468,10 @@ def _run_pytest_collect_dir(directory: str | Path, timeout: int) -> ProcessResul
     ``-q``, giving stable ``path::test`` node IDs without needing the optional
     ``pytest-json-report`` plugin.
     """
+    ignored = [f"--ignore={rel}" for rel in worktrees.relative_exclusions(Path(directory))]
     return _exec_dir([
         sys.executable, "-m", "pytest", "-rA", "-q", "--tb=no",
-        "-p", "no:cacheprovider",
+        "-p", "no:cacheprovider", *ignored,
     ], str(directory), timeout=timeout)
 
 
@@ -572,7 +583,7 @@ def _security_gate_dir(directory: str, config: GateTimeoutConfig | None = None) 
     bandit_cmd = [
         sys.executable, "-m", "bandit", "-r", ".",
         "-f", "json", "--severity-level", "medium", "-q",
-        "--exclude", ".venv,venv,node_modules,.git",
+        "--exclude", _bandit_dir_excludes(root),
     ]
     if (root / "pyproject.toml").exists():
         bandit_cmd += ["-c", str(root / "pyproject.toml")]

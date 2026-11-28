@@ -1,3 +1,6 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Iterate on the solution design before implementation. Manual escape hatch for additional refinement passes.
 
 > When this overwrites an existing ticket artifact, the `pre_ticket_diff` hook automatically prints a unified diff of the pending change before the write (set `HARNESS_NO_DIFF=1` to suppress).
@@ -32,8 +35,8 @@ If a ticket number is provided as an argument, scan `.tickets/<arg>*/` first, th
 5. Status stays at `solution` — `/refine` can be run multiple times. If you revised `solution.md` (or any artifact), commit the change **inside the worktree on the branch** so it is not left local-only and never lands on `main` (the artifacts live on the branch per the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`; scoped add — see "Committing ticket metadata" there):
 
 ```
-git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/
-git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX refine solution"
+git -C <project> add .tickets/XXXX-<slug>/
+git -C <worktree> commit -m "chore(ticket): XXXX refine solution"
 ```
 
 If no artifact was changed this pass, skip the commit.

@@ -18,6 +18,7 @@ from typing import Any
 
 from gates.sast_models import Finding, ScanResult, map_severity
 from gates.sast_util import relativize, resolve_contained, tool_available
+from lib import worktrees
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +112,8 @@ def run_semgrep(worktree_dir: Path, project_root: Path, *, timeout: int = 120) -
         cmd += ["--config", str(config)]
     else:
         cmd += ["--config", "p/default"]
+    for rel in worktrees.relative_exclusions(worktree_dir):
+        cmd += ["--exclude", rel]
     cmd.append(str(worktree_dir))
 
     try:

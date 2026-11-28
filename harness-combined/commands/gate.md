@@ -1,20 +1,23 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Manual gate runner — runs the full gate suite against a ticket's worktree using the harness MCP tools. Writes structured findings to `.tickets/XXXX-<slug>/gate-findings.md`.
 
 ## Ticket resolution
 
 A ticket number argument is required. If none is provided, scan `.tickets/` (not `.tickets/completed/`) for tickets with `status: implementing` or `status: review-ready`. If exactly one exists, use it. Otherwise list candidates and stop. For direct ticket ID resolution, check `.tickets/<arg>*/` first, then `.tickets/completed/<arg>*/`.
 
-Read each ticket's status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: when a worktree `.worktrees/XXXX-<slug>` exists, its `.tickets/` copy of `status.md` is authoritative (it carries `implementing` / `review-ready`); the root copy shows only claim/terminal states.
+Read each ticket's status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: when a worktree `<worktree>` exists, its `.tickets/` copy of `status.md` is authoritative (it carries `implementing` / `review-ready`); the root copy shows only claim/terminal states.
 
 ## Steps
 
-1. **Determine worktree path** from `status.md`: read the `branch` field (e.g. `ticket/XXXX-<slug>`), strip the `ticket/` prefix, resolve `.worktrees/XXXX-<slug>` relative to project root. Confirm the directory exists.
+1. **Determine worktree path**: resolve `<worktree>` and `<project>` for the ticket (see "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Stop if either command exits non-zero.
 
 2. **Compute the changed-file set** (selective gate skipping, ticket 0030). In the worktree, run `git diff --name-only HEAD` to list the files changed against the last commit. On a non-zero exit (no `HEAD` yet, e.g. an initial commit), fall back to `git diff --name-only --cached`; if that also fails (git unavailable), use `changed_files=None`. `None` means "diff unknown — run every gate", preserving the pre-0030 behaviour exactly. An empty result (a diff that lists no files) is also treated as run-all. Only pass a **non-empty** list to enable skipping.
 
 3. **Run structured gates** via the MCP tool, passing the computed `changed_files`:
    ```
-   gate_run_on_dir(".worktrees/XXXX-<slug>", "auto", project_root, fail_fast=False, changed_files=<list-or-None>)
+   gate_run_on_dir("<project>", "auto", project_root, fail_fast=False, changed_files=<list-or-None>)
    ```
    This runs all gates (no fail-fast) for **every** detected language stack and returns the complete picture including passed gates. When `changed_files` is a non-empty list, a gate whose file-scope patterns do not overlap it is **skipped** (a passing result with `skipped: true` and `skip_reason: "no relevant changes"`) rather than run; the outer response then carries `"any_skipped": true`. On a polyglot repo (e.g. Python backend + TypeScript frontend) the response carries a `languages` list and a pre-rendered `findings_md` body.
 
@@ -28,7 +31,7 @@ Read each ticket's status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN
    # Gate Findings — XXXX-<slug>
 
    **Run at**: YYYY-MM-DD HH:MM
-   **Worktree**: .worktrees/XXXX-<slug>
+   **Worktree**: <worktree>
    **Languages detected**: <language(s), comma-separated>
 
    ## <language> / <gate-name>
@@ -73,7 +76,7 @@ SARIF (Static Analysis Results Interchange Format) 2.1.0 is the machine-readable
 
    When triggered, pass `emit_sarif=True` to the MCP tool:
    ```
-   gate_run_on_dir(".worktrees/XXXX-<slug>", "auto", project_root, fail_fast=False, emit_sarif=True)
+   gate_run_on_dir("<project>", "auto", project_root, fail_fast=False, emit_sarif=True)
    ```
    This writes `.harness/results.sarif` (anchored on the gated directory) with one SARIF `run` per gate tool that produced findings. File locations are POSIX-relative paths contained within the worktree — absolute CI-runner paths never leak into the uploaded SARIF.
 
@@ -88,7 +91,7 @@ from pathlib import Path
 from gates.finding_parser import parse_gate_findings
 from gates.pr_commenter import post_findings, format_summary
 
-worktree = Path(".worktrees/XXXX-<slug>")
+worktree = Path("<worktree>")
 findings = parse_gate_findings(worktree / ".tickets/XXXX-<slug>/gate-findings.md", worktree)
 result = post_findings(findings, worktree, should_post=True, kind="gate", cwd=worktree)
 print(format_summary(result))   # "Posted N inline comments (M skipped as duplicates)."

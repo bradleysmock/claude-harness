@@ -95,13 +95,13 @@ def test_reopen_forks_fresh_branch_from_main() -> None:
     # cancelled) via the helper — no bare OS mv on main. Old assertion pinned
     # "mv .tickets/completed/XXXX-<slug>/ .tickets/XXXX-<slug>/".
     content = read("commands/reopen.md")
-    assert "git worktree add .worktrees/XXXX-<slug> -b ticket/XXXX-<slug> main" in content
+    assert "new worktree for ticket/XXXX-<slug>, forked from main" in content
     assert 'ticket.py" reopen XXXX --push' in content
 
 
 def test_reopen_handles_partial_reopen_state() -> None:
     content = read("commands/reopen.md")
-    assert "already exists at root" in content
+    assert "Warning: <worktree> already exists" in content
 
 
 def test_reopen_restores_from_archive() -> None:

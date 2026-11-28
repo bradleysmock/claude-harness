@@ -18,6 +18,16 @@ import time
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+# `bin/` and the command documents run this file as a script, where sys.path[0]
+# is `lib/` rather than the plugin root that `lib.worktrees` is imported from.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    settings,
+    worktrees,
+)
+
 # ── harness-tickets coordination branch ────────────────────────────────────
 # Ticket-number allocation and the coarse lifecycle log live on a dedicated
 # orphan branch, never merged into `main`. `ledger.jsonl` is append-only, one
@@ -455,7 +465,7 @@ def _write_stub(ticket_dir: Path, number_str: str, slug: str, title: str, who: s
 def _create_branch_and_worktree(
     repo: Path, full_slug: str, slug: str, title: str, who: str, *, push: bool
 ) -> None:
-    """Create branch ticket/<full_slug>, its worktree .worktrees/<full_slug>, and
+    """Create branch ticket/<full_slug>, its worktree (see `lib.worktrees`), and
     the `status: claimed` stub — all ON THE BRANCH, never on `main`.
 
     Called only AFTER the winning ledger claim push (create-after-push), so a
@@ -463,9 +473,7 @@ def _create_branch_and_worktree(
     Best-effort and idempotent: an existing branch (resume) is left as-is, and a
     stub already committed on the branch is not rewritten."""
     branch = f"ticket/{full_slug}"
-    worktree = repo / ".worktrees" / full_slug
-    if not git(repo, "branch", "--list", branch, check=False).stdout.strip():
-        git(repo, "worktree", "add", str(worktree), "-b", branch, check=False)
+    worktree = worktrees.create(repo, branch, "HEAD")
     ticket_dir = _worktree_ticket_dir(repo, worktree, full_slug)
     if (ticket_dir / "status.md").exists():
         return  # stub already present on the branch (resume)
@@ -677,6 +685,7 @@ def claim(repo: Path, slug: str, title: str, *, push: bool = False, max_retries:
     detects that a successor has stolen `.tickets/.ticket.lock` — this aborts
     before any ledger write, fail-closed against a lost double-claim guard."""
     who = owner(repo)
+    worktrees.relative_root(repo)  # a bad worktree setting fails before any ledger write
     ensure_tickets_branch(repo, push=push)
 
     tickets_root = repo / ".tickets"
@@ -806,12 +815,16 @@ def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, 
     }
 
 
-def _remove_worktree_and_branch(repo: Path, worktree_path: Path, branch: str) -> None:
+def _remove_worktree_and_branch(repo: Path, branch: str) -> None:
     """Shared cleanup tail for `deliver_publish()` and `deliver_squash_batch()`:
     force-remove the worktree, then force-delete the branch. `-D` (not `-d`)
     because a squash leaves the branch without merge ancestry, so git never
-    considers it "fully merged"."""
-    git(repo, "worktree", "remove", "--force", str(worktree_path), check=False)
+    considers it "fully merged". A missing worktree is pruned, never an error."""
+    path = worktrees.find(repo, branch)
+    if path is None:
+        git(repo, "worktree", "prune", check=False)
+    else:
+        git(repo, "worktree", "remove", "--force", str(path), check=False)
     git(repo, "branch", "-D", branch, check=False)
 
 
@@ -834,7 +847,7 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
     if number is not None:
         sha = git(repo, "rev-parse", "HEAD").stdout.strip()
         _append_lifecycle(repo, "delivered", number, {"sha": sha})
-    _remove_worktree_and_branch(repo, repo / ".worktrees" / slug, branch)
+    _remove_worktree_and_branch(repo, branch)
 
 
 def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
@@ -846,12 +859,6 @@ def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
     result = deliver_commit(repo, branch, slug, title)
     deliver_publish(repo, slug, branch)
     return result["subject"]
-
-
-def _batch_worktree(batch_branch: str) -> str:
-    """`.worktrees/` dir name for a batch branch: `batch/<slug>` → `batch-<slug>`
-    (worktree dir names cannot carry the branch's `/`)."""
-    return batch_branch.replace("/", "-", 1)
 
 
 def deliver_squash_batch(
@@ -936,12 +943,9 @@ def deliver_squash_batch(
         if number is not None:
             _append_lifecycle(repo, "delivered", number, {"sha": head_sha})
 
-    _remove_worktree_and_branch(
-        repo, repo / ".worktrees" / _batch_worktree(batch_branch), batch_branch
-    )
+    _remove_worktree_and_branch(repo, batch_branch)
     for member in members:
-        slug = member["slug"]
-        _remove_worktree_and_branch(repo, repo / ".worktrees" / slug, f"ticket/{slug}")
+        _remove_worktree_and_branch(repo, f"ticket/{member['slug']}")
     return subjects
 
 
@@ -985,8 +989,9 @@ def _read_ticket_docs(repo: Path, full_slug: str, branch: str) -> dict[str, str]
     """Snapshot a ticket's docs (relpath → text) from its worktree if present,
     else from its branch ref. Empty when neither is available."""
     docs: dict[str, str] = {}
-    worktree_dir = _worktree_ticket_dir(repo, repo / ".worktrees" / full_slug, full_slug)
-    if worktree_dir.is_dir():
+    checkout = worktrees.find(repo, branch)
+    worktree_dir = None if checkout is None else _worktree_ticket_dir(repo, checkout, full_slug)
+    if worktree_dir is not None and worktree_dir.is_dir():
         for path in sorted(worktree_dir.rglob("*")):
             if path.is_file():
                 docs[str(path.relative_to(worktree_dir))] = path.read_text(encoding="utf-8")
@@ -1005,9 +1010,8 @@ def _read_ticket_docs(repo: Path, full_slug: str, branch: str) -> dict[str, str]
     return docs
 
 
-def _remove_branch_and_worktree(repo: Path, full_slug: str, branch: str, *, push: bool) -> None:
-    git(repo, "worktree", "remove", "--force", str(repo / ".worktrees" / full_slug), check=False)
-    git(repo, "branch", "-D", branch, check=False)
+def _remove_branch_and_worktree(repo: Path, branch: str, *, push: bool) -> None:
+    _remove_worktree_and_branch(repo, branch)
     if push and _has_remote(repo):
         git(repo, "push", "origin", "--delete", branch, check=False)
 
@@ -1033,7 +1037,7 @@ def _terminate(repo: Path, ident: str, event: str, *, push: bool = True) -> int:
         return updates, number, f"chore(harness-tickets): {event} {format_number(number)}"
 
     _tickets_txn(repo, mutate, push=push)
-    _remove_branch_and_worktree(repo, full_slug, branch, push=push)
+    _remove_branch_and_worktree(repo, branch, push=push)
     return number
 
 
@@ -1048,24 +1052,50 @@ def abandon(repo: Path, ident: str, *, push: bool = True) -> int:
     return _terminate(repo, ident, "abandoned", push=push)
 
 
+def _local_branch_exists(repo: Path, branch: str) -> bool:
+    ref = f"refs/heads/{branch}"
+    return git(repo, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0
+
+
+def _main_head(repo: Path) -> str:
+    """The main checkout's HEAD commit, for repos whose trunk is not `main`."""
+    return git(worktrees.main_project_dir(repo), "rev-parse", "HEAD").stdout.strip()
+
+
+def _remote_branch_sha(repo: Path, branch: str) -> str:
+    """origin's tip of `branch`, or "" when it has none. Raises if unreachable."""
+    listing = git(repo, "ls-remote", "origin", f"refs/heads/{branch}").stdout.split()
+    return listing[0] if listing else ""
+
+
 def reopen(repo: Path, ident: str, *, push: bool = True) -> str:
     """Reopen a terminal ticket onto a fresh branch off `main` HEAD.
+
+    Raises when the local branch still exists: its contents would silently
+    replace "fresh off main". A delivered ticket's stale remote branch is
+    replaced only under `--force-with-lease`.
 
     Restores the ticket dir from its archive — `main`'s `completed/<slug>/` for a
     delivered ticket, else `.harness-tickets`'s `cancelled/`/`abandoned/` — sets
     `status: solution` on the branch, and appends a `reopened` ledger event."""
+    worktrees.relative_root(repo)  # a bad worktree setting fails before any ledger write
     ensure_tickets_branch(repo, push=push)
     record = _resolve_claim(repo, ident)
     number = record["number"]
     full_slug = _full_slug_of(record)
     branch = f"ticket/{full_slug}"
+    if _local_branch_exists(repo, branch):
+        raise RuntimeError(
+            f"reopen: local branch {branch!r} already exists — delete or rename it first"
+        )
     who = record.get("owner", owner(repo))
     title = _title_of(record, full_slug)
 
     # Locate the archived docs: main's completed/ (delivered) else the ledger.
     docs: dict[str, str] = {}
     completed = repo / ".tickets" / "completed" / full_slug
-    if completed.is_dir():
+    delivered = completed.is_dir()
+    if delivered:
         for path in sorted(completed.rglob("*")):
             if path.is_file():
                 docs[str(path.relative_to(completed))] = path.read_text(encoding="utf-8")
@@ -1085,9 +1115,10 @@ def reopen(repo: Path, ident: str, *, push: bool = True) -> str:
             if docs:
                 break
 
-    if not git(repo, "branch", "--list", branch, check=False).stdout.strip():
-        git(repo, "worktree", "add", str(repo / ".worktrees" / full_slug), "-b", branch, check=False)
-    worktree = repo / ".worktrees" / full_slug
+    publish = push and _has_remote(repo)
+    remote_sha = _remote_branch_sha(repo, branch) if publish else ""
+    base = "main" if _local_branch_exists(repo, "main") else _main_head(repo)
+    worktree = worktrees.create(repo, branch, base)
     ticket_dir = _worktree_ticket_dir(repo, worktree, full_slug)
     ticket_dir.mkdir(parents=True, exist_ok=True)
     if not docs:
@@ -1103,8 +1134,19 @@ def reopen(repo: Path, ident: str, *, push: bool = True) -> str:
     status_md.write_text(text, encoding="utf-8")
     git(worktree, "add", "-A")
     _commit(worktree, f"chore(ticket): {full_slug[:4]} → solution (reopened)")
-    if push and _has_remote(repo):
-        _push_current_branch(worktree)
+    if publish:
+        lease = (
+            [f"--force-with-lease=refs/heads/{branch}:{remote_sha}"]
+            if delivered and remote_sha
+            else []
+        )
+        pushed = git(worktree, "push", *lease, "-u", "origin", branch, check=False)
+        if pushed.returncode != 0:
+            _remove_worktree_and_branch(repo, branch)
+            raise RuntimeError(
+                f"reopen: pushing {branch!r} was rejected, nothing was reopened: "
+                f"{pushed.stderr.strip()}"
+            )
 
     _append_lifecycle(repo, "reopened", number, {"slug": record["slug"]}, push=push)
     return full_slug
@@ -1179,6 +1221,8 @@ def list_tickets(repo: Path) -> list[dict]:
 
     # Hoisted once (NFR-2) — never re-derived per ticket in the loop below.
     offset = _project_offset(repo)
+    entries = worktrees.branch_map(repo)
+    project = (entries[0].path / offset).resolve()
 
     out: list[dict] = []
     for num in sorted(claims):
@@ -1189,12 +1233,15 @@ def list_tickets(repo: Path) -> list[dict]:
         if term == "delivered":
             continue  # surfaced from completed/ below, with its final docs
         fields: dict[str, str] = {}
-        worktree = repo / ".worktrees" / full
-        corrected_status = _join_ticket_dir(worktree, offset, full) / "status.md"
-        legacy_status = worktree / ".tickets" / full / "status.md"
-        worktree_status = corrected_status if corrected_status.exists() else legacy_status
-        if worktree_status.exists():
-            fields = parse_status(worktree_status)
+        worktree = worktrees.find(
+            repo, claim_rec.get("branch", f"ticket/{full}"), entries, project
+        )
+        if worktree is not None:
+            corrected_status = _join_ticket_dir(worktree, offset, full) / "status.md"
+            legacy_status = worktree / ".tickets" / full / "status.md"
+            worktree_status = corrected_status if corrected_status.exists() else legacy_status
+            if worktree_status.exists():
+                fields = parse_status(worktree_status)
         out.append(
             {
                 "number": format_number(num),
@@ -1267,17 +1314,69 @@ def _scan_for_migration(tickets_root: Path, default_owner: str) -> list[dict]:
     return [entries[n] for n in sorted(entries)]
 
 
+def _worktree_branch(arg: str) -> str:
+    return arg if "/" in arg else f"ticket/{arg}"
+
+
+def _worktree_cli(repo: Path, argv: list[str]) -> int:
+    """`worktree path|project-dir|create|root|persist` — the only way documents
+    learn where a worktree is. A miss exits `worktrees.EXIT_MISS`."""
+    usage = (
+        "usage: ticket worktree <path|project-dir> <slug|branch> | "
+        "create <slug|branch> [--base REV] [--resume] | root [--no-local] | persist <dir>"
+    )
+    sub, rest = (argv[0], argv[1:]) if argv else ("", [])
+    base = "HEAD"
+    if "--base" in rest:
+        at = rest.index("--base")
+        if at + 1 >= len(rest):
+            print(usage, file=sys.stderr)
+            return 2
+        base, rest = rest[at + 1], rest[:at] + rest[at + 2:]
+    positional = [a for a in rest if not a.startswith("--")]
+    needs_argument = sub in ("path", "project-dir", "create", "persist")
+    if sub not in ("path", "project-dir", "create", "persist", "root") or (
+        needs_argument and not positional
+    ):
+        print(usage, file=sys.stderr)
+        return 2
+    try:
+        if sub == "root":
+            print(worktrees.relative_root(repo, use_local="--no-local" not in rest))
+        elif sub == "persist":
+            project = worktrees.main_project_dir(repo)
+            value = worktrees.validate_root(project, positional[0])
+            changed = settings.write_worktree_dir(project, value)
+            print(f"{'wrote' if changed else 'unchanged'}: worktrees.dir = {value}")
+        elif sub == "create":
+            branch = _worktree_branch(positional[0])
+            print(worktrees.create(repo, branch, base, resume="--resume" in rest))
+        else:
+            lookup = worktrees.find if sub == "path" else worktrees.project_dir
+            found = lookup(repo, _worktree_branch(positional[0]))
+            if found is None:
+                print(f"worktree: none for {positional[0]!r}", file=sys.stderr)
+                return worktrees.EXIT_MISS
+            print(found)
+    except (worktrees.WorktreeError, settings.SettingsError) as exc:
+        print(f"worktree: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _main(argv: list[str]) -> int:
     if not argv:
         print(
             "usage: ticket <claim|set-status|owner|cancel|abandon|reopen|deliver|"
             "deliver-commit|deliver-publish|deliver-batch|ensure-branch|migrate|"
-            "next-number|list-json> ...",
+            "next-number|list-json|worktree> ...",
             file=sys.stderr,
         )
         return 2
     repo = find_tickets_root(Path.cwd()).parent
     cmd = argv[0]
+    if cmd == "worktree":
+        return _worktree_cli(repo, argv[1:])
     if cmd == "owner":
         print(owner(repo))
         return 0

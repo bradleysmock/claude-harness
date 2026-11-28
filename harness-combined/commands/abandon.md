@@ -1,3 +1,6 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Mark an in-flight ticket as `abandoned` — work was started but dropped (distinct from `cancelled`, which means a deliberate decision not to do the work). Frees the ticket for someone else to `/reopen`. This is `/cancel --abandon` with a dedicated, memorable name. Like `/cancel`, it is **main-free**: an abandoned ticket never merged, so nothing about it lands on `main` — the terminal signal is an `abandoned` event on the `harness-tickets` ledger.
 
 ## Ticket Resolution
@@ -6,7 +9,7 @@ If a ticket number is provided, resolve it from the `harness-tickets` ledger's `
 
 ## Steps
 
-1. **Read the live `status.md`** from the worktree (`.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/status.md`). The status should be `implementing` (work was started but dropped). If it is `done`, `cancelled`, or `abandoned`, tell the lead and stop.
+1. **Read the live `status.md`** from the worktree (`<project>/.tickets/XXXX-<slug>/status.md`). The status should be `implementing` (work was started but dropped). If it is `done`, `cancelled`, or `abandoned`, tell the lead and stop.
 
 2. **Confirm with the lead.** Show what will happen (main-free): an `abandoned` event is appended to the `harness-tickets` ledger and pushed, the ticket docs are archived onto `harness-tickets` under `abandoned/XXXX-<slug>/`, the worktree is removed, the branch deleted (local + origin), and the `.active` sentinel cleared if it matches. Stop if the lead declines.
 

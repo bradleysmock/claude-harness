@@ -1,3 +1,6 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Re-derive `solution.md` from the current `problem.md` and `requirements.md` for an already-designed ticket, run the critic loop, present a diff, and commit — the supported path to refresh a stale solution after requirements shift.
 
 > When this overwrites `solution.md`, the `pre_ticket_diff` hook automatically prints a unified diff of the pending change before the write (set `HARNESS_NO_DIFF=1` to suppress). The explicit diff in Step 7 is in addition to that hook — it is the lead-facing review artifact.
@@ -42,12 +45,12 @@ git worktree list | grep "ticket/XXXX-<slug>"
 ```
 ## Replan will diverge from in-progress work
 
-Ticket XXXX has an active worktree at .worktrees/XXXX-<slug> (branch ticket/XXXX-<slug>).
+Ticket XXXX has an active worktree at <worktree> (branch ticket/XXXX-<slug>).
 Replanning regenerates solution.md and may roll status back to `solution`, invalidating
 the specs/code already built there. After replanning you must reconcile that worktree
 before resuming — remove and rebuild it:
 
-    git worktree remove .worktrees/XXXX-<slug>
+    git worktree remove <worktree>
     /build XXXX        # re-run from the replanned solution
 
 The commit lands on `main` while the branch is ahead; rebase or merge before the next /build.

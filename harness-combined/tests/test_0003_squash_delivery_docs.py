@@ -40,7 +40,7 @@ def test_deliver_folds_done_and_archive_into_one_commit() -> None:
 def test_problem_creates_branch_and_worktree_at_claim() -> None:
     c = read("commands/problem.md")
     assert "create-after-push" in c
-    assert ".worktrees/XXXX-<slug>" in c
+    assert "<worktree>" in c
     assert "ticket/XXXX-<slug>" in c
 
 
@@ -81,7 +81,7 @@ def test_reference_drops_implementing_to_main_causal_note() -> None:
 
 def test_problem_design_commit_is_on_branch_not_main() -> None:
     c = read("commands/problem.md")
-    assert 'git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX design' in c
+    assert 'git -C <worktree> commit -m "chore(ticket): XXXX design' in c
     # the bare (main) design commit must be gone
     assert 'git commit -m "chore(ticket): XXXX design' not in c
 
@@ -95,7 +95,7 @@ def test_build_implementing_branch_only() -> None:
 # ── FR-6: /reopen forks a fresh branch from main HEAD ────────────────────────
 def test_reopen_forks_fresh_branch_from_main() -> None:
     c = read("commands/reopen.md")
-    assert "git worktree add .worktrees/XXXX-<slug> -b ticket/XXXX-<slug> main" in c
+    assert "new worktree for ticket/XXXX-<slug>, forked from main" in c
     assert "fresh branch" in c.lower()
 
 
@@ -136,17 +136,17 @@ def test_reference_documents_guard_worktree_discovery() -> None:
 # ── FR-9: status-reading skills read the worktree status.md when present ──────
 def test_status_skill_reads_worktree() -> None:
     c = read("skills/status/SKILL.md")
-    assert ".worktrees/<slug>/" in c
+    assert "<project>/.tickets/<slug>/status.md" in c
     assert "limitation" in c.lower()
 
 
 def test_ticket_status_reads_worktree() -> None:
     c = read("commands/ticket-status.md")
-    assert ".worktrees/<slug>/" in c
+    assert "<project>/.tickets/<slug>/status.md" in c
     assert "limitation" in c.lower()
 
 
 def test_suggest_skill_reads_worktree() -> None:
     c = read("skills/suggest/SKILL.md")
-    assert ".worktrees/<slug>/" in c
+    assert "<project>/.tickets/<slug>/status.md" in c
     assert "limitation" in c.lower()

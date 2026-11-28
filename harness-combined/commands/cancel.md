@@ -1,14 +1,17 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Cancel an in-flight ticket: removes the worktree, deletes the branch, appends a `cancelled` lifecycle event to the `harness-tickets` ledger, and archives the ticket docs **onto `harness-tickets`** (under `cancelled/XXXX-<slug>/`). This path is **main-free** — a cancelled ticket never merged, so nothing about it lands on `main`. Safe to run at any stage before merge.
 
 With `--abandon`, the terminal event is `abandoned` instead of `cancelled` — use it when work was started but dropped rather than deliberately cancelled. (`/abandon` is the dedicated alias for this path.)
 
 ## Ticket Resolution
 
-If a ticket number is provided as an argument, resolve it from the `harness-tickets` ledger's `claim` events (and its worktree `.worktrees/<arg>*/` for the live status). Otherwise list in-flight tickets — a `claim` in the ledger with no terminal (`delivered`/`cancelled`/`abandoned`) event — and, if exactly one exists, use it; if multiple exist, list them and require the lead to specify one before continuing.
+If a ticket number is provided as an argument, resolve it from the `harness-tickets` ledger's `claim` events (and its worktree `<worktree>` for the live status). Otherwise list in-flight tickets — a `claim` in the ledger with no terminal (`delivered`/`cancelled`/`abandoned`) event — and, if exactly one exists, use it; if multiple exist, list them and require the lead to specify one before continuing.
 
 ## Steps
 
-1. **Read the live `status.md`** for the resolved ticket from its worktree (`.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/status.md`). Extract:
+1. **Read the live `status.md`** for the resolved ticket from its worktree (`<project>/.tickets/XXXX-<slug>/status.md`). Extract:
    - `status` — must not be `done` or `cancelled` (nor `abandoned`). If it is, tell the lead and stop.
    - `branch` — the branch name (e.g. `ticket/XXXX-<slug>`)
    - `ticket` — the four-digit number
@@ -18,7 +21,7 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
    Ready to cancel ticket XXXX (main-free — nothing touches main):
      append {"event":"cancelled","number":XXXX} to the harness-tickets ledger (pushed)
      archive the ticket docs onto harness-tickets under cancelled/XXXX-<slug>/
-     git worktree remove .worktrees/XXXX-<slug>  (if worktree exists)
+     git worktree remove <worktree>  (if worktree exists)
      git branch -D <branch>                       (local + origin, if it exists)
      .tickets/.active deleted                     (if it matches this ticket)
    This cannot be undone without git reflog. Proceed? (yes/no)

@@ -1,3 +1,6 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Reopen a terminal ticket onto a fresh branch forked from `main` HEAD and set its status to `solution`. Eligible tickets are those with a terminal event on the `harness-tickets` ledger — `delivered`, `cancelled`, or `abandoned`. The ticket dir is restored from its archive: `main`'s `.tickets/completed/XXXX-<slug>/` for a **delivered** ticket, or the `harness-tickets` `cancelled/`/`abandoned/XXXX-<slug>/` archive for a **cancelled/abandoned** one.
 
 ## Ticket Resolution
@@ -12,17 +15,17 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
    - `slug` — the full `XXXX-<slug>` directory name
 
 2. **Check for partial-reopen state.**
-   If `.worktrees/XXXX-<slug>/` already exists at root, warn the lead:
+   Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree path XXXX-<slug>`. Exit 3 means there is none — continue. If it prints a path, warn the lead:
    ```
-   Warning: .worktrees/XXXX-<slug>/ already exists at root. Partial-reopen state detected.
+   Warning: <worktree> already exists. Partial-reopen state detected.
    The existing worktree is treated as authoritative. Verify its contents and run /build XXXX to resume.
    ```
-   Stop — do not overwrite.
+   Stop — do not overwrite. The helper also refuses when the local branch `ticket/XXXX-<slug>` still exists.
 
 3. **Confirm with the lead** before proceeding:
    ```
    Ready to reopen ticket XXXX onto a fresh branch from main HEAD:
-     git worktree add .worktrees/XXXX-<slug> -b ticket/XXXX-<slug> main
+     new worktree for ticket/XXXX-<slug>, forked from main
      restore the ticket dir from its archive (main's completed/, or harness-tickets)
      status.md → solution   (committed on the branch, then pushed)
      append {"event":"reopened","number":XXXX} to the harness-tickets ledger
@@ -30,7 +33,7 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
    ```
    Stop if the lead says no.
 
-4. **Reopen via the helper** — one transaction. It forks `ticket/XXXX-<slug>` from `main` HEAD into a worktree, restores the ticket dir from its archive (`main`'s `completed/` for a delivered ticket via `git rm -r --cached` + `git add`, else the `harness-tickets` archive), sets `status: solution` on the branch, pushes it, and appends a `reopened` ledger event:
+4. **Reopen via the helper** — one transaction. It forks `ticket/XXXX-<slug>` from `main` HEAD into a worktree, restores the ticket dir from its archive (`main`'s `completed/` for a delivered ticket via `git rm -r --cached` + `git add`, else the `harness-tickets` archive), sets `status: solution` on the branch, pushes it (replacing a delivered ticket's stale remote branch only under `--force-with-lease`; a rejected push reopens nothing and is reported), and appends a `reopened` ledger event:
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" reopen XXXX --push
    ```
@@ -39,6 +42,6 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
 5. **Audit record (ticket 0075).** `lib.audit.record("reopen", "XXXX", "lead-confirmed reopen", root=project_root)`.
 
 6. **Report completion.**
-   Confirm the ticket dir is restored at `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/` with `status: solution` on the fresh branch. Remind the lead:
+   Confirm the ticket dir is restored at `<project>/.tickets/XXXX-<slug>/` with `status: solution` on the fresh branch. Remind the lead:
    - Run `/build XXXX` before resuming implementation — existing specs may be stale; `/build` resumes this worktree.
    - The next `/deliver` squashes the reopened work into a **further** commit on `main`.

@@ -1,5 +1,7 @@
 # Flow: deliver — ticket mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Merge the ticket's worktree branch into main, remove the worktree, and record learnings. The diff was already reviewed after `/build`.
 
 <!-- progress-checklist -->
@@ -19,7 +21,7 @@ Merge the ticket's worktree branch into main, remove the worktree, and record le
 
 Scan `.tickets/` for the ticket matching `$ARGUMENTS`; if not found, scan `.tickets/completed/`. Read `status.md`.
 
-Resolve status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: the branch is still unmerged here, so the worktree `.worktrees/XXXX-<slug>` exists and its `.tickets/` copy of `status.md` is authoritative — the root copy still reads `claimed`. Confirm `review-ready` against the worktree copy.
+Resolve status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`: the branch is still unmerged here, so the worktree `<worktree>` exists and its `.tickets/` copy of `status.md` is authoritative — the root copy still reads `claimed`. Confirm `review-ready` against the worktree copy.
 
 - Confirm `status` is `review-ready`. If not, tell the user to run `/build XXXX` first and stop.
 - Extract `branch` (e.g. `ticket/XXXX-<slug>`) and `ticket` number.
@@ -65,7 +67,7 @@ Before offering delivery, verify the coverage gate's verdict. The coverage gate
 (`gates/coverage.py`, run as part of `gate_run_on_dir` during `/build`) writes a
 machine-readable sidecar at `.tickets/XXXX-<slug>/gate-findings.json`. Because the
 branch is still unmerged, read it from the **branch's** copy — the worktree
-(`.worktrees/XXXX-<slug>/…/.tickets/XXXX-<slug>/gate-findings.json`) or, equivalently,
+(`<project>/.tickets/XXXX-<slug>/gate-findings.json`) or, equivalently,
 `git show <branch>:<path-to>/gate-findings.json`. The root copy on `main` is not
 authoritative here.
 
@@ -89,7 +91,7 @@ or a deleted findings file can never silently unblock a merge.
 
 Before offering delivery, resolve `refine-touched.md` from the **branch's** copy of
 the ticket directory — the worktree path
-(`.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/refine-touched.md`) or, equivalently,
+(`<project>/.tickets/XXXX-<slug>/refine-touched.md`) or, equivalently,
 `git show <branch>:.tickets/XXXX-<slug>/refine-touched.md` — **never** the root
 `.tickets/` stub, matching the Step 1.6 branch-copy resolution pattern.
 
@@ -156,15 +158,15 @@ The three-dot form counts commits on `$target_branch` not reachable from `$branc
 
 ### Sub-step 2b-3 — Pre-rebase state check
 
-Resolve `$worktree_path` (`.worktrees/XXXX-<slug>`) **once** and reuse the same variable in 2b-4 to avoid a TOCTOU on the path. Before attempting a rebase, check for an in-progress rebase. `$worktree_path` is a **linked** worktree, so its `.git` is a *file* (`gitdir: …/.git/worktrees/<slug>`) and the rebase state dirs live under the resolved per-worktree git dir — **not** at `$worktree_path/.git/`. Ask git to resolve the real marker paths with `rev-parse --git-path` (which dereferences the linked-worktree git dir correctly) and test for the canonical in-progress-rebase directories:
+Resolve `<worktree>` **once** and reuse the same value in 2b-4 to avoid a TOCTOU on the path. Before attempting a rebase, check for an in-progress rebase. `<worktree>` is a **linked** worktree, so its `.git` is a *file* (`gitdir: …/.git/worktrees/<slug>`) and the rebase state dirs live under the resolved per-worktree git dir — **not** at `<worktree>/.git/`. Ask git to resolve the real marker paths with `rev-parse --git-path` (which dereferences the linked-worktree git dir correctly) and test for the canonical in-progress-rebase directories:
 
 ```
-rebase_merge="$(git -C "$worktree_path" rev-parse --git-path rebase-merge)"
-rebase_apply="$(git -C "$worktree_path" rev-parse --git-path rebase-apply)"
+rebase_merge="$(git -C "<worktree>" rev-parse --git-path rebase-merge)"
+rebase_apply="$(git -C "<worktree>" rev-parse --git-path rebase-apply)"
 [[ -d "$rebase_merge" || -d "$rebase_apply" ]]
 ```
 
-`rebase-merge` covers interactive/merge rebases; `rebase-apply` covers am-based rebases — together they are what `git status` uses to detect a rebase in progress. **Do not** test the bare `"$worktree_path/.git/REBASE_HEAD"` path: for a linked worktree `.git` is a file, so that path can never exist and the guard would silently no-op (fail open) — letting 2b-4 collide with the existing rebase and 2b-5 destroy it with a spurious `rebase --abort`.
+`rebase-merge` covers interactive/merge rebases; `rebase-apply` covers am-based rebases — together they are what `git status` uses to detect a rebase in progress. **Do not** test the bare `"<worktree>/.git/REBASE_HEAD"` path: for a linked worktree `.git` is a file, so that path can never exist and the guard would silently no-op (fail open) — letting 2b-4 collide with the existing rebase and 2b-5 destroy it with a spurious `rebase --abort`.
 
 If either directory exists, **halt delivery** and attempt no rebase:
 
@@ -179,7 +181,7 @@ This guard is intentionally independent of the Step 7 mid-rebase handling (which
 Run (discrete quoted positional arguments):
 
 ```
-git -C "$worktree_path" rebase "$target_branch"
+git -C "<worktree>" rebase "$target_branch"
 ```
 
 If rebase exits zero: mark status `rebased (was N behind)` and continue to Step 3, carrying the gate-invalidation notice from 2b-6.
@@ -188,14 +190,14 @@ If rebase exits zero: mark status `rebased (was N behind)` and continue to Step 
 
 If the rebase exits non-zero:
 
-1. Run `git -C "$worktree_path" rebase --abort` and capture its exit code.
+1. Run `git -C "<worktree>" rebase --abort` and capture its exit code.
 2. If `rebase --abort` **succeeds** (exit 0):
 
    ```
    Rebase failed with conflicts — delivery halted. Rebase was aborted; worktree is clean. Resolve conflicts manually then re-deliver.
    ```
 
-3. If `rebase --abort` **fails** (non-zero): report **both** the original rebase error and the abort failure, and instruct the operator: `Run git -C .worktrees/XXXX-<slug> rebase --abort manually to clean up.`
+3. If `rebase --abort` **fails** (non-zero): report **both** the original rebase error and the abort failure, and instruct the operator: `Run git -C <worktree> rebase --abort manually to clean up.`
 
 In **all** conflict cases, do **not** proceed to Step 3.
 
@@ -281,7 +283,7 @@ Ready to deliver ticket XXXX:
   [smoke test: <smoke_test_command>  (mode <smoke_test_mode>, timeout <smoke_test_timeout>s)]   ← only when configured (Step 4b)
   git push      (main first — the durable product record)
   append {"event":"delivered","number":XXXX,"sha":<squash sha>} to the harness-tickets ledger (pushed; idempotent)
-  git worktree remove .worktrees/XXXX-<slug>
+  git worktree remove <worktree>
   git branch -D <branch>      (-D, not -d: a squash leaves the branch without merge ancestry)
 Proceed? (yes/no)
 ```
@@ -459,18 +461,18 @@ rm -f .tickets/.active
 
 For each active ticket in `.tickets/` (not `.tickets/completed/`) that is not XXXX:
 1. Read its `branch` from `status.md`. If empty, skip.
-2. Check for mid-rebase state: `git -C .worktrees/YYYY-<slug> rev-parse --git-dir`
-3. Attempt: `git -C .worktrees/YYYY-<slug> rebase main`
-   - Success: record "YYYY: rebased OK", then **re-gate before deciding status** — a clean rebase must not downgrade a ticket by ceremony alone. Call `gate_run_on_dir(".worktrees/YYYY-<slug>", "auto", project_root)`:
+2. Check for mid-rebase state: `git -C <worktree> rev-parse --git-dir`
+3. Attempt: `git -C <worktree> rebase main`
+   - Success: record "YYYY: rebased OK", then **re-gate before deciding status** — a clean rebase must not downgrade a ticket by ceremony alone. Call `gate_run_on_dir("<project>", "auto", project_root)`:
      - **Gate passes**: keep the ticket at `review-ready` and record "YYYY: re-gated clean after rebase". No status change, no branch commit.
      - **Gate fails**: the rebase introduced a semantic conflict the merge did not flag. If the ticket was `review-ready`, downgrade it to `implementing` (record the failing gate). Only an actual gate failure downgrades a ticket.
-   - Failure: run `git -C .worktrees/YYYY-<slug> rebase --abort`, record failure with manual recovery instructions.
+   - Failure: run `git -C <worktree> rebase --abort`, record failure with manual recovery instructions.
 
 If any ticket was downgraded to `implementing` here (i.e. its post-rebase re-gate failed), commit that transition **on its own branch** (inside its worktree — the `implementing` state is branch-only, never committed to `main`), and push:
 ```
-git -C .worktrees/YYYY-<slug> add .tickets/YYYY-<slug>/status.md
-git -C .worktrees/YYYY-<slug> commit -m "chore(ticket): YYYY → implementing (rebased onto main)"
-git -C .worktrees/YYYY-<slug> push
+git -C <project> add .tickets/YYYY-<slug>/status.md
+git -C <worktree> commit -m "chore(ticket): YYYY → implementing (rebased onto main)"
+git -C <worktree> push
 ```
 
 ## Step 8 — Report

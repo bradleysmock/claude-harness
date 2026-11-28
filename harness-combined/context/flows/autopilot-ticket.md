@@ -1,5 +1,7 @@
 # Flow: autopilot — ticket mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Autonomous build-to-deliver pipeline. The ticket is confirmed at `status: solution`.
 
 **Announce**: "Autopilot mode for XXXX-slug."
@@ -55,8 +57,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it.
 **If repair-escalation returns exhausted**:
 1. Transition `status.md` to `status: changes-requested` and commit the metadata transition **inside the worktree on the branch** — matching `build-ticket.md` Step 7d, it must **not** touch `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
    ```
-   git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/status.md
-   git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX → changes-requested"
+   git -C <project> add .tickets/XXXX-<slug>/status.md
+   git -C <worktree> commit -m "chore(ticket): XXXX → changes-requested"
    ```
 2. Show the residual BLOCKER/MAJOR findings.
 3. Tell the lead:
@@ -69,12 +71,12 @@ Read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it.
 Show the diff (informational — not a gate):
 
 ```
-git -C .worktrees/XXXX-slug diff main
+git -C <worktree> diff main
 ```
 
 **Refine-touched carve-out**: this decision is driven by **on-disk state, never
 session memory** — check for `refine-touched.md` in the worktree/branch copy of
-the ticket directory (`test -f .worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/refine-touched.md`),
+the ticket directory (`test -f <project>/.tickets/XXXX-<slug>/refine-touched.md`),
 which is authoritative regardless of whether this session's Step S ran the
 `/refine` pass itself or the run is resuming a prior session. If present, the
 scope was machine-adjusted and must not merge unseen: show the diff **and** the

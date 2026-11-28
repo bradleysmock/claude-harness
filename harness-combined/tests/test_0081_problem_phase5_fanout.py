@@ -245,5 +245,5 @@ def test_critic_brief_reference_and_subagent_type_survive() -> None:
 def test_design_artifact_commit_subsection_survives() -> None:
     phase_5 = _phase_5()
     assert "### Commit the design artifacts (on the branch)" in phase_5
-    assert 'git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX design (status: solution)"' in phase_5
-    assert "git -C .worktrees/XXXX-<slug> push" in phase_5
+    assert 'git -C <worktree> commit -m "chore(ticket): XXXX design (status: solution)"' in phase_5
+    assert "git -C <worktree> push" in phase_5

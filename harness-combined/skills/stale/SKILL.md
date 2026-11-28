@@ -5,6 +5,8 @@ description: List harness tickets that have gone idle — tickets whose `updated
 
 # Stale ticket detector — `/stale`
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 List active tickets whose `updated:` date is older than the staleness threshold. Each stale
 entry shows ticket number, title, current status, and integer days idle.
 
@@ -67,7 +69,7 @@ tickets are never scanned in the fallback either. If `.tickets/` does not exist 
 be the primary path, never a last resort.
 
 **Worktree-aware read.** Post-claim states are branch-only, so when a ticket's worktree exists
-locally (`.worktrees/<slug>/`), read `.worktrees/<slug>/.tickets/<slug>/status.md` for the live
+locally (`<worktree>`), read `<project>/.tickets/<slug>/status.md` for the live
 `updated:`; otherwise fall back to `main`'s stub.
 
 For each `status.md`, extract **only** three fields by structural prefix matching — match the

@@ -3,7 +3,7 @@ Checkpoint 1, decoupled from the `/problem` session that approved them.
 
 See `.tickets/0078-autopilot-approval-watcher/solution.md` for the design.
 Discovery is ledger-driven (reuses `ticket.list_tickets`), so a stray or
-malformed `.worktrees/*` directory can never surface as a candidate — a
+malformed worktree directory can never surface as a candidate — a
 ticket only appears here if a `claim` event named it. The approval gate is a
 content-diff check against the ticket's `problem.md`/`requirements.md`/
 `solution.md`, not a raw commit-equality check: `approved-commit` is written
@@ -30,7 +30,7 @@ from typing import Any, Callable, Iterator
 # resolve. Harmless when imported as a module: the path is already present.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from lib import ticket  # noqa: E402  (must follow the sys.path insert above)
+from lib import ticket, worktrees  # noqa: E402  (must follow the sys.path insert above)
 
 _SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 
@@ -130,11 +130,15 @@ def _needs_attention_path(repo: Path) -> Path:
 def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
     """Every locally-worktreed, claimed ticket with a readable `status.md`."""
     offset = ticket._project_offset(repo)
+    entries = worktrees.branch_map(repo)
+    project = (entries[0].path / offset).resolve()
     out: list[TicketInfo] = []
     for record in ticket.list_tickets(repo):
         number, slug = record["number"], record["slug"]
         full_slug = f"{number}-{slug}"
-        worktree_dir = repo / ".worktrees" / full_slug
+        worktree_dir = worktrees.find(repo, record["branch"], entries, project)
+        if worktree_dir is None:
+            continue
         ticket_dir = ticket._join_ticket_dir(worktree_dir, offset, full_slug)
         status_md = ticket_dir / "status.md"
         if not status_md.is_file():

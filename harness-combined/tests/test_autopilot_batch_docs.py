@@ -32,9 +32,9 @@ def test_autopilot_batch_flow_exists() -> None:
 def test_batch_flow_uses_one_integration_worktree() -> None:
     c = read("context/flows/autopilot-batch.md")
     assert "batch/<lead-slug>" in c
-    assert ".worktrees/batch-<lead-slug>" in c
+    assert "<worktree>" in c
     # forked from main, since design artifacts live on the ticket branches
-    assert "git worktree add .worktrees/batch-<lead-slug> -b batch/<lead-slug> main" in c
+    assert "worktree create batch/<lead-slug> --base main" in c
 
 
 def test_batch_flow_imports_member_design_artifacts() -> None:
@@ -65,5 +65,5 @@ def test_build_ticket_has_batch_override() -> None:
     c = read("context/flows/build-ticket.md")
     assert "Batch-mode override" in c
     # override redirects writes to the shared batch worktree and skips the per-ticket critic
-    assert ".worktrees/batch-<lead-slug>" in c
+    assert "<worktree>" in c
     assert "Skip Step 7" in c

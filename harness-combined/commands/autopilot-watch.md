@@ -7,7 +7,7 @@ approval, without needing a `/problem` or `/build` session to stay open.
 1. Parse `$ARGUMENTS` for the subcommand — `start`, `stop`, or `status` — and,
    for `start` only, an optional `--interval N`.
 2. Run `bin/autopilot-watch <subcommand> . [--interval N]` (`.` is the
-   project root containing `.harness/` and `.worktrees/` — the directory this
+   project root containing `.harness/` and `.tickets/` — the directory this
    command is invoked from) and show its stdout/stderr to the lead verbatim.
 3. Report the exit code as-is — a non-zero exit (e.g. `start` refusing a
    second run) is the answer, not an error to retry or suppress.
@@ -98,6 +98,6 @@ treated as "not approved" and skipped, never built.
 ## Scope
 
 Single-ticket only — batch-mode autopilot (`/autopilot XXXX + YYYY`) is
-never targeted. Local-worktree only: the watcher polls `.worktrees/*` on the
+never targeted. Local-worktree only: the watcher polls the git-listed ticket worktrees on the
 machine it runs on, not a shared, multi-developer view. Manual `/autopilot
 XXXX` behaves identically whether or not the watcher is running.

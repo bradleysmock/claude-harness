@@ -1,3 +1,6 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Entry point for new work. Runs the full pre-implementation pipeline autonomously and stops at checkpoint 1 for lead approval.
 
 **Standards gate (fail-closed).** Before loading any standards context, if `.tickets/_standards.md` exists, validate it first:
@@ -37,13 +40,13 @@ If the request is sufficiently clear, proceed without asking. Do not ask questio
 
 Ticket number assignment must be atomic across developers. The claim is an append to the `harness-tickets` ledger (`ledger.jsonl`) pushed immediately — first-push-wins; a loser re-numbers against the newer ledger and retries. **Nothing lands on `main`.** The ledger `claim` line is the durable "work started / number taken" signal other developers see; the number is `max(claim.number) + 1` over the ledger.
 
-1. Claim the number with the `ticket.py claim` helper. It ensures the orphan `harness-tickets` branch exists, computes the next number from the ledger, appends a `claim` event and **pushes it first-wins** (on a rejected push it re-fetches, re-numbers against the newer ledger, and retries up to 5 times — §1a push invariant). **Only after the winning ledger push** does it create the branch `ticket/XXXX-<slug>` and worktree `.worktrees/XXXX-<slug>` and write the `status: claimed` stub (`title`, `branch`, `owner:` from `git config user.email`) **on the branch** — so a renumber-on-reject leaves no orphaned branch or worktree (create-after-push), and **no `main` commit is made**. `claim()` also acquires `.tickets/.ticket.lock` atomically itself (`O_CREAT|O_EXCL`) before computing the next number and releases it on every exit path, so no separate manual lock step is needed here:
+1. Claim the number with the `ticket.py claim` helper. It ensures the orphan `harness-tickets` branch exists, computes the next number from the ledger, appends a `claim` event and **pushes it first-wins** (on a rejected push it re-fetches, re-numbers against the newer ledger, and retries up to 5 times — §1a push invariant). **Only after the winning ledger push** does it create the branch `ticket/XXXX-<slug>` and worktree `<worktree>` and write the `status: claimed` stub (`title`, `branch`, `owner:` from `git config user.email`) **on the branch** — so a renumber-on-reject leaves no orphaned branch or worktree (create-after-push), and **no `main` commit is made**. `claim()` also acquires `.tickets/.ticket.lock` atomically itself (`O_CREAT|O_EXCL`) before computing the next number and releases it on every exit path, so no separate manual lock step is needed here:
 
    `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" claim <slug> "<title>" --push`
 
    The command prints the claimed `XXXX-<slug>`. Record XXXX. If it exits non-zero after retries, stop and report the conflict to the lead.
 
-The claim writes **nothing to `main`** — the arbiter is the ledger `claim` line, and the `claimed` stub lives on the branch. The branch `ticket/XXXX-<slug>` + worktree `.worktrees/XXXX-<slug>` exist for the rest of the design and build. **Phases 2–4 write `problem.md`, `requirements.md`, and `solution.md` into the worktree (`.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/`) and commit+push them on the branch — never to `main`.**
+The claim writes **nothing to `main`** — the arbiter is the ledger `claim` line, and the `claimed` stub lives on the branch. The branch `ticket/XXXX-<slug>` + worktree `<worktree>` exist for the rest of the design and build. **Phases 2–4 write `problem.md`, `requirements.md`, and `solution.md` into the worktree (`<project>/.tickets/XXXX-<slug>/`) and commit+push them on the branch — never to `main`.**
 
 ---
 
@@ -87,9 +90,9 @@ containment, collision/limit handling, confidence thresholds).
 
 ## Phase 2 — Problem
 
-> **All Phase 2–4 artifact writes go into the worktree, on the branch.** Every `.tickets/XXXX-<slug>/...` path named in Phases 2–4 below is the worktree-qualified path `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/...`. Writing to `main`'s bare `.tickets/` path would leave the design uncommitted on `main` (the orphaned-metadata failure the guard catches) and violate the branch-only invariant. Commit + push them on the branch in Phase 5.
+> **All Phase 2–4 artifact writes go into the worktree, on the branch.** Every `.tickets/XXXX-<slug>/...` path named in Phases 2–4 below is the worktree-qualified path `<project>/.tickets/XXXX-<slug>/...`. Writing to `main`'s bare `.tickets/` path would leave the design uncommitted on `main` (the orphaned-metadata failure the guard catches) and violate the branch-only invariant. Commit + push them on the branch in Phase 5.
 
-Write `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/problem.md` (hard limit: 40 lines — use bullets, not prose):
+Write `<project>/.tickets/XXXX-<slug>/problem.md` (hard limit: 40 lines — use bullets, not prose):
 
 ```markdown
 # Problem Statement
@@ -115,7 +118,7 @@ Write `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/problem.md` (hard limit: 40 l
 <Bullet list: explicit exclusions. Omit section if nothing is excluded.>
 ```
 
-Update `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/status.md` (the claim stub is already there — edit it in place):
+Update `<project>/.tickets/XXXX-<slug>/status.md` (the claim stub is already there — edit it in place):
 
 ```
 status: solution
@@ -158,7 +161,7 @@ if notice:
     print(notice)  # e.g. "ast-grep not found — degraded to keyword ranking only"
 ```
 
-Then load `@.worktrees/XXXX-<slug>/.harness/context/XXXX-<slug>.md` as additional
+Then load `@<project>/.harness/context/XXXX-<slug>.md` as additional
 context for Phases 3-4, the same additive way `_standards.md`/`_learnings.md` are.
 
 ---
@@ -169,7 +172,7 @@ Based on `problem.md`, derive requirements without asking the lead. Flag genuine
 
 Any custom sections resolved in Phase 1.5 are injected into `requirements.md`
 additively (appended after the last standard section, enforcing the 60-line
-limit). Write `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/requirements.md` (hard limit: 60 lines — omit sections that don't apply):
+limit). Write `<project>/.tickets/XXXX-<slug>/requirements.md` (hard limit: 60 lines — omit sections that don't apply):
 
 ```markdown
 # Requirements
@@ -229,7 +232,7 @@ Draft the solution covering: approach, components, tech choices with rationale, 
 
 Any custom sections resolved in Phase 1.5 are injected into `solution.md`
 additively (appended after the last standard section, enforcing the 80-line
-limit). Write `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/solution.md` (hard limit: 80 lines — use tables and bullets, not prose; omit sections that don't apply):
+limit). Write `<project>/.tickets/XXXX-<slug>/solution.md` (hard limit: 80 lines — use tables and bullets, not prose; omit sections that don't apply):
 
 ```markdown
 # Solution
@@ -303,9 +306,9 @@ Update `status.md` to `status: solution`.
 ## Phase 5 — Critic Loop
 
 Before spawning the critic, verify that all three artifact files exist and are non-empty (in the worktree, where Phases 2–4 wrote them):
-- `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/problem.md`
-- `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/requirements.md`
-- `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/solution.md`
+- `<project>/.tickets/XXXX-<slug>/problem.md`
+- `<project>/.tickets/XXXX-<slug>/requirements.md`
+- `<project>/.tickets/XXXX-<slug>/solution.md`
 
 If any file is missing or empty, fix the write before proceeding.
 
@@ -335,9 +338,9 @@ Both branches spawn the **critic subagent** (`subagent_type: critic`) with this 
 >
 > Follow `@${CLAUDE_PLUGIN_ROOT}/context/critic-brief.md`. The artifact files to review are (in the worktree):
 >
-> - `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/problem.md`
-> - `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/requirements.md`
-> - `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/solution.md`
+> - `<project>/.tickets/XXXX-<slug>/problem.md`
+> - `<project>/.tickets/XXXX-<slug>/requirements.md`
+> - `<project>/.tickets/XXXX-<slug>/solution.md`
 >
 > You are reviewing documents, not code — apply expert lenses at the design level.
 
@@ -408,9 +411,9 @@ The Secondary panel is never activated automatically by the fan-out, and no `Pan
 Once the critic loop is complete and `solution.md` is final, commit the three artifacts **on the feature branch inside the worktree** and push — never to `main` (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). The claim wrote nothing to `main` (only the `harness-tickets` ledger line + the branch stub); the design lives on the branch and reaches `main` only via the delivery squash:
 
 ```
-git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/
-git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX design (status: solution)"
-git -C .worktrees/XXXX-<slug> push    # publish the design on the branch for other developers
+git -C <project> add .tickets/XXXX-<slug>/
+git -C <worktree> commit -m "chore(ticket): XXXX design (status: solution)"
+git -C <worktree> push    # publish the design on the branch for other developers
 ```
 
 If the lead requests changes at Checkpoint 1 and you revise the artifacts, commit the revision the same way (on the branch) before continuing.
@@ -423,8 +426,8 @@ Run the score-spec validator **now** — while the full design-session context i
 
 Read `${CLAUDE_PLUGIN_ROOT}/context/score-spec.md` in full and apply its checks against the worktree's design artifacts:
 
-- `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/requirements.md`
-- `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/solution.md`
+- `<project>/.tickets/XXXX-<slug>/requirements.md`
+- `<project>/.tickets/XXXX-<slug>/solution.md`
 
 Display the structured per-check report verbatim — the six `[PASS|WARN|BLOCK]` check lines and the overall `Verdict`.
 
@@ -442,9 +445,9 @@ A WARN verdict is not fixed here — it is reported and carried forward.
 If any fix pass edited the artifacts, commit the revision **on the feature branch inside the worktree**, using the same design commit convention as Phase 5 — never to `main`:
 
 ```
-git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/
-git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX design (status: solution)"
-git -C .worktrees/XXXX-<slug> push    # publish the scored/fixed design on the branch
+git -C <project> add .tickets/XXXX-<slug>/
+git -C <worktree> commit -m "chore(ticket): XXXX design (status: solution)"
+git -C <worktree> push    # publish the scored/fixed design on the branch
 ```
 
 Then present Checkpoint 1 with the final score-spec verdict.
@@ -486,9 +489,9 @@ approved-commit: <the branch HEAD captured above>
 ```
 
 ```
-git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/status.md
-git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX approved"
-git -C .worktrees/XXXX-<slug> push
+git -C <project> add .tickets/XXXX-<slug>/status.md
+git -C <worktree> commit -m "chore(ticket): XXXX approved"
+git -C <worktree> push
 ```
 
 A "no" or "feedback" response leaves both fields blank.

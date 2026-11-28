@@ -1,5 +1,7 @@
 # Flow: build --dry-run — ticket mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Preview a ticket build without touching anything. A dry run runs every gate phase
 and the critic in full and prints the plan of files a live build *would* write —
 but it writes **no** implementation files, creates **no worktree**, and leaves
@@ -35,7 +37,7 @@ acceptance criteria) via `summarize_specs`.
 ## Step 2 — No worktree, no status transition
 
 A dry run does **not** create the `ticket/XXXX-<slug>` branch or the
-`.worktrees/XXXX-<slug>` directory, and does **not** transition `status.md` to
+`<worktree>` directory, and does **not** transition `status.md` to
 `implementing`. `status.md` stays at `status: solution` throughout (FR-7, FR-8).
 Skip `build-ticket.md` Steps 2, 5, and 6 entirely.
 

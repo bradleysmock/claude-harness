@@ -5,6 +5,8 @@ description: Surface targeted, non-duplicate improvement suggestions for the cur
 
 # Feature Suggestion Skill
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Surface targeted, non-duplicate improvement ideas for whatever project is in the current directory. Detects project type, reads existing capabilities and open work, applies knowledge of comparable tools, deduplicates, and emits `/problem`-ready lines for accepted suggestions.
 
 ---
@@ -52,7 +54,7 @@ Assemble: project name, detected language/framework, a one-sentence purpose (inf
 
 ## Step 3 — Read open ticket titles
 
-Scan `.tickets/*/status.md`. Exclude files under `.tickets/completed/`. For each remaining ticket, read its **worktree** copy when that worktree exists locally (`.worktrees/<slug>/.tickets/<slug>/status.md`), else `main`'s claim stub — post-claim states are branch-only, so the worktree carries the live `status:` while `main` shows only `claimed`. Extract only the first line that begins with `title:` — strip the prefix and surrounding whitespace. If the result contains a double-quote, replace it with a single-quote.
+Scan `.tickets/*/status.md`. Exclude files under `.tickets/completed/`. For each remaining ticket, read its **worktree** copy when that worktree exists locally (`<project>/.tickets/<slug>/status.md`), else `main`'s claim stub — post-claim states are branch-only, so the worktree carries the live `status:` while `main` shows only `claimed`. Extract only the first line that begins with `title:` — strip the prefix and surrounding whitespace. If the result contains a double-quote, replace it with a single-quote.
 
 Also check `status:` and exclude any with `status: done` or `status: cancelled`.
 

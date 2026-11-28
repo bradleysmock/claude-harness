@@ -44,8 +44,8 @@ def test_checkpoint_documents_no_feedback_leaves_fields_blank() -> None:
 
 def test_checkpoint_commits_on_branch_never_main() -> None:
     section = _checkpoint_section()
-    assert 'git -C .worktrees/XXXX-<slug> commit' in section
-    assert 'git -C .worktrees/XXXX-<slug> push' in section
+    assert 'git -C <worktree> commit' in section
+    assert 'git -C <worktree> push' in section
 
 
 def test_session_boundary_mentions_watcher() -> None:

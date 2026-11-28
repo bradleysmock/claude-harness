@@ -23,6 +23,17 @@ For line-level operational detail (exact config syntax, status-transition tables
 
 ---
 
+## Worktree location
+
+Ticket work happens in git worktrees. Choose where they go in `.harness.toml`:
+
+```toml
+[worktrees]
+dir = ".worktrees"   # relative, first component hidden; e.g. ".claude/worktrees"
+```
+
+`.harness/local.toml` overrides it for one clone. Unset, the harness reuses the single directory already holding its worktrees, else `.worktrees/`, else `.harness-worktrees/` when `.worktrees` is already used for something else. Changing the setting only affects new worktrees. `/init` shows and records the choice.
+
 ## Pipeline
 
 All work follows the same four-stage pipeline. The design stages are skippable for standalone work.

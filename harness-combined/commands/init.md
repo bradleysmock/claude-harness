@@ -14,7 +14,7 @@ Initialize the harness pipeline in the current project.
 └── checkpoints/  ← task resume state
 .tickets/         ← SDLC ticket directory (active tickets live here)
 .tickets/completed/ ← archived tickets (status: done or cancelled)
-.worktrees/       ← git worktrees (auto-gitignored)
+<worktree root>/  ← git worktrees (location chosen in step 4b)
 ```
 
 ### 2 — Write `.harness/config.py`
@@ -53,7 +53,6 @@ Ensure each of these entries is present in `.gitignore` (append any that are mis
 
 ```
 .harness/            # machine-local scaffolding: specs, tasks, results, critiques, checkpoints, memory.db
-.worktrees/          # git worktrees
 .tickets/.active     # transient active-ticket sentinel
 .tickets/.ticket.lock # transient ticket-number claim lock
 ```
@@ -69,6 +68,22 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" ensure-branch --push
 ```
 
 This creates the orphan branch with an empty ledger and pushes it to `origin` (when a remote exists). If you are adopting the harness on a repo that already has `.tickets/*` and `.tickets/completed/*` from the pre-ledger model, seed the ledger once with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" migrate --push` (idempotent — it emits a `claim` per existing ticket and a terminal event per completed one, then continues numbering without collision).
+
+### 4b — Choose where worktrees live
+
+Show the root the harness would use (computed without the per-clone `.harness/local.toml` override, so a personal choice is never committed for the team):
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree root --no-local
+```
+
+Ask the lead to confirm it or name another directory (relative, first component hidden). Then persist the answer — **also when it is the default**, so the choice no longer depends on which worktrees happen to exist:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree persist <dir>
+```
+
+A non-zero exit writes nothing: show the message and ask again. This writes `[worktrees] dir` in `.harness.toml` (commit it), leaving other tables alone. Existing worktrees are not moved; they are still found through git.
 
 ### 5 — Write lead-curated stub files
 

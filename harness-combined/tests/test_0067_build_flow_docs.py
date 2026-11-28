@@ -36,7 +36,7 @@ def test_step_7a_prep_substep_reuses_0062_parser() -> None:
 def test_step_7a_prep_substep_captures_diff_against_head_not_main() -> None:
     step_7a = _section(_BUILD, "### Step 7a", "### Step 7b")
     prep_block = step_7a[step_7a.index("Prep the incremental brief") :]
-    assert "git -C .worktrees/XXXX-<slug> diff HEAD~1 HEAD" in prep_block
+    assert "git -C <worktree> diff HEAD~1 HEAD" in prep_block
     assert "never a diff against `main`" in prep_block
 
 

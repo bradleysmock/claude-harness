@@ -5,6 +5,8 @@ description: Show the combined state of harness work — open tickets with their
 
 # Status skill — combined pipeline view
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Show the current state of all work in the project: SDLC tickets + standalone spec/build runs + failure memory.
 
 Read `.harness/config.py` if it exists to get `PROJECT_ROOT` (default `.`).
@@ -15,7 +17,7 @@ Read `.harness/config.py` if it exists to get `PROJECT_ROOT` (default `.`).
 
 **Fallback (ledger unreachable only).** If `ticket.py list-json` itself errors, fall back to scanning `.tickets/*/status.md` for active tickets (those not in `completed/`) — this only sees tickets with a local root-level stub, the exception rather than the rule under the ledger model.
 
-**Worktree-aware read.** Post-claim states (`solution`, `implementing`, `review-ready`, `changes-requested`) are **branch-only** — `main`'s `.tickets/<slug>/status.md` is just the `claimed` stub. So for each active ticket, when its worktree exists locally (`.worktrees/<slug>/`), read the real progress from `.worktrees/<slug>/.tickets/<slug>/status.md`; otherwise fall back to `main`'s claim stub. Read `owner` and `updated` and report: ticket number, title, status, owner, updated date.
+**Worktree-aware read.** Post-claim states (`solution`, `implementing`, `review-ready`, `changes-requested`) are **branch-only** — `main`'s `.tickets/<slug>/status.md` is just the `claimed` stub. So for each active ticket, when its worktree exists locally (`<worktree>`), read the real progress from `<project>/.tickets/<slug>/status.md`; otherwise fall back to `main`'s claim stub. Read `owner` and `updated` and report: ticket number, title, status, owner, updated date.
 
 > **Cross-machine limitation:** a developer who does not have the ticket's worktree locally (e.g. it was claimed and built on another machine) sees only `main`'s `claimed` stub — so the ticket shows as `claimed` for them even though it is further along on its pushed branch. This is accepted; the real state lives on the branch. To inspect it without the worktree, read the branch: `git show ticket/<slug>:.tickets/<slug>/status.md`.
 
@@ -58,7 +60,7 @@ tickets are never scanned in the fallback either. If `.tickets/` does not exist 
 be the primary path, never a last resort.
 
 **Worktree-aware read.** Post-claim states are branch-only, so when a ticket's worktree exists
-locally (`.worktrees/<slug>/`), read `.worktrees/<slug>/.tickets/<slug>/status.md` for the live
+locally (`<worktree>`), read `<project>/.tickets/<slug>/status.md` for the live
 `updated:`; otherwise fall back to `main`'s stub.
 
 For each `status.md`, extract **only** three fields by structural prefix matching — match the

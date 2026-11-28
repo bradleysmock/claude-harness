@@ -5,6 +5,8 @@ description: Interactive panel-aware review of a ticket's implementation against
 
 # Review skill — interactive panel-aware ticket review
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Conduct a code review for a ticket whose `/build` has completed. This skill runs the same panel-aware review process as the critic subagent's `Phase: code` mode (see `${CLAUDE_PLUGIN_ROOT}/context/critic-brief.md`), but **interactively** — the lead sees findings as they're produced and can ask follow-up questions, request deeper dives, or skip ahead to the verdict.
 
 The non-interactive equivalent runs automatically at the end of `/build` as the post-build critic. Invoke this skill when the lead wants to either (a) re-review after fixing earlier BLOCKERs, (b) drive the review conversationally rather than as a one-shot report, or (c) review a ticket whose `/build` happened in a previous session.
@@ -21,7 +23,7 @@ If `.tickets/.active` exists and contains this ticket's slug, an automated `/bui
 
 ### Step 1 — Read the ticket baseline
 
-Read `problem.md`, `requirements.md`, and `solution.md`. Derive the worktree path from `status.md` (read the `branch` field, strip the `ticket/` prefix, resolve `.worktrees/XXXX-<slug>` relative to project root). Note the path; you'll read it in Step 4.
+Read `problem.md`, `requirements.md`, and `solution.md`. Resolve `<worktree>` and `<project>` for the ticket (see "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`); stop if either command exits non-zero. Note the path; you'll read it in Step 4.
 
 ### Step 2 — Determine active panels
 
@@ -33,7 +35,7 @@ Read only the panel files for active panels. Do not read inactive panels.
 
 ### Step 4 — Read worktree + gate findings
 
-Read all implementation and test files in the worktree (`.worktrees/XXXX-<slug>/`).
+Read all implementation and test files in the worktree (`<worktree>`).
 
 If `.tickets/XXXX-<slug>/gate-findings.md` exists, read it. **Do not re-flag what the gates already caught** — your value is the panel-level lens gates can't apply.
 
@@ -84,8 +86,8 @@ Unlike `critique`, do **not** write the report to `CRITIQUE.md` — the interact
 - Update `status.md` to `status: changes-requested`.
 - Commit the metadata transition **inside the worktree on the branch** — it must **not** touch `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
   ```
-  git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/status.md
-  git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX → changes-requested"
+  git -C <project> add .tickets/XXXX-<slug>/status.md
+  git -C <worktree> commit -m "chore(ticket): XXXX → changes-requested"
   ```
 - List which BLOCKER items need addressing.
 - Tell the lead to invoke `/build XXXX` to continue work in the existing worktree.
