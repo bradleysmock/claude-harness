@@ -41,7 +41,7 @@ Documents ask the CLI for paths and creation instead of spelling them.
 | FR-4 | Unit | `.claude/worktrees` only with harness branches there |
 | FR-5 | Unit | Newline, glob, case variant, hidden symlink to `.tickets`, tracked dir |
 | FR-6 | Integration | Detached rebase, foreign and prunable entries; miss exit code; list, cancel, deliver with missing worktree |
-| FR-7 | Integration | Resume, reopen, origin-only branch in a fresh clone, batch base; nested repo; failed add |
+| FR-7 | Integration | Resume, origin-only branch in a fresh clone, batch base, nested repo, failed add; deliver then reopen with a remote starts at `main` |
 | FR-8 | Integration | Bad setting leaves ledger unchanged |
 | FR-9 | Integration | Both values for ticket and batch; CLI exit codes |
 | FR-10 | Content | Scan `lib/`, `hooks/`, documents; read steps fall back on miss; `docs/` and README default mention allowed |
