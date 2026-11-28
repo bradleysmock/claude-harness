@@ -41,5 +41,4 @@
 
 ## Open Questions
 
-- You chose "the issue is the ticket, including number"; this design keeps ledger numbers. Confirm. Titles, owner email, and control records (including gate findings) are then pushed on `harness-tickets`.
-- Confirm: editing an issue on GitHub requires `adopt` before the harness uses the change.
+None. Lead decisions (2026-11-28): ledger numbers are kept; titles, owner email, and control records (gate findings included) are pushed on `harness-tickets`; GitHub edits require `adopt`.
