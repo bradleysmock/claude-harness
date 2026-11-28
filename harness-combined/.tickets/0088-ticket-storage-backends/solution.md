@@ -5,53 +5,75 @@
 
 ## Approach
 
-A directory of ticket files stays the working form and persistence becomes a backend behind a `Protocol`. This ticket ships only the `committed` backend, rewires every reader, and changes no behavior.
+A directory of ticket files stays the working form and persistence becomes a backend. This ticket ships only `committed`, rewires every reader, and adds the seams 0089 and 0090 need as calls that are today's behavior or no-ops.
 
 ## Components
 
 | Component | Responsibility |
 |-----------|----------------|
-| `lib/gitio.py` | Shared git and ledger primitives moved out of `ticket.py` to avoid an import cycle |
-| `lib/storage/base.py` | `Protocol`: claim, import_ticket(number), ticket_dir, read, control get/set/delete, publish, fetch, list, close(outcome), reopen, remove; typed errors |
-| `lib/storage/committed.py` | Today's behavior: worktree files, `completed/` on `main`, cancelled and abandoned on the ledger branch, shared pushed ledger |
-| `lib/settings.py` (from 0086) | `[tickets] storage` key |
-| `lib/ticket.py` | `ticket-dir`, `publish`, `fetch` subcommands |
-| Hooks, gates, readers, flows | Interface only; git delivery of code stays outside the backend |
+| `lib/gitio.py` | Git and ledger primitives parameterized by ref and remote policy (including never-remote); the single push function |
+| `lib/storage/base.py` | `Protocol`, typed errors, registry with a `complete` flag |
+| `lib/storage/committed.py` | Today's behavior |
+| `lib/storage/digest.py` | Canonical approval digest |
+| `lib/settings.py` (from 0086) | `[tickets] storage` and `epoch` |
+| `lib/ticket.py` | CLI verbs of FR-4 |
+| Hooks, gates, skills, scripts, documents | Interface only; delivery of code stays outside the backend |
+
+## Interface contract
+| Operation | Semantics |
+|-----------|-----------|
+| read, list, read_at(rev) | Network-free; `None` is absent; `StorageReadError` otherwise |
+| claim | Ledger event, branch, worktree, stub, on the backend's ledger ref |
+| ticket_dir | Working copy materialized by claim or fetch |
+| control get/set/delete | Status, markers, approval, dependencies, verdicts, backend bindings |
+| publish(event), fetch | FR-8; either can report "remote changed" and stop |
+| preflight, approve, verify_approval | Called by build and deliver flows; `committed` adds no halt |
+| close_stage, close_finalize, reopen, import_member | FR-9; a backend without git writes stages nothing |
+| dirty_state, classify_path | Used by commit guard and diff hook |
+| capabilities | `may_publish_documents`, `untrusted_documents`; briefs and PR, review, changelog paths consult them |
+
+Migration operations (enumerate, import with outcome, remove, merge ledger) are added by 0089.
 
 ## Tech Choices
 
 | Choice | Rationale |
 |--------|-----------|
 | File directory as working form | Gates and validators already work on files |
-| Contract test suite | Gives 0089 and 0090 a fixed bar |
+| Contract suite with a no-git stub | Fixes the bar before a second backend exists |
+| Ship epoch refusal now | Clones on this version honor later migrations |
 
 ## Test Plan
 
 | Requirement | Test Type   | Scenario(s) |
 |-------------|-------------|-------------|
-| FR-1 | Unit | Absent, `committed`, unknown value |
-| FR-2 | Integration | Each reader through the interface; read error blocks, absent differs |
-| FR-3 | Content | Reject literal ticket paths, branch-ref reads, ticket git commands |
-| FR-4 | Integration | Characterization: claim, design, deliver, cancel, abandon, reopen (including 0086 stale remote branch), batch delivery |
-| FR-5 | Integration | Rejected push reported; retry; dirty fetch refused |
-| FR-6 | Integration | Hooks run with the remote unreachable |
-| FR-7 | Contract | Control set, get, delete map to today's files |
-| NFR-1 | Integration | Flat and nested repos; autopilot watcher still dispatches |
-| NFR-2 | Contract | A stub backend passes through the CLI without document edits |
+| FR-1 | Unit | Absent, unknown, local key, malformed file, run from a worktree |
+| FR-2 | Content | Allow-list test over all shipped sources, written first as a shrinking list |
+| FR-3 | Integration | Each reader: error blocks, absent differs, remote unreachable |
+| FR-4 | Integration | Each verb; bad key or value rejected |
+| FR-5 | Unit | `..`, glob characters, symlink escape |
+| FR-6 | Integration | Claim, status, reopen, `--pr`, delivery all hit the function |
+| FR-7 | Integration | Claim, design, approve, watcher drift, commit guard, coverage sidecar absent, refine marker, smoke revert, post-delivery rebase downgrade, `--pr`, cancel, abandon, reopen with stale remote branch, batch, ledger seeding, dependency cycles |
+| FR-8 | Integration | Rejected push, diverged, unpushed, no upstream, no remote, uncommitted code |
+| FR-9 | Contract | Both phases, failed push between them, member import |
+| FR-10 | Integration | Marker, stale epoch, offline with and without a seen epoch |
+| FR-11 | Unit | CRLF equals LF; document change differs |
+| NFR-1 | Integration | Flat and nested; unreadable ledger blocks |
+| NFR-2 | Contract | Stub passes through the CLI without document edits |
 
 ## Tradeoffs
 
-- **Chose a separate refactor ticket over shipping with a new mode because**: behavior preservation is checkable alone.
-- **Accepting risk of**: an interface shaped before its second backend; 0089 and 0090 can extend it.
+- **Chose a wider interface now over extending later because**: later extension would mean editing the flows again.
+- **Accepting risk of**: some operations have no real second implementation until 0089 or 0090.
 
 ## Risks
 
-- A missed reader. Mitigation: inventory by search before rewiring, enforced by the content test.
-- Depends on 0086 (resolver and settings).
+- A missed reader: the allow-list test covers all shipped sources.
+- Prose-only flow steps cannot be characterized: move them into CLI calls first.
+- Content tests to rewrite include 0003, 0033, 0039, 0078, 0081, autopilot-batch docs, and the patch targets in 0056.
 
 ## Implementation Order
 
-1. Inventory readers and writers; write characterization tests.
-2. Extract `gitio`; add interface, contract suite, committed backend.
-3. Add CLI subcommands.
-4. Rewire hooks and gates, then readers, then command and flow documents.
+1. Precondition: 0086 delivered and this branch rebased onto it.
+2. Inventory readers and writers; shrinking allow-list test; characterization tests.
+3. `gitio`, interface, digest, contract suite, committed backend.
+4. CLI verbs; then hooks and gates, readers, documents, keeping tests green at each step.
