@@ -45,7 +45,7 @@ Example: `path = "web"`, `files = [".tickets/standards/typescript.md"]`.
 | FR-6 | Integration | Missing, symlink escape, oversize, forbidden dirs, run from worktree |
 | FR-7 | Unit | Parametrized over `ROOT_ONLY`; prose mentions allowed |
 | FR-8 | Content | Both branches (include vs resolver); halt wording |
-| FR-9 | Integration | Overriding scope output shape; parallel runs; size failure; no path on error |
+| FR-9 | Integration | Overridden and added sections, root-only scope; parallel runs; size failure; no path on error |
 | FR-10 | Content | Per-target, agent briefs including craft |
 | FR-11 | Content | Review and critique resolve only with entries |
 | FR-12 | Integration | Fresh stub root asks for re-run; vendored and worktrees skipped; no write without confirm |
