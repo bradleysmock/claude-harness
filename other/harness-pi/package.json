@@ -8,6 +8,6 @@
   "pi": {
     "extensions": ["./extensions"],
     "prompts": ["./prompts"],
-    "skills": ["../harness-combined/skills"]
+    "skills": ["../../harness-combined/skills"]
   }
 }
