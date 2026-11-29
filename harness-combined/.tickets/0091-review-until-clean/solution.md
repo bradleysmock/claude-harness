@@ -31,10 +31,7 @@ A ticket is ready only when the latest review is clean and covers the current co
 
 ## Decision order
 
-1. Dirty: `commit-first`. Accepted content: `ready`. No round: `review`.
-2. Latest clean: `ready` if current; else `escalate` at the cap, else `review`.
-3. Latest blocking with a newer grant: `review` if content changed, else `repair`.
-4. Latest blocking: `escalate` on recurrence or cap; else `review` if changed, else `repair`.
+Dirty: `commit-first`. Accepted content: `ready`. No round: `review`. Latest clean: `ready` if current, else `escalate` at the cap, else `review`. Latest blocking: `escalate` on recurrence or cap unless a newer grant exists; else `review` if content changed, else `repair`.
 
 ## Flow behaviour
 
@@ -67,12 +64,12 @@ A ticket is ready only when the latest review is clean and covers the current co
 
 ## Tradeoffs
 
-- **Chose a helper-only record over markers in `critic-findings.md`**: report text cannot be read as state; existing consumers are unchanged.
-- **Chose replaying the reviewed change over hashing a diff**: independent of diff settings and context lines.
-- **Accepting**: more rounds and cost; tickets in flight need one explicit acceptance at delivery or approval.
+- A helper-only record, not markers in `critic-findings.md`: report text cannot be read as state.
+- Replaying the reviewed change, not hashing a diff: independent of diff settings and context lines.
 
 ## Risks
 
+- More rounds and cost; tickets in flight need one explicit acceptance at approval or delivery.
 - A shell-capable agent can forge the record or accept as lead. This catches omission, not deceit (#14).
 - Finding labels are the critic's judgment; a mislabel delays or causes escalation. The cap still bounds it.
 - A finding never fixed is not a recurrence; only the cap stops it.
