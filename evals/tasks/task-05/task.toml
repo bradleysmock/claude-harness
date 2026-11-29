@@ -1,0 +1,12 @@
+id = "task-05"
+family = "build"
+outputs = ["ledgerlib/money.py"]
+timeout_s = 1500
+
+[[steps]]
+command = "build.generate"
+args = "Create ledgerlib/money.py with parse_amount(text: str) -> decimal.Decimal for amounts as they appear in exported bank statements. Accept an optional leading \"$\", thousands separators \",\" between digit groups of three, and at most two decimal places. A value in parentheses such as \"(12.50)\" or \"($1,000)\" is negative, as is a leading \"-\". Surrounding whitespace is ignored. Anything else, including an empty string, misplaced commas such as \"1,23\", or three decimal places, raises ValueError. The result is quantized to two decimal places."
+
+[[steps]]
+command = "build.deliver"
+args = "the most recent passed run"

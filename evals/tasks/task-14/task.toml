@@ -1,0 +1,12 @@
+id = "task-14"
+family = "build"
+outputs = ["inventory/merge.py"]
+timeout_s = 1500
+
+[[steps]]
+command = "build.generate"
+args = "Create inventory/merge.py with merge_stock(first: list[Item], second: list[Item]) -> list[Item] that combines two stock lists. Items whose SKUs are equal after normalisation with the project's existing SKU normalisation are one product: their quantities are summed and the result uses the normalised SKU. Products whose total is zero are dropped. The result is sorted by SKU. Neither input list is modified."
+
+[[steps]]
+command = "build.deliver"
+args = "the most recent passed run"

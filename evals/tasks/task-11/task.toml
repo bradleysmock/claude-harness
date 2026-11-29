@@ -1,0 +1,12 @@
+id = "task-11"
+family = "build"
+outputs = ["timeutil/durations.py"]
+timeout_s = 1500
+
+[[steps]]
+command = "build.generate"
+args = "Create timeutil/durations.py with parse_duration(text: str) -> int and format_duration(seconds: int) -> str. parse_duration reads strings such as \"1h30m\", \"45s\" or \"2d4h\": integer amounts each followed by one unit from d (86400 s), h, m or s, units in that descending order, each at most once, no spaces, and returns total seconds; an empty string, an unknown unit, a repeated or out-of-order unit, or any other text raises ValueError. format_duration is the inverse using the fewest components, omitting zero components, so 5400 becomes \"1h30m\"; 0 becomes \"0s\" and a negative value raises ValueError."
+
+[[steps]]
+command = "build.deliver"
+args = "the most recent passed run"

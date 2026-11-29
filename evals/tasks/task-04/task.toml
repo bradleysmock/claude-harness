@@ -1,0 +1,8 @@
+id = "task-04"
+family = "testgen"
+outputs = ["tests/**/test_*.py", "tests/**/*_test.py"]
+timeout_s = 1200
+
+[[steps]]
+command = "testgen.characterize"
+args = "pricing/discount.py"

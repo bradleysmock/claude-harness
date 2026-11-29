@@ -2,17 +2,16 @@
 Content-verification tests for the requirements-review skill (ticket 0034).
 
 Verifies that skills/requirements-review/SKILL.md documents every required
-behavior from requirements.md, that the thin command invoker exists, and that the
-five regression fixtures exhibit their seeded defects. The dimension-detection
-behavior itself is LLM-driven and evaluated manually (see the skill README); these
-tests guard the structural contract that keeps the skill trustworthy.
+behavior from requirements.md and that the thin command invoker exists. The
+dimension-detection behavior itself is LLM-driven and is measured by the
+behavioral eval corpus in `evals/` (see the skill README); these tests guard the
+structural contract that keeps the skill trustworthy.
 """
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 SKILL = ROOT / "skills" / "requirements-review" / "SKILL.md"
 COMMAND = ROOT / "commands" / "requirements-review.md"
-FIXTURES = ROOT / "skills" / "requirements-review" / "fixtures"
 ANALYST_AGENT = ROOT / "agents" / "requirements-analyst.md"
 
 
@@ -210,45 +209,3 @@ def test_command_invoker_exists_and_references_skill():
     text = COMMAND.read_text()
     assert "requirements-review" in text and "Skill tool" in text, \
         "command must invoke the requirements-review skill via the Skill tool"
-
-
-# --- fixtures ----------------------------------------------------------------
-
-FIXTURE_NAMES = [
-    "completeness-defect",
-    "testability-defect",
-    "coverage-defect",
-    "consistency-defect",
-    "clean",
-]
-
-
-def test_all_fixtures_exist_with_both_artifacts():
-    for name in FIXTURE_NAMES:
-        d = FIXTURES / name
-        assert (d / "problem.md").exists(), f"{name}/problem.md must exist"
-        assert (d / "requirements.md").exists(), f"{name}/requirements.md must exist"
-
-
-def test_testability_fixture_has_untestable_ac():
-    text = (FIXTURES / "testability-defect" / "requirements.md").read_text().lower()
-    assert "should feel responsive" in text, "testability fixture must seed an untestable AC"
-
-
-def test_consistency_fixture_has_contradiction():
-    text = (FIXTURES / "consistency-defect" / "requirements.md").read_text().lower()
-    assert "must retry" in text and "must never retry" in text, \
-        "consistency fixture must seed an FR contradiction"
-
-
-def test_coverage_fixture_criterion_absent_from_acs():
-    req = (FIXTURES / "coverage-defect" / "requirements.md").read_text().lower()
-    prob = (FIXTURES / "coverage-defect" / "problem.md").read_text().lower()
-    assert "no-findings summary" in prob, "coverage fixture problem.md must state the criterion"
-    assert "no-findings summary" not in req, \
-        "coverage fixture requirements.md must omit the criterion (the seeded gap)"
-
-
-def test_clean_fixture_has_no_contradiction():
-    text = (FIXTURES / "clean" / "requirements.md").read_text().lower()
-    assert "must never" not in text, "clean fixture must not contain a contradiction"
