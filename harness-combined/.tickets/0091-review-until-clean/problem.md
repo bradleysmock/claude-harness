@@ -25,9 +25,10 @@ Current limits: `/problem` Phase 5 (2 rounds), `/replan` (2, second only for a b
 ## Out of Scope
 
 - Changing which expert panels are loaded or how severity is defined.
+- Making review records tamper-proof against the building agent (#14).
 
-## Open Questions
+## Lead Decisions (2026-11-29)
 
-- Which loops: design (`/problem`, `/replan`) only, or also post-build and batch autopilot review? Assumed: all of them.
-- If findings never converge, should there be a safety stop that hands the decision to the lead (for example after N rounds, or when a finding recurs)? The first design here needed 4 rounds.
-- Does a change that only fixes minors also need the verification round? "After the last fix" suggests yes.
+- All loops are covered: design, post-build, escalation, and batch.
+- Safety stop: hand to the lead on a recurring finding or at a configurable round cap.
+- A change that fixes only minors also gets a verification round.
