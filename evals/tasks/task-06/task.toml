@@ -1,0 +1,8 @@
+id = "task-06"
+family = "design"
+outputs = [".harness/specs/*.py"]
+timeout_s = 900
+
+[[steps]]
+command = "design.spec"
+args = "add a function that computes an invoice's total including tax for the customer's region"

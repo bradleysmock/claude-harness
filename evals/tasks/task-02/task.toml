@@ -1,0 +1,12 @@
+id = "task-02"
+family = "build"
+outputs = ["textkit/slug.py"]
+timeout_s = 1500
+
+[[steps]]
+command = "build.generate"
+args = "Create textkit/slug.py with a function slugify(title: str, max_length: int = 60) -> str. It lowercases the title, transliterates accented letters to their ASCII base letter (so \"Café\" becomes \"cafe\"), replaces every run of characters that are not ASCII letters or digits with a single hyphen, and strips leading and trailing hyphens. If the result is longer than max_length it is cut to at most max_length characters and any trailing hyphen left by the cut is removed. If nothing remains it returns \"untitled\". max_length below 1 raises ValueError."
+
+[[steps]]
+command = "build.deliver"
+args = "the most recent passed run"
