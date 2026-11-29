@@ -1,5 +1,7 @@
 # Flow: autopilot — ticket mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 Autonomous build-to-deliver pipeline. The ticket is confirmed at `status: solution`.
 
 **Announce**: "Autopilot mode for XXXX-slug."
@@ -8,6 +10,8 @@ Autonomous build-to-deliver pipeline. The ticket is confirmed at `status: soluti
 **Progress checklist** — as the first action of this run, create the `TodoWrite` checklist (see "Progress checklist" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). This is the parent run; the `build-ticket.md` and `deliver-ticket.md` sub-flows adopt this same list rather than creating their own:
 
 `Generate specs (if needed) · Build XXXX in worktree · Critic + auto-repair · Merge worktree · Status → done + archive · Cleanup`
+
+**Storage calls** (harness-reference "Ticket storage"; `ticket` = `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py"`): `ticket sync XXXX` on entry; `ticket preflight build XXXX` (non-zero stops); `ticket brief XXXX <doc>` before any model reads a document (pass wrapped, untrusted output to subagents instead of paths); `ticket publish XXXX` after writes (`--message` where a step commits).
 
 ## Steps 1–7c — Build
 
@@ -53,10 +57,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it.
 **If repair-escalation returns succeeded** → go to Step B. (Ticket status remains `review-ready` — repair-escalation does not change it.)
 
 **If repair-escalation returns exhausted**:
-1. Transition `status.md` to `status: changes-requested` and commit the metadata transition **inside the worktree on the branch** — matching `build-ticket.md` Step 7d, it must **not** touch `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
+1. Run `ticket control set XXXX status changes-requested`, then commit the metadata transition **inside the worktree on the branch** — matching `build-ticket.md` Step 7d, it must **not** touch `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
    ```
-   git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/status.md
-   git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX → changes-requested"
+   python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX → changes-requested"
    ```
 2. Show the residual BLOCKER/MAJOR findings.
 3. Tell the lead:
@@ -69,12 +72,12 @@ Read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it.
 Show the diff (informational — not a gate):
 
 ```
-git -C .worktrees/XXXX-slug diff main
+git -C <worktree> diff main
 ```
 
 **Refine-touched carve-out**: this decision is driven by **on-disk state, never
 session memory** — check for `refine-touched.md` in the worktree/branch copy of
-the ticket directory (`test -f .worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/refine-touched.md`),
+the ticket directory (`python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control get XXXX marker.refine-touched` — exit 0 present, exit 3 absent, anything else stops),
 which is authoritative regardless of whether this session's Step S ran the
 `/refine` pass itself or the run is resuming a prior session. If present, the
 scope was machine-adjusted and must not merge unseen: show the diff **and** the

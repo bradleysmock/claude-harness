@@ -204,7 +204,11 @@ def validate(
     if not target.is_file():
         raise StandardsValidationError(file_error=f"not found: {path}")
 
-    sections = _parse_sections(target.read_text(encoding="utf-8"))
+    validate_sections(_parse_sections(target.read_text(encoding="utf-8")), config)
+
+
+def validate_sections(sections: list[tuple[str, list[str]]], config: list[str]) -> None:
+    """Raise unless every required section is present and filled in."""
     missing: list[str] = []
     stubbed: list[dict[str, str]] = []
     for name in config:
@@ -216,7 +220,6 @@ def validate(
 
     if missing or stubbed:
         raise StandardsValidationError(missing_sections=missing, stub_sections=stubbed)
-    return None
 
 
 def _format_report(exc: StandardsValidationError) -> str:
@@ -231,12 +234,33 @@ def _format_report(exc: StandardsValidationError) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _validate_all_scopes() -> int:
+    """`--all-scopes`: the root document and every `[[standards]]` scope merged.
+
+    Documents and the operator config come from the main checkout. With no
+    entries there is nothing beyond the positional check."""
+    # `lib.standards` imports this module, so the dependency is resolved here.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from lib import settings, standards, worktrees
+
+    try:
+        project = standards.project_of(Path.cwd())
+        if settings.load_standards_entries(project):
+            standards.validate_all(project, load_required_sections(project / CONFIG_PATH))
+    except (standards.StandardsError, settings.SettingsError, worktrees.WorktreeError) as exc:
+        sys.stderr.write(f"standards validation failed: {exc}\n")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns 0 on pass, 1 on validation failure, 2 on misuse."""
     args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) != 1:
+    if args == ["--all-scopes"]:
+        return _validate_all_scopes()
+    if len(args) != 1 or args[0].startswith("--"):
         sys.stderr.write(
-            "usage: standards_validator.py <path-to-_standards.md>\n"
+            "usage: standards_validator.py <path-to-_standards.md> | --all-scopes\n"
         )
         return 2
     config = load_required_sections()

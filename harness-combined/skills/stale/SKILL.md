@@ -5,6 +5,10 @@ description: List harness tickets that have gone idle — tickets whose `updated
 
 # Stale ticket detector — `/stale`
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 List active tickets whose `updated:` date is older than the staleness threshold. Each stale
 entry shows ticket number, title, current status, and integer days idle.
 
@@ -59,15 +63,15 @@ subprocess** (never a shell string) — `python3 "${CLAUDE_PLUGIN_ROOT}/lib/tick
 `status`/`updated`).
 
 **Fallback (ledger unreachable only).** If `ticket.py list-json` itself errors, fall back to
-scanning `.tickets/*/status.md` — **one level deep only** — for any local/legacy copies. This
-depth implicitly excludes `.tickets/completed/*/status.md` (two levels deep), so completed
+reading the `status.md` of each non-completed ticket `ticket.py dirs` lists — **one level deep only** — for any local/legacy copies. This
+listing marks archived tickets `completed`, so completed
 tickets are never scanned in the fallback either. If `.tickets/` does not exist or contains no
-`status.md` files under the fallback, treat the ticket set as empty. A bare `.tickets/*` scan on
+`status.md` files under the fallback, treat the ticket set as empty. A bare local scan on
 `main` alone (never falling back to the ledger) would see zero in-flight tickets — the ledger must
 be the primary path, never a last resort.
 
 **Worktree-aware read.** Post-claim states are branch-only, so when a ticket's worktree exists
-locally (`.worktrees/<slug>/`), read `.worktrees/<slug>/.tickets/<slug>/status.md` for the live
+locally (`<worktree>`), read `<ticket-dir>/status.md` for the live
 `updated:`; otherwise fall back to `main`'s stub.
 
 For each `status.md`, extract **only** three fields by structural prefix matching — match the

@@ -1,0 +1,42 @@
+{
+ "rc": 0,
+ "status": 200,
+ "headers": {},
+ "body": {
+  "data": {
+   "repository": {
+    "issues": {
+     "pageInfo": {
+      "hasNextPage": true,
+      "endCursor": "REDACTED"
+     },
+     "nodes": [
+      {
+       "number": 27,
+       "title": "fixture issue",
+       "body": "<!-- marker -->\r\ntrail   \n\ttab é\n\n\n",
+       "state": "CLOSED",
+       "author": {
+        "login": "example-owner"
+       },
+       "editor": null,
+       "lastEditedAt": null
+      },
+      {
+       "number": 26,
+       "title": "probe gql consistency 11",
+       "body": "<!-- m11 -->\r\ntrail  \n\n",
+       "state": "OPEN",
+       "author": {
+        "login": "example-owner"
+       },
+       "editor": null,
+       "lastEditedAt": null
+      }
+     ]
+    }
+   }
+  }
+ },
+ "stderr": ""
+}

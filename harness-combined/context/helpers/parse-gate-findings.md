@@ -1,5 +1,7 @@
 # Helper: parse-gate-findings
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+
 **This is the reference contract for `learnings.py::parse_findings()`** — the
 procedure below is implemented and unit-tested there, not executed as prose.
 `/deliver` invokes it via the `learnings.py candidates <gate|critic> <ticket> <today>
@@ -16,9 +18,8 @@ so the downstream `candidate-learnings-flow.md` never sees unsanitized content.
 
 **Inputs**
 - `findings_path` — the caller-resolved path to the findings file. The caller passes
-  wherever the file currently lives: during `/build` that is
-  `.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/<file>`; during `/deliver` the
-  ticket has already been archived, so it is `.tickets/completed/XXXX-<slug>/<file>`.
+  wherever the file currently lives, `<ticket-dir>/<file>`, resolved at the time of
+  reading: the worktree copy during `/build`, the archived copy during `/deliver`.
   This helper does not assume a path — it reads whatever `findings_path` it is given.
 - `source_kind` — `"gate"` (default) or `"critic"`. Selects the parser:
   `"gate"` reads the `/gate` output shape (Step 2), `"critic"` reads the persisted

@@ -26,8 +26,8 @@ def test_status_has_inline_staleness_subprocedure():
     content = _status()
     lower = content.lower()
     assert "stale" in lower, "status skill must include a staleness sub-procedure"
-    assert ".tickets/*/status.md" in content, \
-        "the copied scan sub-procedure must scan .tickets/*/status.md"
+    assert "`status.md` of each non-completed ticket `ticket.py dirs` lists" in content, \
+        "the copied scan sub-procedure must scan every active ticket's status.md"
     assert "one level deep" in lower, "copied sub-procedure must document one-level-deep scan"
 
 

@@ -5,6 +5,8 @@ description: Roll back a delivered ticket by reverting its merge commit with a s
 
 # Rollback skill — `/rollback`
 
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Take a **delivered** ticket number and produce a clean, standardized `git revert` of that ticket's
 merge commit. Rollback uses `git revert` — a new forward commit that inverts the merge — **not**
 `git reset`: history is preserved and the rollback is itself reversible.
@@ -48,8 +50,8 @@ Step 7). No other flags are accepted.
 
 Look for the ticket's status file in this order:
 
-1. **Completed first:** `.tickets/completed/XXXX-*/status.md` (a delivered ticket is archived here).
-2. **Active fallback:** `.tickets/XXXX-*/status.md`.
+1. **Completed first:** the `completed` entry `ticket.py dirs` lists for XXXX (a delivered ticket is archived there).
+2. **Active fallback:** `ticket ticket-dir XXXX`.
 
 Branches:
 

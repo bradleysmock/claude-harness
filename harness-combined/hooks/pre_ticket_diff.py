@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PreToolUse hook: show a unified diff of a pending ticket-artifact write.
 
-Before a Write/Edit/MultiEdit to a ``.tickets/**/*.md`` file that already exists
+Before a Write/Edit/MultiEdit to a Markdown ticket artifact that already exists
 with non-empty content, this hook prints a standard unified diff of the pending
 change to stderr so the harness operator can review what ``/refine`` (or any
 command that overwrites a ticket artifact) is about to change. It then always
@@ -23,36 +23,22 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent))
 
 # _common is a sibling module; the line above puts this hook's directory on
 # sys.path so the import resolves both when run as a script and when a test
 # loads this file via importlib.
 from _common import extract_file_path  # noqa: E402 — sibling import, path set above
 
-
-def _tickets_root() -> Path:
-    """The ``.tickets/`` directory under the current working directory.
-
-    Hooks run with cwd at the project root, where ``.tickets/`` lives. Resolved
-    non-strictly so a missing directory yields a path that simply contains
-    nothing (every containment check then returns False).
-    """
-    return (Path.cwd() / ".tickets").resolve()
+from lib import storage  # noqa: E402 — plugin root, path set above
+from lib.storage.committed import CommittedStorage  # noqa: E402 — same
 
 
 def is_ticket_artifact(file_path: str) -> bool:
-    """True when ``file_path`` resolves to a ``*.md`` file inside ``.tickets/``.
-
-    Uses ``Path.resolve().is_relative_to()`` so ``../`` traversal and absolute
-    paths that merely string-contain ``.tickets`` are rejected (FR-1).
-    """
-    try:
-        resolved = Path(file_path).resolve()
-    except (OSError, ValueError):
-        return False
-    if resolved.suffix.lower() != ".md":
-        return False
-    return resolved.is_relative_to(_tickets_root())
+    """True when ``file_path`` resolves to a Markdown ticket artifact of the
+    project at the current directory (the backend's containment check)."""
+    project = Path.cwd()
+    return storage.get_backend(project).classify_path(project, file_path) == "ticket"
 
 
 def should_show_diff(file_path: str) -> bool:
@@ -148,8 +134,18 @@ def main() -> int:
     tool_input = payload.get("tool_input", {}) or {}
 
     file_path = extract_file_path(tool_name, tool_input)
-    if not file_path or not should_show_diff(file_path):
+    if not file_path:
         return 0
+    try:
+        if not should_show_diff(file_path):
+            return 0
+    except storage.StorageError as exc:
+        # A bad storage setting blocks ticket writes only — never the edit that
+        # would repair the setting itself.
+        if CommittedStorage().classify_path(Path.cwd(), file_path) != "ticket":
+            return 0
+        sys.stderr.write(f"pre_ticket_diff blocked this ticket write — {exc}\n")
+        return 2
 
     try:
         current = Path(file_path).read_text(encoding="utf-8")

@@ -66,8 +66,7 @@ def test_each_resolver_flow_cites_the_rule() -> None:
 # ── FR-3: autopilot Step A commits changes-requested on the branch ───────────
 def test_autopilot_step_a_commits_on_branch() -> None:
     c = read("context/flows/autopilot-ticket.md")
-    assert "git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/status.md" in c
-    assert 'git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX → changes-requested"' in c
+    assert 'publish XXXX --message "chore(ticket): XXXX → changes-requested"' in c
 
 
 def test_autopilot_step_a_has_no_root_main_commit() -> None:
@@ -90,7 +89,7 @@ def test_no_commit_target_flow_commits_ticket_state_to_main() -> None:
 # ── FR-4: review Step 7 and refine commit on the branch only ─────────────────
 def test_review_step7_commits_on_branch() -> None:
     c = read("skills/review/SKILL.md")
-    assert 'git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX → changes-requested"' in c
+    assert 'publish XXXX --message "chore(ticket): XXXX → changes-requested"' in c
     # And no bare main-side commit of the transition survives.
     assert 'git commit -m "chore(ticket): XXXX → changes-requested"' not in c
 
@@ -98,7 +97,7 @@ def test_review_step7_commits_on_branch() -> None:
 def test_refine_commits_on_branch_not_main() -> None:
     c = read("commands/refine.md")
     # Both the interactive Step 5 and the non-interactive rule 6 use branch-side commits.
-    assert 'git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX refine solution"' in c
+    assert c.count('publish XXXX --message "chore(ticket): XXXX refine solution"') >= 1
     # The old bare root-level add on its own line must be gone.
     assert "\ngit add .tickets/XXXX-<slug>/\n" not in c
     # Step 5 and rule 6 each named `main` as the commit target pre-redesign.
@@ -119,7 +118,8 @@ def test_build_ticket_step1_has_no_pre_worktree_remnant() -> None:
 
 def test_spec_remediation_commits_on_branch() -> None:
     c = read("context/spec-remediation.md")
-    assert "git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/" in c
+    assert 'publish XXXX --message "chore(ticket): XXXX spec-remediate (mechanical)"' in c
+    assert 'publish XXXX --message "chore(ticket): XXXX refine-touched marker"' in c
 
 
 # ── Regression guard: harness-reference asserts the one-commit-on-main invariant ─

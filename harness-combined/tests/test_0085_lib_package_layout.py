@@ -305,7 +305,7 @@ def test_no_llm_facing_call_direction_names_a_moved_module_unqualified() -> None
         f"{_PLUGIN_PATH_PREFIX}commands/",
         f"{_PLUGIN_PATH_PREFIX}context/",
         f"{_PLUGIN_PATH_PREFIX}skills/",
-        "harness-pi/prompts/",
+        "other/harness-pi/prompts/",
     )
     offenders: dict[str, list[str]] = {}
     for path in _tracked_files():

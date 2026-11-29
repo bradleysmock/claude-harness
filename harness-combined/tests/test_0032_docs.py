@@ -32,10 +32,9 @@ def test_build_ticket_flow_has_precondition_and_cycle_check():
     # Precondition runs before worktree creation.
     assert "before the worktree is created" in text.lower() or \
         "before worktree creation" in text.lower()
-    assert "blocking_dependencies" in text
-    assert "parse_deps" in text
+    assert 'lib/ticket.py" deps blocked XXXX' in text
     # Full-graph cycle check on status.md writes.
-    assert "assert_acyclic" in text
+    assert 'lib/ticket.py" deps check' in text
     assert "TicketCyclicDependencyError" in text
     assert "cycle check" in text.lower()
 
@@ -43,7 +42,9 @@ def test_build_ticket_flow_has_precondition_and_cycle_check():
 def test_problem_phase4_has_cycle_check():
     text = _read("commands/problem.md")
     # Must validate the proposed edge (pre-write), not just on-disk state.
-    assert "assert_acyclic_with_proposed" in text
+    # The verb validates the proposed edge before writing it (ticket 0089).
+    assert 'control set XXXX depends-on' in text
+    assert "validates the proposed edge before" in text
     assert "TicketCyclicDependencyError" in text
     # Anchored to the status: solution write.
     assert "status: solution" in text
@@ -52,7 +53,8 @@ def test_problem_phase4_has_cycle_check():
 def test_ticket_status_has_dependency_graph_section():
     text = _read("commands/ticket-status.md")
     assert "Dependency Graph" in text
-    assert "parse_deps" in text
+    assert "load_project_statuses" in text
+    assert "build_graph" in text
     assert "mermaid_diagram" in text
     assert "topo_layers" in text
     # A Mermaid graph TD block is present.

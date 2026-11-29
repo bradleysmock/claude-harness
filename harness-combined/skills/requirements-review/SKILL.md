@@ -26,13 +26,13 @@ The operator passes only the four-digit ticket number (`XXXX`), not the slug.
    non-digit, **halt** with `Invalid ticket number: <input>` — do not read anything.
    This fails closed against path traversal (e.g. `0016/../../../etc`), since the
    ticket number is operator-supplied input.
-2. Glob `.tickets/XXXX-*/` (single level, direct children of `.tickets/` only).
-3. Resolve the matched directory to an absolute path and verify it is a **direct
-   child** of the resolved `.tickets/` directory — not a symlink escaping the tree,
-   not a nested path. If containment fails, **halt** with an error; read nothing.
-4. If **zero** directories match, halt with `No ticket found for XXXX`.
-5. If **more than one** directory matches, halt with
-   `Ambiguous ticket number XXXX — candidates: <list>`. Do not silently pick one.
+2. Resolve the directory with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" ticket-dir XXXX`.
+   The storage layer enforces containment: the result is a **direct child** of a ticket
+   root, and a symlink escaping the tree is rejected.
+3. On any other non-zero exit (a containment error, or an ambiguous ticket number) **halt** with
+   its message and read nothing. Do not silently pick one candidate.
+4. On exit 3, or when the printed directory is under the completed archive, halt with
+   `No ticket found for XXXX`.
 
 The resolved, validated absolute path is `TICKET_DIR` for the rest of this flow.
 

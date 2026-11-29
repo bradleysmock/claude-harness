@@ -34,10 +34,8 @@ def test_command_file_exists():
 
 def test_documents_ticket_resolution_lookup_order():
     c = _content()
-    assert ".tickets/<arg>*/" in c or ".tickets/<arg>" in c, \
-        "Must document scanning .tickets/<arg>*/ for resolution (FR-1)"
-    assert ".tickets/completed/" in c, \
-        "Must document the .tickets/completed/ fallback lookup (FR-1)"
+    assert "`ticket ticket-dir <arg>`" in c, \
+        "Must document resolving the argument through the storage CLI (FR-1)"
 
 
 def test_documents_ambiguous_input_lists_candidates():
@@ -77,8 +75,8 @@ def test_reads_problem_and_requirements_before_regeneration():
 
 def test_documents_git_show_snapshot():
     c = _content()
-    assert "git show HEAD:" in c, \
-        "Must document snapshotting solution.md via `git show HEAD:<path>` (FR-4)"
+    assert "read-at ticket/XXXX-<slug> XXXX-<slug> solution.md" in c, \
+        "Must document snapshotting the committed solution.md (FR-4)"
 
 
 def test_documents_empty_snapshot_fallback():

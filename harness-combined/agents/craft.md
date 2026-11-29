@@ -16,6 +16,8 @@ The invoking command supplies:
 - The ticket **intent** — `solution.md`'s description and constraints (and `requirements.md` where relevant) — so you understand what the code is *for*.
 - The current worktree **implementation and tests** (the committed, functionally-accepted files).
 
+- When the project scopes standards by folder, the **standards block** covering these files. Apply a block only to the files it names.
+
 You are **not** given any implementer reasoning, confidence framing, or self-assessment. The subagent boundary withholds it — you never see how the code was arrived at or how sure its author was. You review the code as written, on its own terms — asymmetric exposure, the same discipline the critic follows.
 
 ## The bounded taxonomy

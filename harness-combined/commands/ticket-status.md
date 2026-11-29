@@ -1,3 +1,8 @@
+
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Generate a concise ticket status summary from the `.tickets/` directory.
 
 **Optional ticket argument (ticket 0075).** If `$ARGUMENTS` names a single
@@ -12,27 +17,26 @@ output unchanged.
 > ```bash
 > python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" list-json   # [{number,slug,title,status,owner,effort,depends_on,branch,completed}]
 > ```
-> The `.tickets/*` scan below still surfaces any local/legacy copies and each ticket's worktree status, but the ledger is authoritative for *which* tickets are in flight (a `.tickets/*` scan on `main` alone would see zero in-flight tickets).
+> The `ticket.py dirs` listing below still surfaces any local/legacy copies and each ticket's worktree status, but the ledger is authoritative for *which* tickets are in flight (a local scan on `main` alone would see zero in-flight tickets).
 
 ## Step 1 — Read all status files
 
 ```bash
-for f in .tickets/*/status.md; do echo "=== $f ==="; cat "$f"; done
-for f in .tickets/completed/*/status.md; do echo "=== $f ==="; cat "$f"; done
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" dirs   # [{slug, path, completed}] — read each <path>/status.md
 ```
 
 Separate tickets by location and status:
 - **Active tickets**: any ticket under `.tickets/` (not `completed/`) — these are open regardless of status value.
-- **Completed tickets**: any ticket under `.tickets/completed/` — these are archived (status `done` or `cancelled`).
+- **Completed tickets**: any ticket `dirs` marks `completed` — these are archived (status `done` or `cancelled`).
 
-Collect each active ticket's number, title, status string, and `owner` field. Read these from the ticket's **worktree** copy when it exists locally — `.worktrees/<slug>/.tickets/<slug>/status.md` — because post-claim states (`solution`, `implementing`, `review-ready`, `changes-requested`) are **branch-only**; `main`'s copy is just the `claimed` stub. Fall back to `main`'s stub when the worktree is absent.
+Collect each active ticket's number, title, status string, and `owner` field. Read these from the ticket's **worktree** copy when it exists locally — `<ticket-dir>/status.md` — because post-claim states (`solution`, `implementing`, `review-ready`, `changes-requested`) are **branch-only**; `main`'s copy is just the `claimed` stub. Fall back to `main`'s stub when the worktree is absent.
 
-> **Cross-machine limitation:** without the ticket's worktree locally, only `main`'s `claimed` stub is visible, so the ticket reads as `claimed` even when its pushed branch is further along. Accepted; inspect the branch directly (`git show ticket/<slug>:.tickets/<slug>/status.md`) if needed.
+> **Cross-machine limitation:** without the ticket's worktree locally, only `main`'s `claimed` stub is visible, so the ticket reads as `claimed` even when its pushed branch is further along. Accepted; inspect the branch directly (`ticket.py read-at ticket/<slug> <slug> status.md`) if needed.
 
 ## Step 2 — Read problem.md for open tickets
 
 ```bash
-for f in .tickets/*/problem.md; do echo "=== $f ==="; cat "$f"; done
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" brief XXXX problem.md   # once per active ticket
 ```
 
 From each open ticket's `problem.md`, extract:
@@ -73,9 +77,9 @@ delegating to `ticket_deps.py` — do **not** re-implement graph logic in prose:
 
 ```python
 from pathlib import Path
-from lib.ticket_deps import parse_deps, mermaid_diagram, topo_layers
+from lib.ticket_deps import build_graph, load_project_statuses, mermaid_diagram, topo_layers
 
-graph = parse_deps(Path(".tickets"))            # scans .tickets/ and .tickets/completed/
+graph = build_graph(load_project_statuses(Path(".")))   # open and completed tickets
 diagram = mermaid_diagram(graph)                # Mermaid `graph TD`, labels sanitized
 waves = topo_layers(graph)                      # execution-order waves
 ```

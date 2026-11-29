@@ -1,0 +1,3 @@
+# Gate timeouts. The test suite, mostly the storage and migration integration
+# tests against real git repositories, runs for several minutes.
+test_timeout_seconds = 1800

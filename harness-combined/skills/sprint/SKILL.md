@@ -5,6 +5,8 @@ description: Group open tickets into a time-boxed, dependency-ordered sprint pla
 
 # Sprint skill — `/sprint`
 
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Read every open ticket's `effort` and `depends-on` fields, treat completed
 tickets as already-satisfied dependencies, and produce a Markdown sprint plan
 that assigns tickets to dependency-ordered, capacity-bounded weekly sprints.
@@ -15,7 +17,7 @@ the same backlog always yields the same schedule; LLM inference is never used
 for the computation. This skill owns only the bash collection and the Markdown
 rendering of the helper's JSON.
 
-**Read-only guarantee:** this skill only *reads* `.tickets/*/status.md`. It must
+**Read-only guarantee:** this skill only *reads* each ticket's `status.md`. It must
 never write, move, or delete any ticket artifact.
 
 ## Step 0 — Parse flags
@@ -44,12 +46,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" list-json
 
 Its rows carry exactly the fields `compute.py` needs (`number`, `title`,
 `effort`, `depends_on`, `status`, `completed`), so the assembled JSON array can be
-piped straight to Step 2 — a bare `.tickets/*` glob on `main` alone would plan
-against **zero** in-flight tickets. The `.tickets/*.status.md` glob below is a
+piped straight to Step 2 — a bare local glob on `main` alone would plan
+against **zero** in-flight tickets. The `ticket.py dirs` listing below is a
 legacy/local fallback for repos that predate the ledger.
 
-Glob open tickets from `.tickets/*/status.md` (exclude `completed/`) and completed
-tickets from `.tickets/completed/*/status.md`. For each, extract `ticket`,
+Take open and completed tickets from `ticket.py dirs` (JSON `{slug, path, completed}`) and read each `<path>/status.md`.
+For each, extract `ticket`,
 `title`, `effort`, and `depends-on` with a fixed-field `grep`/`cut`, never by
 parsing `ls`. Assemble the records into a JSON array with a Python one-liner so no
 file-derived value is ever interpolated into a shell command string:
@@ -80,8 +82,12 @@ print(json.dumps({
 }
 
 records=()
-for f in .tickets/*/status.md; do [ -e "$f" ] || continue; records+=("$(emit "$f" false)"); done
-for f in .tickets/completed/*/status.md; do [ -e "$f" ] || continue; records+=("$(emit "$f" true)"); done
+while IFS=$'\t' read -r completed f; do
+  [ -e "$f" ] || continue
+  records+=("$(emit "$f" "$completed")")
+done < <(python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" dirs | python3 -c 'import json,sys
+for d in json.load(sys.stdin):
+    print(("true" if d["completed"] else "false") + "\t" + d["path"] + "/status.md")')
 payload="$(printf '%s\n' "${records[@]}" | python3 -c 'import json,sys; print(json.dumps([json.loads(l) for l in sys.stdin if l.strip()]))')"
 ```
 

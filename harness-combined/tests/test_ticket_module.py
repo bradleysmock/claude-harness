@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from lib import ticket
+from lib import ticket, worktrees
 
 
 def _mk(root: Path, name: str) -> None:
@@ -657,7 +657,9 @@ def test_read_ticket_docs_nested_reads_corrected_path(tmp_path: Path) -> None:
     # Build the corrected nested layout directly (not via _create_branch_and_worktree,
     # which — pre-fix — would write the same un-offset path _read_ticket_docs reads,
     # making this test pass vacuously either way).
-    ticket_dir = repo / ".worktrees" / "0001-widget" / "proj" / ".tickets" / "0001-widget"
+    # Lookup goes through git (ticket 0086), so the worktree must be real.
+    checkout = worktrees.create(repo, "ticket/0001-widget", "HEAD")
+    ticket_dir = checkout / "proj" / ".tickets" / "0001-widget"
     ticket_dir.mkdir(parents=True)
     (ticket_dir / "status.md").write_text("status: claimed\n", encoding="utf-8")
     docs = ticket._read_ticket_docs(repo, "0001-widget", "ticket/0001-widget")
@@ -697,7 +699,8 @@ def test_list_tickets_nested_reads_corrected_worktree_status(tmp_path: Path) -> 
 def test_list_tickets_nested_falls_back_to_legacy_path(tmp_path: Path) -> None:
     repo = _init_nested_repo(tmp_path)
     _seed_claims(repo, [12])
-    legacy = repo / ".worktrees" / "0012-t12" / ".tickets" / "0012-t12"
+    checkout = worktrees.create(repo, "ticket/0012-t12", "HEAD")
+    legacy = checkout / ".tickets" / "0012-t12"
     legacy.mkdir(parents=True)
     (legacy / "status.md").write_text(
         "status: implementing\nticket: 0012\ntitle: T12\nupdated: 2026-07-02\n",

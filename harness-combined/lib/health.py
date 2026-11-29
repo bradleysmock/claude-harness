@@ -20,6 +20,12 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Documents run this file as a script, where sys.path[0] is `lib/`.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from lib import storage  # noqa: E402  (must follow the sys.path insert above)
+
 # Number of most-recent builds (gate-findings.md files) considered. Files are
 # mtime-sorted and only the top ``WINDOW`` are read (FR-8).
 WINDOW = 10
@@ -99,13 +105,15 @@ def _validate_project_root(project_root: str) -> Path:
 
 
 def discover_gate_findings(root: Path) -> list[Path]:
-    """Return up to ``WINDOW`` gate-findings.md paths under ``<root>/.tickets``,
+    """Return up to ``WINDOW`` gate-findings.md paths of the project's tickets,
     most-recent-first by mtime. Files are mtime-sorted before slicing so only the
-    top-``WINDOW`` are ever read (FR-8). Returns ``[]`` when ``.tickets`` is absent."""
-    tickets = root / ".tickets"
-    if not tickets.is_dir():
+    top-``WINDOW`` are ever read (FR-8). Returns ``[]`` when there are no tickets."""
+    try:
+        refs = storage.get_backend(root).list_refs(root, escaped=[])
+    except storage.StorageError as exc:  # a report reader: say so and carry on
+        print(f"health: cannot list tickets: {exc}", file=sys.stderr)
         return []
-    files = list(tickets.rglob("gate-findings.md"))
+    files = [path for ref in refs for path in ref.path.rglob("gate-findings.md")]
     files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return files[:WINDOW]
 
@@ -397,7 +405,12 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"health: {exc}", file=sys.stderr)
         return 2
-    if not (root / ".tickets").is_dir():
+    try:
+        found = storage.get_backend(root).has_tickets(root)
+    except storage.StorageError as exc:
+        print(f"health: {exc}", file=sys.stderr)
+        return 1
+    if not found:
         print(f"health: .tickets/ directory not found under {root}", file=sys.stderr)
         return 2
     report = health_report(str(root))

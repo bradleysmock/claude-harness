@@ -49,7 +49,7 @@ def test_step7d_branches_explicitly_on_is_autopilot_mode() -> None:
     assert "is_autopilot_mode(MODE)" in step7d
     assert "Step A" in step7d
     # The ask-the-lead path stays verbatim (FR-6, NFR-1).
-    assert 'commit -m "chore(ticket): XXXX → changes-requested"' in step7d
+    assert 'publish XXXX --message "chore(ticket): XXXX → changes-requested"' in step7d
     assert "Show the lead the residual BLOCKER / MAJOR findings" in step7d
     assert (
         "Auto-repair could not clear N BLOCKER / K MAJOR finding(s) after "

@@ -94,7 +94,7 @@ def test_push_precedes_pr_create_within_step():
     """FR-2: branch is pushed before gh pr create."""
     f = _flow()
     step = _section(f, "## Step 3.5", "## Step 4 —")
-    push_pos = step.find("git push")
+    push_pos = step.find('lib/ticket.py" push-branch "$branch"')
     create_pos = step.find("gh pr create")
     assert push_pos >= 0, "Step 3.5 must push the branch"
     assert create_pos >= 0, "Step 3.5 must call gh pr create"
@@ -271,8 +271,8 @@ def test_confirm_prompt_lists_push_and_pr_when_pr_flag():
     step3 = _section(_flow(), "## Step 3 — Confirm", "## Step 3.5")
     if step3 == _flow()[_flow().find("## Step 3 — Confirm"):]:
         step3 = _section(_flow(), "## Step 3 — Confirm", "## Step 4 —")
-    assert "git push origin" in step3, \
-        "Step 3 confirm prompt must list `git push origin <branch>` when --pr is present"
+    assert "ticket push-branch <branch>" in step3, \
+        "Step 3 confirm prompt must list the branch push when --pr is present"
     assert "gh pr create" in step3, \
         "Step 3 confirm prompt must list `gh pr create` when --pr is present"
 

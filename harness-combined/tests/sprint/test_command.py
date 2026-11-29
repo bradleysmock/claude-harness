@@ -70,8 +70,9 @@ def test_skill_invokes_compute_via_stdin_not_shell_arg():
 
 def test_skill_collects_open_and_completed_tickets():
     content = _skill()
-    assert ".tickets/*/status.md" in content
-    assert ".tickets/completed/*/status.md" in content
+    assert 'lib/ticket.py" dirs' in content
+    assert 'd["completed"]' in content
+    assert 'd["path"] + "/status.md"' in content
 
 
 def test_skill_enumerates_in_flight_from_ledger():

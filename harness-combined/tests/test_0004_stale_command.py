@@ -33,7 +33,8 @@ def test_frontmatter_names_stale():
 
 def test_scan_excludes_completed_via_depth():
     content = _content()
-    assert ".tickets/*/status.md" in content, "must scan .tickets/*/status.md"
+    assert "`status.md` of each non-completed ticket `ticket.py dirs` lists" in content, \
+        "must scan every active ticket's status.md"
     lower = content.lower()
     assert "one level deep" in lower, "must document one-level-deep scan"
     assert "completed" in lower, "must document excluding completed/ tickets"

@@ -1,5 +1,9 @@
 # Spec auto-remediation procedure (Step S)
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Autopilot-only. This is the procedure `autopilot-ticket.md`'s **Step S** runs when
 the score-spec gate in `build-ticket.md` Step 1 returns **BLOCK**. Interactive
 `/build` and `/write-spec` never reach here — their BLOCK is the unchanged hard
@@ -13,7 +17,7 @@ when reached from autopilot's Step S.
 ## Invariants
 
 - **Worktree already exists.** Under branch-at-claim the claim-time worktree
-  `.worktrees/XXXX-<slug>` was created at `/problem` Phase 1, so Step S remediates
+  `<worktree>` was created at `/problem` Phase 1, so Step S remediates
   the design artifacts it holds *before* any implementation is written — it does not
   create anything. The worktree's `.tickets/` copies are authoritative per the
   **Ticket resolution** rule in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
@@ -64,8 +68,7 @@ new_req, new_sol, announcements = remediate_mechanical(requirements_text, soluti
 - **Commit on the branch inside the worktree** — never to `main` (scoped add — see
   "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
   ```
-  git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/
-  git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX spec-remediate (mechanical)"
+  python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX spec-remediate (mechanical)"
   ```
 - **Re-score** the committed worktree files per `score-spec.md`. This is re-score #1.
   - **PASS/WARN** and no `semantic` checks were ever flagged → the ticket was
@@ -83,15 +86,14 @@ If `mechanical` was empty, skip S1 and go straight to S2.
 Semantic checks (`FR count`, `No placeholders`) need judgement.
 
 **Write the marker before invoking `/refine`.** Before running `/refine`, write a
-`refine-touched.md` file into the worktree's ticket directory
-(`.worktrees/XXXX-<slug>/.tickets/XXXX-<slug>/refine-touched.md`) containing
+`refine-touched.md` marker for the ticket
+(`python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX marker.refine-touched "<today's date>: <checks>"`) naming
 today's date and the semantic checks about to be fixed, then commit it on the
 branch inside the worktree — a scoped add (never touching `main`), per
 "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`:
 
 ```
-git -C .worktrees/XXXX-<slug> add .tickets/XXXX-<slug>/refine-touched.md
-git -C .worktrees/XXXX-<slug> commit -m "chore(ticket): XXXX refine-touched marker"
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX refine-touched marker"
 ```
 
 If either the write or the commit fails, **bail now** (go to "Hard-stop" below) —

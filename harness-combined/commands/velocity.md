@@ -1,3 +1,5 @@
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Ticket velocity report — reads completed ticket artifacts and prints cycle-time trends: a per-ticket detail table, a weekly ISO-week summary, and an overall average. Read-only; runs from the harness root with no setup.
 
 Date arithmetic (cycle time, ISO-week grouping, averages) is delegated to `${CLAUDE_PLUGIN_ROOT}/skills/velocity/compute.py` so the numbers are **deterministic** — the same completed-ticket set always yields the same report. LLM inference is never used for the math.
@@ -6,7 +8,7 @@ Date arithmetic (cycle time, ISO-week grouping, averages) is delegated to `${CLA
 
 ## Step 1 — Scan completed tickets
 
-Glob `.tickets/completed/*/` from the harness root. For each discovered directory:
+List the completed tickets with `ticket.py dirs` (entries marked `completed`). For each discovered directory:
 
 - **Containment check first.** Resolve the path with `Path.resolve()` and confirm it stays under the harness root before opening anything. Silently skip any path that escapes the root (a crafted slug like `../../etc` or an errant symlink). This is what `compute.is_contained(candidate, root)` and `compute.scan_completed(root)` enforce — mirror that logic; never open a path you have not contained.
 - Read `problem.md` and extract the start date with `\*\*Date\*\*:\s*(\d{4}-\d{2}-\d{2})`.
@@ -48,6 +50,6 @@ Finally, report the total skipped count: the tickets dropped at scan time (missi
 
 ## Edge cases
 
-- **No completed tickets** (empty `.tickets/completed/`, or every ticket skipped) → print exactly `No completed tickets found.` and stop.
+- **No completed tickets** (no completed tickets, or every ticket skipped) → print exactly `No completed tickets found.` and stop.
 - **Zero-day tickets** (same-day problem/done) are valid: cycle time 0, and the Min column may legitimately be 0 — there is no divide-by-zero.
 - **No stack traces or internal paths** on any error path — every failure surfaces as a single readable line.

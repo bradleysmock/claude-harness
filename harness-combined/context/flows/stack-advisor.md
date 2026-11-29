@@ -1,5 +1,7 @@
 # Flow: stack-advisor — tech stack proposal
 
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Sub-procedure invoked by `/problem` between Phase 3 (Requirements) and Phase 4 (Solution).
 Proposes a tech stack when a new application, microservice, or UI component is detected.
 The lead approves, modifies, or rejects the proposal; the result is written to `requirements.md § Tech Stack`.
@@ -10,7 +12,7 @@ The lead approves, modifies, or rejects the proposal; the result is written to `
 
 Apply two skip conditions before running any detection or collection:
 
-1. **Existing Tech Stack section** — Read `.tickets/XXXX-<slug>/requirements.md` for the current ticket. If it already contains a `## Tech Stack` section with content beyond the placeholder comment (`<!-- stack not specified — fill in before /build -->`), skip the entire advisor flow and return to the caller. The stack is already recorded; no re-prompt. A section containing only the placeholder comment is treated as unspecified — do not skip on a placeholder-only section.
+1. **Existing Tech Stack section** — Read `<ticket-dir>/requirements.md` for the current ticket. If it already contains a `## Tech Stack` section with content beyond the placeholder comment (`<!-- stack not specified — fill in before /build -->`), skip the entire advisor flow and return to the caller. The stack is already recorded; no re-prompt. A section containing only the placeholder comment is treated as unspecified — do not skip on a placeholder-only section.
 
 2. **`--no-stack-check` flag** — If `--no-stack-check` was present in the original `/problem` invocation arguments, skip the entire advisor flow and return to the caller. The operator has fully specified the stack and wants no proposal step.
 
@@ -132,7 +134,7 @@ Approve this stack? (approve / modify / reject)
 
 **Step 2 — Handle response:**
 
-- **`approve`**: Write the table as the `## Tech Stack` section in `.tickets/XXXX-<slug>/requirements.md`. Reset counter. Continue to Phase 4.
+- **`approve`**: Write the table as the `## Tech Stack` section in `<ticket-dir>/requirements.md`. Reset counter. Continue to Phase 4.
 
 - **`modify`**: Ask the lead to provide the modified stack (free-form text or a revised table). Write the provided content as the `## Tech Stack` section in `requirements.md`. Reset counter. Continue to Phase 4.
 
@@ -148,7 +150,7 @@ Approve this stack? (approve / modify / reject)
 
 1. Emit a brief notice to the lead:
    > "Two rejections without a specified stack — writing a placeholder and continuing to Phase 4."
-2. Write the following as the `## Tech Stack` section in `.tickets/XXXX-<slug>/requirements.md`:
+2. Write the following as the `## Tech Stack` section in `<ticket-dir>/requirements.md`:
    ```
    <!-- stack not specified — fill in before /build -->
    ```

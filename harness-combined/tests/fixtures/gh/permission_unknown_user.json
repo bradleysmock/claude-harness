@@ -1,0 +1,11 @@
+{
+ "rc": 1,
+ "status": 404,
+ "headers": {},
+ "body": {
+  "message": "zz-no-such-user-zz-0090 is not a user",
+  "documentation_url": "https://docs.github.com/rest/collaborators/collaborators#get-repository-permissions-for-a-user",
+  "status": "404"
+ },
+ "stderr": "gh: zz-no-such-user-zz-0090 is not a user (HTTP 404)\n"
+}

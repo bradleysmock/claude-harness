@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "claude-harness",
-      "source": "./claude-plugin",
+      "source": "./other/claude-plugin",
       "description": "Structured two-checkpoint SDLC harness: slash commands, polyglot validation hooks, expert review panels, and a working agreement.",
       "version": "1.0.0",
       "author": {
@@ -20,7 +20,7 @@
     },
     {
       "name": "harness",
-      "source": "./harness-full-mcp",
+      "source": "./other/harness-full-mcp",
       "description": "MCP server wrapping the harness-full LLM coding harness: spec generation, polyglot gates, failure memory, and multi-spec task orchestration.",
       "version": "1.0.0",
       "author": {
@@ -44,7 +44,7 @@
     },
     {
       "name": "harness-no-api-key",
-      "source": "./harness-no-api-key",
+      "source": "./other/harness-no-api-key",
       "description": "Harness without an API key: Claude Code is the orchestrator, Python provides gates, memory, and DAG tools via MCP. Requires only a Claude Code subscription.",
       "version": "1.0.0",
       "author": {

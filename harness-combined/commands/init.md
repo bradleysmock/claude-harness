@@ -13,8 +13,8 @@ Initialize the harness pipeline in the current project.
 ├── craft/        ← craft-polish reports (.harness/craft/<ticket>.json) go here (git-ignored)
 └── checkpoints/  ← task resume state
 .tickets/         ← SDLC ticket directory (active tickets live here)
-.tickets/completed/ ← archived tickets (status: done or cancelled)
-.worktrees/       ← git worktrees (auto-gitignored)
+  completed/           ← archived tickets (status: done or cancelled)
+<worktree root>/  ← git worktrees (location chosen in step 4b)
 ```
 
 ### 2 — Write `.harness/config.py`
@@ -47,18 +47,23 @@ CRAFT_REQUIRE_TEST_SURVIVAL = True
 0001
 ```
 
+### 3a — Choose where tickets are stored
+
+Ask the lead: `committed` (default — ticket files are tracked and shared), `local` (ticket files stay untracked in this clone), or `github` (each ticket is a GitHub issue). Before they choose `local`, state both warnings: **local tickets are lost with the clone**, and **their numbers are invisible to others**. For `local`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" setup-storage local` and commit `.harness.toml`; it refuses when tickets already exist (use `/storage` to migrate). For `committed`, do nothing.
+
+For `github`, ask for the issue repository (`owner/name`, plus the host if it is not github.com), warn that **issues keep their history and the control records, gate findings included, are pushed to `origin`**, then run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" setup-storage github --repo <owner/name> [--host <host>]` and commit `.harness.toml`. If it refuses because a repository is not private or `origin` cannot be checked, show the message and add `--confirm-public` only when the lead explicitly accepts it.
+
 ### 4 — Add harness paths to `.gitignore`
 
 Ensure each of these entries is present in `.gitignore` (append any that are missing; create the file if absent):
 
 ```
 .harness/            # machine-local scaffolding: specs, tasks, results, critiques, checkpoints, memory.db
-.worktrees/          # git worktrees
 .tickets/.active     # transient active-ticket sentinel
 .tickets/.ticket.lock # transient ticket-number claim lock
 ```
 
-`.harness/` is machine-local scaffolding and is ignored **wholesale** — so `results/`, `critiques/` (the `/critique` reports), `craft/` (the craft-polish reports), `checkpoints/`, and the `memory.db` failure trail all stay out of git under the same rule; none of them should ever land in a commit. `.tickets/` itself (status.md, problem/requirements/solution.md, NEXT_TICKET, the lead-curated `_standards.md` / `_learnings.md`) **stays tracked** — but for an in-flight ticket the dir lives only on its feature branch; a delivered ticket reaches `main` under `.tickets/completed/<slug>/` via the delivery squash (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Only the `.harness/` tree and the two transient `.tickets/` sentinels above are ignored. `.tickets/completed/` is also tracked — delivered tickets are committed to git just like the code that shipped them.
+`.harness/` is machine-local scaffolding and is ignored **wholesale** — so `results/`, `critiques/` (the `/critique` reports), `craft/` (the craft-polish reports), `checkpoints/`, and the `memory.db` failure trail all stay out of git under the same rule; none of them should ever land in a commit. `.tickets/` itself (status.md, problem/requirements/solution.md, NEXT_TICKET, the lead-curated `_standards.md` / `_learnings.md`) **stays tracked** — but for an in-flight ticket the dir lives only on its feature branch; a delivered ticket reaches `main` in the `completed/` archive via the delivery squash (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Only the `.harness/` tree and the two transient `.tickets/` sentinels above are ignored. The `completed/` archive is also tracked — delivered tickets are committed to git just like the code that shipped them.
 
 ### 4a — Bootstrap the `harness-tickets` coordination branch
 
@@ -68,7 +73,23 @@ Ticket-number allocation and the coarse lifecycle log live on a dedicated orphan
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" ensure-branch --push
 ```
 
-This creates the orphan branch with an empty ledger and pushes it to `origin` (when a remote exists). If you are adopting the harness on a repo that already has `.tickets/*` and `.tickets/completed/*` from the pre-ledger model, seed the ledger once with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" migrate --push` (idempotent — it emits a `claim` per existing ticket and a terminal event per completed one, then continues numbering without collision).
+This creates the orphan branch with an empty ledger and pushes it to `origin` (when a remote exists). If you are adopting the harness on a repo that already has ticket directories from the pre-ledger model, seed the ledger once with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" migrate --push` (idempotent — it emits a `claim` per existing ticket and a terminal event per completed one, then continues numbering without collision).
+
+### 4b — Choose where worktrees live
+
+Show the root the harness would use (computed without the per-clone `.harness/local.toml` override, so a personal choice is never committed for the team):
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree root --no-local
+```
+
+Ask the lead to confirm it or name another directory (relative, first component hidden). Then persist the answer — **also when it is the default**, so the choice no longer depends on which worktrees happen to exist:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree persist <dir>
+```
+
+A non-zero exit writes nothing: show the message and ask again. This writes `[worktrees] dir` in `.harness.toml` (commit it), leaving other tables alone. Existing worktrees are not moved; they are still found through git.
 
 ### 5 — Write lead-curated stub files
 
@@ -140,6 +161,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/learnings.py" stub .tickets/_learnings.md
 ```
 
 This is idempotent and skip-safe: it writes the stub only if the file does not already exist, matching "skip whichever file already exists. Do not overwrite." above. The written header documents the lead-curated, append-only contract (`/deliver` and `/harvest-learnings` append only after the lead accepts each candidate, via a template-field-only write path — never raw extracted text) and the `<date> | <gate> | <ticket> | <pattern>` format, with worked examples the lead deletes once real entries accumulate.
+
+### 5a — Offer per-folder standards (optional)
+
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" discover`. If it lists folders, offer one mapping per folder to its own document (for example `.tickets/standards/typescript.md`); several folders may share one. For each the lead accepts:
+
+1. Check the candidate: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" check --path <folder> --file <document>`. If it says the root sections are unfilled, tell the lead to fill `.tickets/_standards.md` and **re-run /init** — do not write anything.
+2. Show the entry and ask for confirmation.
+3. Only then: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" write --path <folder> --file <document>` (creates a missing document with just a title; running it again changes nothing).
 
 ### 6 — Confirm and orient the user
 

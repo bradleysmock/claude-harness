@@ -19,8 +19,8 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# MCP plugin venv — created by harness-full-mcp/setup.sh
-harness-full-mcp/.venv/
+# MCP plugin venv — created by other/harness-full-mcp/setup.sh
+other/harness-full-mcp/.venv/
 
 # harness-full build artifacts
-harness-full/*.egg-info/
+other/harness-full/*.egg-info/

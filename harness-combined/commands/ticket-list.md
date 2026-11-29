@@ -1,7 +1,9 @@
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 List all tickets — open and completed — as a scannable Markdown table.
 
 `/ticket-list` prints a Linear-style table aggregated from every `status.md` under
-`.tickets/*/` (open) and `.tickets/completed/*/` (completed). It reads only the
+open and completed ticket directories (as `ticket.py dirs` lists them). It reads only the
 `status.md` field values (`ticket`, `status`, `title`, `effort`, `updated`) — never
 filesystem timestamps — and renders them with a trailing summary line.
 
@@ -9,9 +11,9 @@ filesystem timestamps — and renders them with a trailing summary line.
 > `main` — the number claim and coarse lifecycle live on the `harness-tickets`
 > ledger, and each ticket dir lives only on its feature branch. The script below
 > enumerates the in-flight set from the ledger (`ticket.py list-json`) and **unions**
-> it, de-duplicated by ticket number, with a `.tickets/*` scan. The ledger is what
-> makes newly-claimed tickets visible — a bare `.tickets/*` scan on `main` alone
-> would list **zero** in-flight tickets. The `.tickets/*` scan is retained only as an
+> it, de-duplicated by ticket number, with a local directory scan. The ledger is what
+> makes newly-claimed tickets visible — a bare local scan on `main` alone
+> would list **zero** in-flight tickets. The local scan is retained only as an
 > explicit **legacy/local fallback** (tickets claimed before the migration, or a
 > local worktree copy that carries the richer `updated`/`milestone` fields); it is
 > never the sole source of in-flight discovery. Delivered tickets still land in
@@ -22,7 +24,7 @@ filesystem timestamps — and renders them with a trailing summary line.
 Before running anything, interpret `$ARGUMENTS`. Only these flags are recognised:
 
 - `--open` — show only tickets under `.tickets/` (exclude `completed/`).
-- `--completed` — show only tickets under `.tickets/completed/`.
+- `--completed` — show only completed (archived) tickets.
 - `--status <stage>` — show only tickets whose `status` field equals `<stage>`.
 - `--milestone <name>` — show only tickets whose `milestone` field equals `<name>`.
   `<name>` is validated against the safe charset `[A-Za-z0-9._-]` (max 40 chars); a
@@ -200,12 +202,34 @@ def cell(fields, key):
     return sanitize_title(value) if key == "title" else value
 
 
+def engine_dirs():
+    """[(directory, is_completed)] from the ticket storage engine (`ticket.py
+    dirs`), or None when it is unreachable and the direct scan must stand in."""
+    plugin_root = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    ticket_py = Path(plugin_root or "") / "lib" / "ticket.py"
+    if not plugin_root or not ticket_py.is_file():
+        return None
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(ticket_py), "dirs"],
+            capture_output=True, text=True, timeout=30,
+        )
+        if proc.returncode != 0:
+            return None
+        return [(Path(row["path"]), bool(row["completed"])) for row in json.loads(proc.stdout)]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+
+
 def collect(tickets_root, completed):
     """Yield (sort_key, is_completed, fields) for each contained status.md."""
-    base = tickets_root / "completed" if completed else tickets_root
-    if not base.is_dir():
-        return
-    for entry in base.iterdir():  # main() applies the single authoritative sort
+    listed = engine_dirs()
+    if listed is not None:
+        entries = [path for path, done in listed if done == completed]
+    else:  # fallback scan
+        base = tickets_root / "completed" if completed else tickets_root
+        entries = list(base.iterdir()) if base.is_dir() else []
+    for entry in entries:  # main() applies the single authoritative sort
         if not entry.is_dir():
             continue
         if not completed and entry.name == "completed":
@@ -226,7 +250,7 @@ def collect(tickets_root, completed):
 def ledger_rows():
     """In-flight (and terminal) tickets from the `.harness-tickets` ledger, via
     `ticket.py list-json`. Under the harness-tickets model this is the authoritative
-    source for *which* tickets are in flight — a `.tickets/*` scan on `main` alone
+    source for *which* tickets are in flight — a local scan on `main` alone
     would see zero newly-claimed tickets. Each row is
     ``(number:int, is_completed:bool, fields:dict)`` where ``fields`` mirrors the
     parsed-`status.md` shape (``ticket``/``status``/``title``/``effort``). The ledger
@@ -236,7 +260,7 @@ def ledger_rows():
 
     Returns ``[]`` (silently) whenever the engine is unreachable — no
     ``CLAUDE_PLUGIN_ROOT``, no `ticket.py`, a non-zero exit, a timeout, or
-    unparseable output — so the `.tickets/*` scan stays a usable legacy fallback.
+    unparseable output — so the local scan stays a usable legacy fallback.
     The engine is invoked as an argument list (never a shell string), so no
     file-derived value is ever interpolated into a command line."""
     plugin_root = os.environ.get("CLAUDE_PLUGIN_ROOT")
@@ -253,7 +277,7 @@ def ledger_rows():
             timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
-        return []  # engine unreachable → fall back to the .tickets/* scan
+        return []  # engine unreachable → fall back to the local scan
     if proc.returncode != 0 or not proc.stdout.strip():
         return []
     try:
@@ -288,7 +312,7 @@ def main(argv):
 
     # Union the two enumeration sources, keyed by integer ticket number:
     #   1. the `.harness-tickets` ledger — authoritative for in-flight discovery;
-    #   2. a `.tickets/*` scan — legacy/local fallback + delivered `completed/`.
+    #   2. a local scan — legacy/local fallback + delivered tickets.
     # A `.tickets/` copy carries the richer `updated`/`milestone` fields, so on a
     # number present in both, the scan row wins; ledger-only numbers (the common
     # case under the new model, where nothing lands on `main` until delivery) are
@@ -369,4 +393,4 @@ if __name__ == "__main__":
 - Output is Markdown so it renders consistently with `/ticket-status`.
 - The command mutates nothing — it is a read-only view over the `harness-tickets`
   ledger (in-flight discovery, via `ticket.py list-json`) unioned with a legacy
-  `.tickets/*` scan. Neither the ledger read nor the scan writes anything.
+  local scan. Neither the ledger read nor the scan writes anything.

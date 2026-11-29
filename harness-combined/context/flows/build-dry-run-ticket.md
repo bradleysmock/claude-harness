@@ -1,5 +1,9 @@
 # Flow: build --dry-run — ticket mode
 
+> `<worktree>` and `<project>` below are placeholders: resolve them with "Resolve the worktree" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md` before use. A read step falls back only on exit code 3 (nothing checked out); any other failure stops.
+>
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Preview a ticket build without touching anything. A dry run runs every gate phase
 and the critic in full and prints the plan of files a live build *would* write —
 but it writes **no** implementation files, creates **no worktree**, and leaves
@@ -22,8 +26,7 @@ temp dirs left under `.harness/dry-run-tmp/` by a prior interrupted dry run.
 
 ## Step 1 — Resolve ticket, generate specs in-memory
 
-Resolve the ticket exactly as `build-ticket.md` Step 1 (scan `.tickets/`, then
-`.tickets/completed/`). Confirm `status: solution`. Run the score-spec gate; on
+Resolve the ticket exactly as `build-ticket.md` Step 1 (`ticket ticket-dir`). Confirm `status: solution`. Run the score-spec gate; on
 BLOCK, show the failing checks and stop.
 
 Generate specs from `solution.md` following `write-spec-ticket.md` Steps 1–5 **with
@@ -35,7 +38,7 @@ acceptance criteria) via `summarize_specs`.
 ## Step 2 — No worktree, no status transition
 
 A dry run does **not** create the `ticket/XXXX-<slug>` branch or the
-`.worktrees/XXXX-<slug>` directory, and does **not** transition `status.md` to
+`<worktree>` directory, and does **not** transition `status.md` to
 `implementing`. `status.md` stays at `status: solution` throughout (FR-7, FR-8).
 Skip `build-ticket.md` Steps 2, 5, and 6 entirely.
 
@@ -49,11 +52,13 @@ project_root, language)`: it writes them into a fresh temp dir under
 gate-findings markdown, and **unconditionally removes the temp dir** in a
 `finally` (so nothing persists even if a gate raises — FR-6).
 
-Write the returned gate-findings markdown to `.tickets/XXXX-<slug>/gate-findings.md`
+Write the returned gate-findings markdown to `<ticket-dir>/gate-findings.md`
 (FR-3). This is the one file a dry run writes, and it lives in the ticket
 directory, never in a worktree.
 
 ## Step 4 — Critic (design phase)
+
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
 
 Spawn the critic subagent with **Phase: design**, **Ticket: XXXX-<slug>**,
 **Round: 1**, passing the ticket artifacts plus the structured spec metadata

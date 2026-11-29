@@ -1,10 +1,12 @@
 # Score-spec procedure
 
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Lightweight pre-implementation spec validator. Checks that a ticket's `requirements.md` and `solution.md` are specific enough to implement against.
 
 ## Checks
 
-Read `.tickets/XXXX-<slug>/requirements.md` and `.tickets/XXXX-<slug>/solution.md`. Apply:
+Read `<ticket-dir>/requirements.md` and `<ticket-dir>/solution.md`. Apply:
 
 **Run the validator for checks 1-6.** `validators/score_spec.py <ticket-dir>` implements
 checks 1-6 deterministically and prints the six mechanical `[PASS|WARN|BLOCK]` lines —

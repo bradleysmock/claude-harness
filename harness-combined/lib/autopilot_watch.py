@@ -1,9 +1,9 @@
 """Standalone background watcher: fires `/autopilot` on tickets approved at
 Checkpoint 1, decoupled from the `/problem` session that approved them.
 
-See `.tickets/0078-autopilot-approval-watcher/solution.md` for the design.
+See ticket 0078's solution for the design.
 Discovery is ledger-driven (reuses `ticket.list_tickets`), so a stray or
-malformed `.worktrees/*` directory can never surface as a candidate — a
+malformed worktree directory can never surface as a candidate — a
 ticket only appears here if a `claim` event named it. The approval gate is a
 content-diff check against the ticket's `problem.md`/`requirements.md`/
 `solution.md`, not a raw commit-equality check: `approved-commit` is written
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -30,9 +29,11 @@ from typing import Any, Callable, Iterator
 # resolve. Harmless when imported as a module: the path is already present.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from lib import ticket  # noqa: E402  (must follow the sys.path insert above)
-
-_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    storage,
+    ticket,
+    worktrees,
+)
 
 _STATUS_SNAPSHOT_DEFAULTS: dict[str, object] = {
     "running": False,
@@ -127,18 +128,31 @@ def _needs_attention_path(repo: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def require_supported(repo: Path) -> None:
+    """The watcher gates on a committed or local approval; `github` has neither."""
+    if storage.get_backend(repo).name == "github":
+        raise storage.StorageError("the autopilot watcher does not support `github` ticket storage")
+
+
 def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
     """Every locally-worktreed, claimed ticket with a readable `status.md`."""
     offset = ticket._project_offset(repo)
+    entries = worktrees.branch_map(repo)
+    project = (entries[0].path / offset).resolve()
+    require_supported(repo)
+    backend = storage.get_backend(repo)
     out: list[TicketInfo] = []
     for record in ticket.list_tickets(repo):
         number, slug = record["number"], record["slug"]
         full_slug = f"{number}-{slug}"
-        worktree_dir = repo / ".worktrees" / full_slug
-        ticket_dir = ticket._join_ticket_dir(worktree_dir, offset, full_slug)
+        worktree_dir = worktrees.find(repo, record["branch"], entries, project)
+        if worktree_dir is None:
+            continue
+        ticket_dir = backend.status_dir(repo, worktree_dir, full_slug)
         status_md = ticket_dir / "status.md"
         if not status_md.is_file():
             continue
+        # Discovery decides a dispatch: a read error raises, it is not "absent".
         fields = ticket.parse_status(status_md)
         out.append(
             TicketInfo(
@@ -149,7 +163,7 @@ def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
                 ticket_dir=ticket_dir,
                 status=fields.get("status", ""),
                 approved_at=fields.get("approved-at", ""),
-                approved_commit=fields.get("approved-commit", ""),
+                approved_commit=backend.approval_key(ticket_dir, fields),
             )
         )
     return out
@@ -164,30 +178,10 @@ def _approval_check(ticket_info: TicketInfo) -> str:
     """Empty string if approved; otherwise the reason it was rejected, so
     the caller can log *why* — never raises: any git failure reads as "not
     approved," matching the fail-closed contract."""
-    commit = ticket_info.approved_commit
-    if not _SHA_RE.match(commit):
-        return "approved-commit is not a valid SHA"
-    worktree = ticket_info.worktree_dir
-    ancestor_check = subprocess.run(
-        ["git", "-C", str(worktree), "merge-base", "--is-ancestor", commit, "HEAD"],
-        capture_output=True,
+    backend = storage.get_backend(ticket_info.worktree_dir)
+    return backend.drift_since(
+        ticket_info.worktree_dir, ticket_info.ticket_dir, ticket_info.approved_commit
     )
-    if ancestor_check.returncode != 0:
-        return "approved-commit is not an ancestor of the branch's current HEAD"
-    try:
-        design_paths = [
-            str((ticket_info.ticket_dir / name).relative_to(worktree))
-            for name in ("problem.md", "requirements.md", "solution.md")
-        ]
-    except ValueError:
-        return "ticket directory is not inside its own worktree"
-    diff_check = subprocess.run(
-        ["git", "-C", str(worktree), "diff", "--quiet", commit, "HEAD", "--", *design_paths],
-        capture_output=True,
-    )
-    if diff_check.returncode != 0:
-        return "design files changed since approval (content drift)"
-    return ""
 
 
 def _log_rejection(repo: Path, number: str, reason: str) -> None:

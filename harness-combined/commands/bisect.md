@@ -1,3 +1,5 @@
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Ticket-aware `git bisect` helper — finds the commit that introduced a regression and names the ticket that introduced it. Drives `git bisect run` non-interactively and restores the repo on every exit path.
 
 Execution is delegated to `bin/bisect-resolve.sh` — a **private implementation detail** of this command (not a shared utility). This command file is the user-facing contract; the script holds the tested logic.
@@ -35,7 +37,7 @@ Execution is delegated to `bin/bisect-resolve.sh` — a **private implementation
    - Otherwise walk `git log --merges --ancestry-path <sha>..HEAD` to find the enclosing ticket merge commit — the one whose branch-side parent contains the culprit while its mainline parent does not.
    - Branch containment (`git branch -r --contains`) is **supplementary only**, never the sole mechanism (ticket branches are pruned by `/deliver`).
 
-   The ticket title is read from the `title:` field of `.tickets/XXXX-*/status.md`. When `status.md` is absent or the `title:` field is missing, the output uses the bare ticket number (no title) rather than erroring. When no enclosing ticket merge commit is found — including a repo with no ticket merge commits at all — the command reports the raw SHA with `— not linked to a ticket`, without error.
+   The ticket title is read from the ticket's `status.md` `title:` field (`ticket title-at <tip> XXXX`). When `status.md` is absent or the `title:` field is missing, the output uses the bare ticket number (no title) rather than erroring. When no enclosing ticket merge commit is found — including a repo with no ticket merge commits at all — the command reports the raw SHA with `— not linked to a ticket`, without error.
 
 ## Guarantees
 

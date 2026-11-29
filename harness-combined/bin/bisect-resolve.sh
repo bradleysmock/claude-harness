@@ -135,18 +135,11 @@ _is_merge_commit() {
 
 _ticket_title() {
     # Print the title: field for a ticket, or nothing (fallback to bare number,
-    # never an error — FR-11) when status.md is absent or the field missing.
-    # Reads from git at the given tip rather than the working tree, because
-    # during a bisect run the tree is checked out at the culprit commit (which
-    # predates the ticket's status.md); the tip carries the current metadata.
-    local ticket="$1" tip="${2:-HEAD}" path
-    # `|| true` terminates the pipeline: when no status.md matches, grep exits 1
-    # and, under `set -euo pipefail`, would otherwise abort map_culprit before it
-    # prints the bare-number fallback line (FR-11: absent status.md must not error).
-    path="$(git ls-tree -r --name-only "$tip" 2>/dev/null \
-        | grep -E "^\.tickets/(completed/)?${ticket}-[^/]*/status\.md$" | head -1 || true)"
-    [ -n "$path" ] || return 0
-    git show "${tip}:${path}" 2>/dev/null | sed -n 's/^title:[[:space:]]*//p' | head -1
+    # never an error — FR-11) when the ticket or the field is missing. Read at
+    # the given tip rather than the working tree, because during a bisect run the
+    # tree is checked out at the culprit commit; the tip has the current metadata.
+    local ticket="$1" tip="${2:-HEAD}"
+    "${BASH_SOURCE[0]%/*}/ticket" title-at "$tip" "$ticket" 2>/dev/null || true
 }
 
 map_culprit() {

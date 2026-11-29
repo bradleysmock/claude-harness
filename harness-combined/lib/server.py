@@ -430,7 +430,7 @@ def gate_run_on_dir(
             changed_files = None
         config = GateTimeoutConfig.from_directory(Path(directory))
         # The coverage gate reads its thresholds from `.tickets/_thresholds.yaml`
-        # and writes its `gate-findings.json` sidecar into `.tickets/<active-slug>/`.
+        # and writes its `gate-findings.json` sidecar into the active ticket's directory.
         # Both must resolve against the *directory being gated* (the worktree/branch),
         # NOT `project_root` (the main repo) — otherwise the sidecar the gate writes
         # and the branch copy the `/deliver` preflight reads would never coincide.

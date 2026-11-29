@@ -264,7 +264,7 @@ _BARE_KEYWORD_RE = re.compile(
     r"(?<![A-Za-z0-9])(TODO|TBD|FIXME|XXX)(?![A-Za-z0-9])|\?\?\?", re.IGNORECASE
 )
 # Requires an internal space so single-token template variables in docs (e.g.
-# `<slug>` in a path like `.tickets/XXXX-<slug>/status.md`) are never
+# `<slug>` in a path like `<ticket-dir>/status.md`) are never
 # flagged; only multi-word bracketed prose (e.g. `<Bullet list: what must be
 # true.>`) reads as an unfilled placeholder.
 _BRACKET_RE = re.compile(r"<[^<>\n]*\s[^<>\n]*>")

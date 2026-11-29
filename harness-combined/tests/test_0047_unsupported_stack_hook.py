@@ -9,10 +9,13 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from lib import worktrees
 
 HOOKS = Path(__file__).parent.parent / "hooks"
 
@@ -74,9 +77,14 @@ def _make_review_ready_worktree(project_root: Path, slug: str) -> Path:
     ticket_dir.mkdir(parents=True)
     (ticket_dir / "status.md").write_text(f"status: review-ready\nticket: {slug}\n")
     (tickets / ".active").write_text(slug + "\n")
-    worktree = project_root / ".worktrees" / slug
-    worktree.mkdir(parents=True)
-    return worktree
+    # Lookup goes through git (ticket 0086), so the worktree must be real.
+    for args in (
+        ["init", "-q"],
+        ["-c", "user.email=a@x.c", "-c", "user.name=A", "-c", "commit.gpgsign=false",
+         "commit", "-qm", "seed", "--allow-empty"],
+    ):
+        subprocess.run(["git", "-C", str(project_root), *args], check=True)
+    return worktrees.create(project_root, f"ticket/{slug}", "HEAD")
 
 
 def test_zero_stack_worktree_warns_and_exits_zero(tmp_path, monkeypatch, capsys) -> None:

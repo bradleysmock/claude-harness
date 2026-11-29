@@ -16,7 +16,7 @@ def read(rel: str) -> str:
 
 def test_deliver_ticket_step3_shows_archive_in_confirm() -> None:
     content = read("context/flows/deliver-ticket.md")
-    assert "mv .tickets/XXXX-<slug>/ .tickets/completed/XXXX-<slug>/" in content
+    assert "ticket directory → the completed/ archive" in content
     assert "(archive)" in content
 
 
@@ -25,7 +25,7 @@ def test_deliver_ticket_step6_uses_os_mv() -> None:
     (`deliver_commit()`); the doc now documents the call, mirroring the archive
     pattern in prose rather than inlining every git command."""
     content = read("context/flows/deliver-ticket.md")
-    assert "mv .tickets/XXXX-<slug>/ .tickets/completed/XXXX-<slug>/" in content
+    assert "ticket directory → the completed/ archive" in content
     assert "deliver-commit" in content
     assert "git rm -r --cached" in content
 
@@ -95,13 +95,13 @@ def test_reopen_forks_fresh_branch_from_main() -> None:
     # cancelled) via the helper — no bare OS mv on main. Old assertion pinned
     # "mv .tickets/completed/XXXX-<slug>/ .tickets/XXXX-<slug>/".
     content = read("commands/reopen.md")
-    assert "git worktree add .worktrees/XXXX-<slug> -b ticket/XXXX-<slug> main" in content
+    assert "new worktree for ticket/XXXX-<slug>, forked from main" in content
     assert 'ticket.py" reopen XXXX --push' in content
 
 
 def test_reopen_handles_partial_reopen_state() -> None:
     content = read("commands/reopen.md")
-    assert "already exists at root" in content
+    assert "Warning: <worktree> already exists" in content
 
 
 def test_reopen_restores_from_archive() -> None:
@@ -116,27 +116,27 @@ def test_reopen_restores_from_archive() -> None:
 
 def test_build_md_checks_completed() -> None:
     content = read("commands/build.md")
-    assert ".tickets/completed/<arg>*/" in content or ".tickets/completed/" in content
+    assert "`ticket ticket-dir <arg>` resolves a ticket (active, else completed)" in content
 
 
 def test_deliver_md_checks_completed() -> None:
     content = read("commands/deliver.md")
-    assert ".tickets/completed/<arg>*/" in content or ".tickets/completed/" in content
+    assert "`ticket ticket-dir <arg>` resolves a ticket (active, else completed)" in content
 
 
 def test_build_ticket_flow_checks_completed() -> None:
     content = read("context/flows/build-ticket.md")
-    assert ".tickets/completed/" in content
+    assert "`ticket ticket-dir XXXX` (active, else completed;" in content
 
 
 def test_write_spec_ticket_flow_checks_completed() -> None:
     content = read("context/flows/write-spec-ticket.md")
-    assert ".tickets/completed/" in content
+    assert "`ticket ticket-dir XXXX` (active, else completed;" in content
 
 
 def test_gate_md_checks_completed() -> None:
     content = read("commands/gate.md")
-    assert ".tickets/completed/" in content
+    assert "`ticket ticket-dir <arg>` (active, else completed)" in content
 
 
 # ── FR-6: idempotency and partial-move guard ─────────────────────────────
@@ -159,7 +159,7 @@ def test_cancel_has_partial_cleanup_guard() -> None:
 def test_status_skill_has_completed_section() -> None:
     content = read("skills/status/SKILL.md")
     assert "Completed Tickets" in content
-    assert ".tickets/completed/*/status.md" in content
+    assert "Take the `completed` tickets from `ticket.py dirs`" in content
 
 
 def test_status_skill_has_active_section() -> None:
@@ -169,7 +169,8 @@ def test_status_skill_has_active_section() -> None:
 
 def test_ticket_status_scans_completed_dir() -> None:
     content = read("commands/ticket-status.md")
-    assert ".tickets/completed/*/status.md" in content
+    assert 'lib/ticket.py" dirs' in content
+    assert "`dirs` marks `completed`" in content
     assert "Completed Tickets" in content
 
 

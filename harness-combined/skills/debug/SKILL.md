@@ -5,6 +5,8 @@ description: Classify and explain an escalated spec/build run that exhausted rep
 
 # Debug skill — postmortem for escalated runs
 
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Classify and explain an escalated spec/build run.
 
 If `$ARGUMENTS` is provided, use it as the `run_id`. Otherwise call `harness_status(project_root)` (MCP tool) to find the most recent escalated run.
@@ -18,7 +20,7 @@ Read `.harness/config.py` if it exists to get `PROJECT_ROOT` (default `.`).
 2. Read the artifact — implementation, tests, `gate_results`, `attempts`.
 
 2.5. **Read the persisted critic findings when present.** If this run corresponds to a
-   ticket and `.tickets/XXXX-<slug>/critic-findings.md` exists, read it (see "Critic
+   ticket and `<ticket-dir>/critic-findings.md` exists, read it (see "Critic
    findings file" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). It holds the
    per-round post-build critic reports and, on escalation, the diagnostic subagent's
    root cause / fix strategy / target locations. **Cite those prior rounds and the

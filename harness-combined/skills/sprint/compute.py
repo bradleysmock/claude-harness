@@ -17,7 +17,7 @@ Input schema (stdin) — a JSON array of::
       "effort": "medium",          # small|medium|large|null (null -> medium + warning)
       "status": "solution",        # display status
       "depends_on": ["0013"],      # list OR "0013, 0014" string of ticket ids
-      "completed": false           # true for .tickets/completed/* (pre-satisfied dep)
+      "completed": false           # true for archived tickets (pre-satisfied dep)
     }
 
 Output schema (stdout)::

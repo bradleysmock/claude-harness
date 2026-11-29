@@ -21,8 +21,8 @@ export function harnessRoot(): string {
 	const override = process.env.HARNESS_COMBINED_ROOT;
 	if (override && fs.existsSync(override)) return override;
 
-	// Default: sibling checkout next to this package (../../harness-combined).
-	const sibling = path.resolve(HERE, "..", "..", "harness-combined");
+	// Default: sibling checkout next to this package (../../../harness-combined).
+	const sibling = path.resolve(HERE, "..", "..", "..", "harness-combined");
 	if (fs.existsSync(sibling)) return sibling;
 
 	throw new Error(

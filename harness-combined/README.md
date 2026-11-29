@@ -23,6 +23,33 @@ For line-level operational detail (exact config syntax, status-transition tables
 
 ---
 
+## Per-folder standards
+
+A repository with more than one language can give folders their own standards. `.tickets/_standards.md` stays the base; add to `.harness.toml`:
+
+```toml
+[[standards]]
+path = "web"
+files = [".tickets/standards/typescript.md"]
+```
+
+A `##` section in a folder document replaces the same section from above; other sections are added. Machine-read settings stay in the root document, and gate commands are not per folder. `/init` offers mappings.
+
+## Worktree location
+
+Ticket work happens in git worktrees. Choose where they go in `.harness.toml`:
+
+```toml
+[worktrees]
+dir = ".worktrees"   # relative, first component hidden; e.g. ".claude/worktrees"
+```
+
+`.harness/local.toml` overrides it for one clone. Unset, the harness reuses the single directory already holding its worktrees, else `.worktrees/`, else `.harness-worktrees/` when `.worktrees` is already used for something else. Changing the setting only affects new worktrees. `/init` shows and records the choice.
+
+## Ticket storage
+
+Tickets are `committed` (tracked and shared; the default), `local` (untracked in one clone, with documents never pushed), or `github` (one issue per ticket, files cached locally, control state on the `harness-tickets` branch; needs the `gh` CLI, logged in). `/init` asks which; `/storage` migrates between them. The autopilot watcher does not support `github`.
+
 ## Pipeline
 
 All work follows the same four-stage pipeline. The design stages are skippable for standalone work.

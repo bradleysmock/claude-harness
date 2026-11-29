@@ -1,0 +1,22 @@
+{
+ "rc": 1,
+ "status": 422,
+ "headers": {
+  "Link": "<https://docs.github.com/en/rest/about-the-rest-api/api-versions>; rel=\"deprecation\"; type=\"text/html\""
+ },
+ "body": {
+  "message": "Validation Failed",
+  "errors": [
+   {
+    "message": "title is too long (maximum is 256 characters)",
+    "value": null,
+    "resource": "Issue",
+    "field": "title",
+    "code": "invalid"
+   }
+  ],
+  "documentation_url": "https://docs.github.com/rest/issues/issues#create-an-issue",
+  "status": "422"
+ },
+ "stderr": "gh: Validation Failed (HTTP 422)\n"
+}

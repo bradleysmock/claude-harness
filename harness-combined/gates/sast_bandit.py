@@ -19,6 +19,7 @@ from typing import Any
 
 from gates.sast_models import Finding, ScanResult, map_severity
 from gates.sast_util import relativize, resolve_contained, tool_available
+from lib import worktrees
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,11 @@ _SKIP_DIRS = ",".join(sorted(_SKIP_DIR_NAMES))
 
 def _has_python_files(worktree_dir: Path) -> bool:
     """True if the worktree contains at least one ``.py`` file (FR-2)."""
+    nested = worktrees.scan_exclusions(worktree_dir)
     for path in worktree_dir.rglob("*.py"):
         if set(path.parts) & _SKIP_DIR_NAMES:
+            continue
+        if any(path.resolve().is_relative_to(skip) for skip in nested):
             continue
         return True
     return False
@@ -45,7 +49,8 @@ def discover_bandit_config(project_root: Path) -> Path | None:
 def _bandit_command(worktree_dir: Path, config: Path | None) -> list[str]:
     cmd = [
         sys.executable, "-m", "bandit", "-r", str(worktree_dir),
-        "-f", "json", "-q", "--exclude", _SKIP_DIRS,
+        "-f", "json", "-q", "--exclude",
+        ",".join([_SKIP_DIRS, *(f"{p}/" for p in worktrees.scan_exclusions(worktree_dir))]),
     ]
     if config is not None:
         cmd += ["-c", str(config)]

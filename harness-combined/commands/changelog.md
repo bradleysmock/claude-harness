@@ -1,3 +1,5 @@
+> `<ticket-dir>` is the ticket's working directory, and `ticket <verb>` means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" <verb>`: see "Ticket storage" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`.
+
 Generate or refresh the `## [Unreleased]` section of `CHANGELOG.md` from completed tickets and conventional commits since the last git tag.
 
 Run the command from the project root (where `.tickets/` and `CHANGELOG.md` live). It is read-only with respect to tickets and git history — it only writes `CHANGELOG.md` and echoes the generated block to stdout.
@@ -5,7 +7,7 @@ Run the command from the project root (where `.tickets/` and `CHANGELOG.md` live
 ## Behavior
 
 - **Boundary**: the most recent git tag reachable from `HEAD` (`git describe --tags --abbrev=0`); if there is no tag, all history is used. If neither a tag nor a root commit can be resolved (e.g. a repository with no commits), the command fails closed with a non-zero exit — it never silently treats "no boundary" as "all history".
-- **Tickets**: every `.tickets/completed/*/status.md` whose `updated:` date is after the tag date (or, when `updated:` is absent/malformed, whose directory was modified after the tag's commit time) contributes its `title:`. Ticket type is inferred from the slug prefix (`feat-` / `fix-` / `chore-`), else `other`.
+- **Tickets**: every completed ticket's `status.md` (listed by `ticket.py dirs`) whose `updated:` date is after the tag date (or, when `updated:` is absent/malformed, whose directory was modified after the tag's commit time) contributes its `title:`. Ticket type is inferred from the slug prefix (`feat-` / `fix-` / `chore-`), else `other`.
 - **Commits**: every subject in `git log <tag>..HEAD` matching the conventional-commit prefix `type(scope): …` is categorized by `type`; non-conventional subjects go to `other`.
 - **Sanitizing**: every ticket title and commit subject is stripped of CR/LF and a leading `#`, and has the Markdown structural characters `[ ] ( ) < >` backslash-escaped, **before** it is categorized, deduplicated, or written. This is what prevents a crafted subject such as `[Unreleased] - 2026-01-01` from masquerading as the block heading.
 - **Deduplication**: a commit whose subject (after stripping its conventional prefix, lower-casing, and trimming) equals a completed ticket's title (lower-cased, trimmed) is dropped — the ticket entry wins.
@@ -77,9 +79,24 @@ if [ -n "$tag" ]; then
 fi
 
 # --- Ticket collector -------------------------------------------------------
-if [ -d .tickets/completed ]; then
-    for sf in .tickets/completed/*/status.md; do
-        [ -e "$sf" ] || continue
+# Ticket-derived text stays out when the storage mode keeps documents local.
+publish_tickets=1
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" ] \
+    && [ "$(python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" may-publish 2>/dev/null || true)" = "no" ]; then
+    publish_tickets=0
+fi
+ticket_py="${CLAUDE_PLUGIN_ROOT:-}/lib/ticket.py"
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "$ticket_py" ] \
+    && listing=$(python3 "$ticket_py" dirs 2>/dev/null); then
+    status_files=$(printf '%s' "$listing" | python3 -c 'import json,sys
+for d in json.load(sys.stdin):
+    if d["completed"]:
+        print(d["path"] + "/status.md")')
+else
+    status_files=$(ls .tickets/completed/*/status.md 2>/dev/null || true)  # fallback scan
+fi
+    while IFS= read -r sf; do
+        [ "$publish_tickets" -eq 1 ] && [ -e "$sf" ] || continue
         dir=$(dirname "$sf")
         base=$(basename "$dir")
         slug=${base#*-}
@@ -116,8 +133,7 @@ if [ -d .tickets/completed ]; then
         printf -- '- %s\n' "$stitle" >> "$work/$cat"
         normalize "$stitle" >> "$work/ticket_norms"
         printf '\n' >> "$work/ticket_norms"
-    done
-fi
+    done <<< "$status_files"
 
 # --- Commit collector -------------------------------------------------------
 if [ -n "$tag" ]; then
