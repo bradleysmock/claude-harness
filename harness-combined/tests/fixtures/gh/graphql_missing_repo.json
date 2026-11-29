@@ -1,0 +1,26 @@
+{
+ "rc": 1,
+ "status": 200,
+ "headers": {},
+ "body": {
+  "data": {
+   "repository": null
+  },
+  "errors": [
+   {
+    "type": "NOT_FOUND",
+    "path": [
+     "repository"
+    ],
+    "locations": [
+     {
+      "line": 1,
+      "column": 7
+     }
+    ],
+    "message": "Could not resolve to a Repository with the name 'example-owner/nope-0090'."
+   }
+  ]
+ },
+ "stderr": "gh: Could not resolve to a Repository with the name 'example-owner/nope-0090'.\n"
+}

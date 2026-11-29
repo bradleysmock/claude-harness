@@ -315,6 +315,8 @@ The resolved active set is Core plus every activated panel. Let `N` be the count
 
 ### The shared brief
 
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
+
 Both branches spawn the **critic subagent** (`subagent_type: critic`) with this brief, differing only in the `Panels:` value and whether the design-specific evaluations are appended:
 
 > Phase: **design**

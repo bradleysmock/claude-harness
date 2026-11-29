@@ -1,0 +1,39 @@
+{
+ "rc": 0,
+ "status": 200,
+ "headers": {},
+ "body": {
+  "permission": "admin",
+  "user": {
+   "login": "example-owner",
+   "id": 1239,
+   "node_id": "REDACTED",
+   "avatar_url": "https://example.invalid/avatar",
+   "gravatar_id": "",
+   "url": "https://api.github.com/users/example-owner",
+   "html_url": "https://github.com/example-owner",
+   "followers_url": "https://api.github.com/users/example-owner/followers",
+   "following_url": "https://api.github.com/users/example-owner/following{/other_user}",
+   "gists_url": "https://api.github.com/users/example-owner/gists{/gist_id}",
+   "starred_url": "https://api.github.com/users/example-owner/starred{/owner}{/repo}",
+   "subscriptions_url": "https://api.github.com/users/example-owner/subscriptions",
+   "organizations_url": "https://api.github.com/users/example-owner/orgs",
+   "repos_url": "https://api.github.com/users/example-owner/repos",
+   "events_url": "https://api.github.com/users/example-owner/events{/privacy}",
+   "received_events_url": "https://api.github.com/users/example-owner/received_events",
+   "type": "User",
+   "user_view_type": "public",
+   "site_admin": false,
+   "permissions": {
+    "admin": true,
+    "maintain": true,
+    "push": true,
+    "triage": true,
+    "pull": true
+   },
+   "role_name": "admin"
+  },
+  "role_name": "admin"
+ },
+ "stderr": ""
+}

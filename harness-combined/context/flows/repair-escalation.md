@@ -16,6 +16,8 @@ This flow returns one of two signals to the caller:
 
 Spawn a `claude` subagent (fresh context, read-only — it must not write or edit files) with the following brief. Substitute the actual ticket slug, spec paths, implementation paths, and critic findings before spawning:
 
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
+
 > You are a diagnostic engineer. A build repair loop has exhausted MAX_REPAIR_ATTEMPTS without clearing all BLOCKER/MAJOR findings. Do not write or edit anything — only diagnose.
 >
 > Read:

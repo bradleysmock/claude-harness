@@ -49,7 +49,9 @@ CRAFT_REQUIRE_TEST_SURVIVAL = True
 
 ### 3a — Choose where tickets are stored
 
-Ask the lead: `committed` (default — ticket files are tracked and shared) or `local` (ticket files stay untracked in this clone). Before they choose `local`, state both warnings: **local tickets are lost with the clone**, and **their numbers are invisible to others**. For `local`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" setup-storage local` and commit `.harness.toml`; it refuses when tickets already exist (use `/storage` to migrate). For `committed`, do nothing.
+Ask the lead: `committed` (default — ticket files are tracked and shared), `local` (ticket files stay untracked in this clone), or `github` (each ticket is a GitHub issue). Before they choose `local`, state both warnings: **local tickets are lost with the clone**, and **their numbers are invisible to others**. For `local`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" setup-storage local` and commit `.harness.toml`; it refuses when tickets already exist (use `/storage` to migrate). For `committed`, do nothing.
+
+For `github`, ask for the issue repository (`owner/name`, plus the host if it is not github.com), warn that **issues keep their history and the control records, gate findings included, are pushed to `origin`**, then run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" setup-storage github --repo <owner/name> [--host <host>]` and commit `.harness.toml`. If it refuses because a repository is not private or `origin` cannot be checked, show the message and add `--confirm-public` only when the lead explicitly accepts it.
 
 ### 4 — Add harness paths to `.gitignore`
 

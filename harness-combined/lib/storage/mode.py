@@ -40,6 +40,8 @@ def write_state(main: Path, state: State) -> None:
     """Record the mode in use, keeping git's excludes in step with it."""
     if state.mode == "local":
         exclude.add(main)
+    elif state.mode == "github":
+        exclude.add(main, layout.GITHUB)
     path = main / STATE_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {"mode": state.mode, "epoch": state.epoch, "override": state.override}
@@ -124,11 +126,11 @@ def resolve(main: Path) -> str:
                 f"this clone last used `{state.mode}` but the settings now say `{mode}` "
                 f"without a new epoch; {how}"
             )
-        if state.mode == "local" and mode == "committed" and open_local_tickets(main):
+        if state.mode == "local" and mode != "local" and open_local_tickets(main):
             raise StorageConfigError(
                 f"this clone still has in-flight local tickets ({', '.join(open_local_tickets(main))}); "
                 "run `ticket migrate-storage --to local --this-clone --apply`, finish or "
-                "cancel them, then return with `--to committed --this-clone`"
+                "cancel them, then return with `--to {mode} --this-clone`"
             )
     if project.epoch is not None and not pinned and _ledger_epoch(main, project.epoch) != project.epoch:
         raise StorageConfigError(

@@ -1,0 +1,11 @@
+{
+ "rc": 1,
+ "status": 404,
+ "headers": {},
+ "body": {
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/issues/comments#get-an-issue-comment",
+  "status": "404"
+ },
+ "stderr": "gh: Not Found (HTTP 404)\n"
+}

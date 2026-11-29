@@ -38,6 +38,9 @@ class TicketSettings:
 
     storage: str = "committed"
     epoch: str | None = None
+    #: Where `github` mode keeps its issues.
+    host: str | None = None
+    repo: str | None = None
 
 
 @dataclass(frozen=True)
@@ -92,17 +95,25 @@ def load_ticket_settings(project_dir: Path) -> TicketSettings:
     """The ticket storage choice in the committed file (the override is separate)."""
     path = project_dir / SETTINGS_FILE
     table = read_table(path, "tickets")
-    unknown = set(table) - {"storage", "epoch"}
+    unknown = set(table) - {"storage", "epoch", "host", "repo"}
     if unknown:
         raise SettingsError(f"{path}: unknown [tickets] key(s): {sorted(unknown)}")
     for key, value in table.items():
-        allowed = (str,) if key == "storage" else (str, int)
+        allowed = (str, int) if key == "epoch" else (str,)
         if isinstance(value, bool) or not isinstance(value, allowed) or value == "":
             raise SettingsError(f"malformed settings file {path}: tickets.{key} is not valid")
     epoch = table.get("epoch")
+    storage = table.get("storage", "committed")
+    host, repo = table.get("host"), table.get("repo")
+    if (storage == "github") != (host is not None and repo is not None) or (
+        storage != "github" and (host or repo)
+    ):
+        raise SettingsError(f'{path}: [tickets] host and repo go with storage = "github", both or neither')
     return TicketSettings(
-        storage=table.get("storage", "committed"),
+        storage=storage,
         epoch=None if epoch is None else str(epoch),
+        host=host,
+        repo=repo,
     )
 
 

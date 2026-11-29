@@ -28,6 +28,7 @@ USAGE = {
     "publish": "<id> [--message <commit message> [--push]]",
     "fetch": "<id>",
     "sync": "<id>",
+    "adopt": "<id> [--confirm <token>]",
     "brief": "<id> <document>",
     "read-at": "<rev> <XXXX-slug> <document>",
     "control": "get|set|delete <id> <key> [<value> | --file <path>]",
@@ -39,11 +40,14 @@ USAGE = {
     "title-at": "<rev> <ticket-number>",
     "dirs": "",
     "push-branch": "<branch>",
-    "setup-storage": "committed|local",
+    "setup-storage": (
+        "committed|local|github [--repo owner/name] [--host H] [--confirm-public]"
+    ),
     "invalidate-approval": "<id>",
     "migrate-storage": (
-        "--to committed|local [--apply] [--this-clone] [--leave-colliding] "
-        "[--import-local] [--confirm] | --recover [--confirm]"
+        "--to committed|local|github [--apply] [--this-clone] [--leave-colliding] "
+        "[--import-local] [--confirm] [--repo owner/name] [--host H] [--confirm-public] "
+        "| --recover [--confirm]"
     ),
     "import-member": "<XXXX-slug> <rev>",
 }
@@ -90,6 +94,23 @@ def _control(backend, repo: Path, args: list[str]) -> int:
     return 0
 
 
+def _adopt(backend, repo: Path, ident: str, args: list[str]) -> int:
+    """Show what changed on the issue; `--confirm <token>` records exactly that."""
+    if not hasattr(backend, "adopt_preview"):
+        raise ValueError(f"`adopt` only applies to `github` ticket storage, not {backend.name!r}")
+    token, args = _option(args, "--confirm")
+    if args:
+        raise IndexError("adopt")
+    if token is None:
+        preview = backend.adopt_preview(repo, ident)
+        sys.stdout.write(wrap_untrusted("adopt", preview.text))
+        print(f"to record exactly this: ticket adopt {ident} --confirm {preview.token}")
+        return 0
+    for name in backend.adopt_confirm(repo, ident, token):
+        print(f"adopted: {name}")
+    return 0
+
+
 def _deps(repo: Path, args: list[str]) -> int:
     infos = ticket_deps.load_project_statuses(repo)
     graph = ticket_deps.build_graph(infos)
@@ -108,8 +129,13 @@ def _deps(repo: Path, args: list[str]) -> int:
 
 def _migrate(repo: Path, args: list[str]) -> int:
     to, args = _option(args, "--to")
+    target, args = _option(args, "--repo")
+    host, args = _option(args, "--host")
     flags = set(args)
-    known = {"--apply", "--this-clone", "--leave-colliding", "--import-local", "--confirm", "--recover"}
+    known = {
+        "--apply", "--this-clone", "--leave-colliding", "--import-local", "--confirm",
+        "--recover", "--confirm-public",
+    }
     if flags - known or (to is None) != ("--recover" in flags):
         raise IndexError("migrate-storage")
     if to is None:
@@ -123,6 +149,9 @@ def _migrate(repo: Path, args: list[str]) -> int:
             leave_colliding="--leave-colliding" in flags,
             import_local="--import-local" in flags,
             confirm="--confirm" in flags,
+            repo=target,
+            host=host,
+            confirm_public="--confirm-public" in flags,
         )
     print("\n".join(report.lines))
     return 0
@@ -141,7 +170,12 @@ def _dispatch(verb: str, repo: Path, args: list[str]) -> int:
     if verb == "migrate-storage":
         return _migrate(repo, args)
     if verb == "setup-storage":
-        print("\n".join(migrate.setup(repo, args[0]).lines))
+        target, args = _option(args, "--repo")
+        host, args = _option(args, "--host")
+        report = migrate.setup(
+            repo, args[0], repo=target, host=host, confirm="--confirm-public" in args
+        )
+        print("\n".join(report.lines))
         return 0
     backend = storage.get_backend(repo)
     if verb == "may-publish":
@@ -218,8 +252,11 @@ def _dispatch(verb: str, repo: Path, args: list[str]) -> int:
             return EXIT_NOT_FAST_FORWARD
         return EXIT_REMOTE_CHANGED if fetched.status == "remote-changed" else 0
     if verb == "sync":
-        backend.sync(repo, ident)
+        for name in backend.sync(repo, ident) or ():
+            print(f"changed: {name}")
         return 0
+    if verb == "adopt":
+        return _adopt(backend, repo, ident, args[1:])
     if verb == "brief":
         name = check_document(args[1])
         text = backend.brief(repo, ident, name)

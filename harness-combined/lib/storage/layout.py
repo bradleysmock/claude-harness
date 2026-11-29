@@ -10,6 +10,8 @@ TICKETS_DIR = ".tickets"
 COMPLETED = "completed"
 #: Untracked home of `local` mode tickets; never a ticket directory itself.
 LOCAL = "local"
+#: Gitignored cache of `github` mode tickets; likewise never a ticket directory.
+GITHUB = "github"
 REFINE_MARKER = "refine-touched.md"
 
 

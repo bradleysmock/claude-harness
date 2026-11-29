@@ -34,6 +34,8 @@ Every member has been confirmed at `status: solution`.
 - Steps 2 and 3, including every call inside the `build-ticket.md` sub-flow (`import-member`, `ticket-dir`, `control`, `publish`, gate findings, critic pointers): the batch `<project>` directory. Run from anywhere else, they would act on `main` or on a member's own branch, which delivery deletes.
 - Step 4: each member's own project dir.
 
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
+
 ## Step 0 — Resolve members, order, and lead
 
 `$ARGUMENTS` is a whitespace-separated list of 4-digit IDs. For each ID, resolve it with `ticket ticket-dir <id>` (a completed ticket does not qualify — a member must be live), run `ticket sync <id>`, read `status.md` through `ticket brief`, and record `slug`, `title`, and `branch` (`ticket/XXXX-<slug>`).

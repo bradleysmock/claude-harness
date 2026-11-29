@@ -94,6 +94,8 @@ Regenerate `solution.md` **from scratch** from the `problem.md` and `requirement
 
 Run the critic loop on the regenerated `solution.md`, using the same protocol as `/problem` Phase 5. **The cap is 2 rounds, stated here inline and not delegated by reference** — so this command's behavior stays fixed even if `/problem` Phase 5 changes.
 
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
+
 Spawn the **critic subagent** (`subagent_type: critic`) with a design-phase brief (Phase: **design**, Ticket: **XXXX-<slug>**, Round: **1**), following `${CLAUDE_PLUGIN_ROOT}/context/critic-brief.md`. Revise `solution.md` based on its findings.
 
 - **Round 2 fires only if a BLOCKER remains** after the round-1 revision. If round 1 surfaced no BLOCKER, stop at one round.

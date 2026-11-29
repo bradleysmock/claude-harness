@@ -18,6 +18,7 @@ from lib.storage.base import (
     TicketStorage,
 )
 from lib.storage.committed import CommittedStorage
+from lib.storage.github import GitHubStorage
 from lib.storage.local import LocalStorage
 
 __all__ = [
@@ -50,6 +51,7 @@ def unregister(name: str) -> None:
 
 register("committed", CommittedStorage, complete=True)
 register("local", LocalStorage, complete=True)
+register("github", GitHubStorage, complete=True)
 
 
 def check_config(project: Path) -> str:

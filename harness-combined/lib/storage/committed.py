@@ -177,7 +177,7 @@ class CommittedStorage:
         refs: list[TicketRef] = []
         for base, completed in ((root, False), (layout.completed_root(project), True)):
             for child in _children(base):
-                if child.name in (layout.COMPLETED, layout.LOCAL) or child.name.startswith((".", "_")):
+                if child.name in (layout.COMPLETED, layout.LOCAL, layout.GITHUB) or child.name.startswith((".", "_")):
                     continue
                 if not child.is_dir():
                     continue
@@ -396,9 +396,10 @@ class CommittedStorage:
         if push and gitio.has_remote(project):
             gitio.push_current_branch(worktree)
 
-    def sync(self, project: Path, ident: str) -> None:
+    def sync(self, project: Path, ident: str) -> tuple[str, ...] | None:
         """The working copy is the committed copy: nothing to refresh."""
         check_ident(ident)
+        return None
 
     def brief(self, project: Path, ident: str, name: str) -> str | None:
         check_document(name)
@@ -430,6 +431,19 @@ class CommittedStorage:
             return key
         raise InvalidIdentifier(f"unknown control key {key!r}; expected one of {CONTROL_KEYS}")
 
+    def _checked_field(self, key: str, value: str) -> str:
+        """The `status.md` field `key` writes, once `value` is valid for it."""
+        name = self._field_name(key)
+        if key == "status":
+            valid = value in STATUSES
+        elif name.startswith("verdict-"):
+            valid = value in _VERDICTS
+        else:
+            valid = _FIELD_RULES[key].fullmatch(value) is not None
+        if not valid:
+            raise InvalidIdentifier(f"invalid value for {key!r}: {value!r}")
+        return name
+
     def control_get(self, project: Path, ident: str, key: str) -> str | None:
         if key == "marker.refine-touched":
             return self._marker(project, ident)
@@ -453,15 +467,7 @@ class CommittedStorage:
             target = contained(directory / layout.REFINE_MARKER, directory)
             target.write_text(value if value.endswith("\n") else f"{value}\n", encoding="utf-8")
             return
-        name = self._field_name(key)
-        if key == "status":
-            valid = value in STATUSES
-        elif name.startswith("verdict-"):
-            valid = value in _VERDICTS
-        else:
-            valid = _FIELD_RULES[key].fullmatch(value) is not None
-        if not valid:
-            raise InvalidIdentifier(f"invalid value for {key!r}: {value!r}")
+        name = self._checked_field(key, value)
         guard.check_writable(project, self)
         directory = self._require_dir(project, ident)
         if key == "depends-on":

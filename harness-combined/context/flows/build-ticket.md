@@ -295,6 +295,8 @@ Show a summary:
 
 *(Skipped under the batch-mode override — the batch flow runs one combined critic over the union of all members. See the override callout above.)*
 
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
+
 After the diff is shown, spawn the critic subagent (`critic`) with the following parameters:
 
 When standards are `scoped`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <changed files> --git-relative --skip-outside` (halt on a non-zero exit) and paste the contents of the printed file into the critic brief; the same applies to every later critic round.
@@ -369,7 +371,7 @@ Announce `started` (once per invocation).
 
 For each iteration `N` (1 … `CRAFT_MAX_ITERATIONS`):
 
-1. **Spawn the `craft` subagent** (`craft`) with `Ticket: XXXX-<slug>`, the ticket intent (`solution.md` description + constraints), and the current worktree implementation + tests. Announce `iteration` (once per iteration, including the terminal convergence one). It returns JSON: `reasoning`, `improvements[]` (`{category, location_hint, rationale}`), `polished_implementation`, `polished_tests`.
+1. **Spawn the `craft` subagent** (`craft`) with `Ticket: XXXX-<slug>`, the ticket intent (`solution.md` description + constraints) — for an untrusted ticket, as `ticket brief` output (see **Untrusted tickets** in Step 7), and the current worktree implementation + tests. Announce `iteration` (once per iteration, including the terminal convergence one). It returns JSON: `reasoning`, `improvements[]` (`{category, location_hint, rationale}`), `polished_implementation`, `polished_tests`.
 
    When standards are `scoped`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <files being polished> --skip-outside` (halt on a non-zero exit) and paste the contents of the printed file into that brief.
    - **If `improvements` is empty** → the code has converged: set `final_status="converged"`, stop. This counts as an iteration run (`iterations_run` includes it). The worktree is unchanged.

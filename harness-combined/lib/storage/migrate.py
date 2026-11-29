@@ -1,4 +1,4 @@
-"""Moving a project (or one clone) between ticket storage modes (ticket 0089).
+"""Moving a project (or one clone) between ticket storage modes (tickets 0089, 0090).
 
 Only closed tickets move: a run refuses while any ticket is in flight. A
 project-wide run holds a marker on the shared ledger (which blocks every other
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import uuid
 from collections.abc import Iterable
@@ -16,12 +17,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from lib import gitio, settings
-from lib.storage import exclude, guard, layout, mode, push_guard
+from lib.storage import codec, exclude, guard, layout, mode, push_guard, records, trust
 from lib.storage.base import CLOSED_FOLDERS, ClosedTicket, StorageError
 from lib.storage.committed import CommittedStorage, directory_tickets, ledger_archives
+from lib.storage.gh import Gh
+from lib.storage.github import ISSUE_DOCUMENTS, GitHubStorage, unknown_files
 from lib.storage.local import LOCAL_LEDGER, LocalStorage
 
-MODES = ("committed", "local")
+MODES = ("committed", "local", "github")
 JOURNAL = ".harness/migration.json"
 LOG = ".harness/migration-log.jsonl"
 ARCHIVE = "archive"
@@ -32,6 +35,12 @@ NOTE_LEAVE_LOCAL = (
     "Tickets held locally by other clones are NOT copied; each such clone adds its own "
     "later with --import-local."
 )
+GITHUB_WARNING = (
+    "Ticket documents are stored in GitHub issues, which keep their history. Titles, the "
+    "owner email, and control records (gate findings included) are pushed to the "
+    "`harness-tickets` branch of origin. A repository made public later exposes all of it."
+)
+_ORIGIN = re.compile(r"(?:ssh://)?(?:[^@/]+@)?(?:https://)?([^/:]+)[:/]([^/]+/[^/]+?)(?:\.git)?/?")
 
 
 class MigrationError(StorageError):
@@ -82,13 +91,13 @@ def _append_shared(main: Path, events: list[dict], push_guard_fn: gitio.PushGuar
     gitio.ledger_append(main, lambda records: (events, None), guard=push_guard_fn)
 
 
-def _set_marker(main: Path, to: str, run: str, kind: str) -> None:
+def _set_marker(main: Path, to: str, run: str, kind: str, source: dict) -> None:
     def build(records: list[dict]) -> tuple[list[dict], None]:
         if guard.marker_is_set(records):
             raise MigrationError("another migration took the marker first")
         event = {
             "event": guard.MARKER_EVENT, "state": "set", "owner": _owner(main),
-            "to": to, "run": run, "kind": kind, "ts": gitio.now(),
+            "to": to, "run": run, "kind": kind, "ts": gitio.now(), **source,
         }
         return [event], None
 
@@ -135,7 +144,7 @@ def _unrecognized(main: Path) -> list[str]:
             name.startswith("_")
             or name in _KNOWN_FILES
             or name.startswith(".ticket.lock.stale-")
-            or (child.is_dir() and name in (layout.COMPLETED, layout.LOCAL))
+            or (child.is_dir() and name in (layout.COMPLETED, layout.LOCAL, layout.GITHUB))
         )
         if not known:
             odd.append(f"{layout.TICKETS_DIR}/{name}")
@@ -413,7 +422,7 @@ def _head_is_run(main: Path, run: str) -> bool:
 
 def _commit_and_push(
     main: Path, to: str, run: str, paths: list[str], guard_fn: gitio.PushGuard,
-    *, switch: bool = True,
+    *, switch: bool = True, extra: dict[str, str] | None = None,
 ) -> None:
     """One `main` commit holding the file move and, on a switch, the new setting.
     A rejected push resets only that commit and raises."""
@@ -425,7 +434,8 @@ def _commit_and_push(
     if not _head_is_run(main, run):
         if switch:
             settings.set_table_keys(
-                main / settings.SETTINGS_FILE, "tickets", {"storage": to, "epoch": run}
+                main / settings.SETTINGS_FILE, "tickets",
+                {"storage": to, "epoch": run, **(extra or {})},
             )
             gitio.git(main, "add", "--", settings.SETTINGS_FILE)
         if paths:
@@ -456,7 +466,7 @@ def _committed_locally(main: Path, run: str) -> bool:
     )
 
 
-def _settings_written_by(main: Path, to: str, run: str) -> bool:
+def _settings_written_by(main: Path, to: str, run: str, extra: dict[str, str]) -> bool:
     """True when `.harness.toml` differs from HEAD by exactly this run's change."""
     path = main / settings.SETTINGS_FILE
     if not path.exists():
@@ -467,19 +477,21 @@ def _settings_written_by(main: Path, to: str, run: str) -> bool:
         before = settings.tomllib.loads(head.stdout if head.returncode == 0 else "")
     except settings.tomllib.TOMLDecodeError:
         return False
-    if current.pop("tickets", None) != {"storage": to, "epoch": run}:
+    if current.pop("tickets", None) != {"storage": to, "epoch": run, **extra}:
         return False
     before.pop("tickets", None)
     return current == before
 
 
-def _restore_uncommitted(main: Path, to: str, run: str) -> None:
+def _restore_uncommitted(main: Path, to: str, run: str, source: dict | None = None) -> None:
     """Undo what an interrupted run changed in the working tree before its commit
     existed, and nothing else: an edit made since stays, and is then refused."""
     if _committed_locally(main, run):
         return
     completed = f"{layout.TICKETS_DIR}/{layout.COMPLETED}"
-    if _settings_written_by(main, to, run):
+    source = source or {"from": "local" if to == "committed" else "committed"}
+    extra = _identity_keys(source) if to == "github" else {}
+    if _settings_written_by(main, to, run, extra):
         gitio.git(main, "reset", "-q", "HEAD", "--", settings.SETTINGS_FILE, check=False)
         if gitio.git(main, "ls-tree", "HEAD", "--", settings.SETTINGS_FILE).stdout.strip():
             gitio.git(main, "checkout", "-q", "HEAD", "--", settings.SETTINGS_FILE)
@@ -496,7 +508,7 @@ def _restore_uncommitted(main: Path, to: str, run: str) -> None:
     if to != "committed":
         return
     sources = {
-        t.slug: t for t in LocalStorage().enumerate_closed(main) if t.folder == "completed"
+        t.slug: t for t in _source_backend(source).enumerate_closed(main) if t.folder == "completed"
     }
     root = layout.completed_root(main)
     for child in list(root.iterdir()) if root.is_dir() else []:
@@ -520,10 +532,188 @@ def _verify_pushed(main: Path, items: list[ClosedTicket]) -> None:
                 raise MigrationError(f"verification failed: {spec} does not match its source")
 
 
+# ── github ────────────────────────────────────────────────────────────────
+
+def _identity_keys(source: dict) -> dict[str, str]:
+    return {"host": source["host"], "repo": source["repo"]}
+
+
+def _store(source: dict, epoch: str) -> GitHubStorage:
+    return GitHubStorage((source["host"], source["repo"]), epoch, migrating=True)
+
+
+def _source_backend(source: dict):
+    """The backend a run is moving tickets out of."""
+    if source["from"] == "github":
+        return _store(source, source["from_epoch"])
+    return LocalStorage() if source["from"] == "local" else CommittedStorage()
+
+
+def _github_target(
+    main: Path, repo: str | None, host: str | None, confirm_public: bool, report: Report
+) -> dict[str, str]:
+    """The repository to move into, once its visibility is known and accepted."""
+    if not repo:
+        raise MigrationError("name the issue repository with --repo owner/name")
+    if not gitio.has_remote(main):
+        raise MigrationError("`github` storage needs a git remote for its control records")
+    host = host or "github.com"
+    checked = {(host, repo)}
+    url = gitio.git(main, "remote", "get-url", "origin", check=False).stdout.strip()
+    origin = _ORIGIN.fullmatch(url)
+    if origin and origin[1] == host:
+        checked.add((origin[1], origin[2]))
+    elif not confirm_public:
+        raise MigrationError(
+            "the visibility of origin, where control records are pushed, cannot be checked "
+            "(it is not a plain URL on this host); pass --confirm-public to accept that"
+        )
+    else:
+        report.say("origin's visibility was not checked (accepted with --confirm-public)")
+    for where, name in sorted(checked):
+        client = Gh(where, name)
+        if name == repo and not client.repository().get("has_issues"):
+            raise MigrationError(f"{name} has issues turned off")
+        seen = client.visibility()
+        report.say(f"{name} is {seen}")
+        if seen != "private" and not confirm_public:
+            raise MigrationError(
+                f"{name} is {seen}: tickets and gate findings would be readable beyond the "
+                "team; pass --confirm-public to accept that"
+            )
+    report.say(GITHUB_WARNING)
+    return {"host": host, "repo": repo}
+
+
+def _record_repository(main: Path, source: dict) -> None:
+    wanted = _identity_keys(source)
+    records.update(main, records.REPOSITORY, lambda current: wanted, push_guard=_no_guard)
+
+
+def _unstorable(items: list[ClosedTicket]) -> list[str]:
+    """Why `github` storage cannot hold some of `items` unaltered."""
+    problems = []
+    for item in items:
+        odd = unknown_files(item.files)
+        if odd:
+            problems.append(f"{item.slug} holds files with no place on an issue: {', '.join(odd)}")
+        for name, data in item.files.items():
+            try:
+                codec.decode(f"{item.slug}/{name}", data)
+            except StorageError as exc:
+                problems.append(str(exc))
+    return problems
+
+
+def _publish_github(main: Path, store: GitHubStorage, items: list[ClosedTicket]) -> None:
+    """Give each closed ticket a record and a closed issue, then prove both hold
+    its files (line endings normalized). Safe to run again."""
+    exclude.add(main, layout.GITHUB)
+    epoch = store.epoch(main)
+    client = store.client(main)
+    for item in items:
+        texts = {n: codec.decode(n, data) for n, data in item.files.items()}
+        documents = {n: t for n, t in texts.items() if n in ISSUE_DOCUMENTS}
+        controls = {n: t for n, t in texts.items() if n not in ISSUE_DOCUMENTS}
+
+        def create(current: dict | None, controls: dict = controls, ticket: ClosedTicket = item) -> dict:
+            if current is None or current.get("epoch") != epoch:
+                made = records.empty(epoch)
+                made["files"], made["closed"] = dict(controls), ticket.folder
+                return made
+            if current["files"] != controls:
+                raise MigrationError(f"{ticket.slug} already exists on `github` with other content")
+            return current
+
+        store._store(main, item.slug, create)
+        record = store._ensure_issue(main, item.slug, client)
+        stale = {
+            n: t for n, t in documents.items()
+            if record["docs"].get(n, {}).get("digest") != codec.digest(t)
+        }
+        if stale:
+            stopped = store.push_documents(main, item.slug, stale)
+            if stopped:
+                raise MigrationError(f"{item.slug}: {stopped}")
+        reason = "completed" if item.folder == "completed" else "not_planned"
+        client.update_issue(record["issue"], state="closed", state_reason=reason)
+        _verify_github(main, store, client, item, texts)
+        directory = store._directory(main, item.slug)
+        for name, text in texts.items():
+            (directory / name).write_text(codec.newlines(text), encoding="utf-8", newline="")
+        store._save_base(
+            main, item.slug, {n: codec.digest(t) for n, t in texts.items() if n != "status.md"}
+        )
+
+
+def _verify_github(
+    main: Path, store: GitHubStorage, client: Gh, item: ClosedTicket, texts: dict[str, str]
+) -> None:
+    record = store._record(main, item.slug)
+    held, problems = trust.assemble(client, record, client.issue(record["issue"]), item.slug)
+    wrong = [
+        name for name, text in texts.items()
+        if (held.get(name) != codec.newlines(text) if name in ISSUE_DOCUMENTS
+            else record["files"].get(name) != text)
+    ]
+    if problems or wrong:
+        raise MigrationError(f"verification failed for {item.slug}: {problems or wrong}")
+
+
+def _merge_shared_events(main: Path, items: list[ClosedTicket], events: list[dict]) -> None:
+    moved = {int(item.number) for item in items}
+
+    def build(shared: list[dict]) -> tuple[list[dict], None]:
+        known = {gitio.dump_line(r) for r in shared}
+        return [
+            r for r in events
+            if r.get("number") in moved
+            and r.get("event") in ("claim", "reopened", *_TERMINAL)
+            and gitio.dump_line(r) not in known
+        ], None
+
+    gitio.ledger_append(main, build, guard=_no_guard)
+
+
+def _remove_completed(main: Path, items: list[ClosedTicket], report: Report) -> None:
+    """Take the copied tickets out of the committed archive."""
+    completed = layout.completed_root(main)
+    if completed.is_dir():
+        rel = f"{layout.TICKETS_DIR}/{layout.COMPLETED}"
+        if gitio.git(main, "ls-files", "--", rel).stdout.strip():
+            gitio.git(main, "rm", "-r", "-q", "--", rel)
+    for left in _remove_copied(completed, items):
+        report.say(f"left in place (not a migrated copy): {left}")
+
+
+def _to_github(main: Path, items: list[ClosedTicket], events: list[dict], run: str,
+               colliding: list[ClosedTicket], report: Report, source: dict) -> None:
+    store = _store(source, run)
+    _record_repository(main, source)
+    if colliding:
+        exclude.add(main)
+        exclude.verify(main)
+        _archive_colliding(main, colliding, report)
+    _publish_github(main, store, items)
+    if source["from"] == "local":
+        _merge_shared_events(main, items, events)
+    else:
+        _remove_completed(main, [*items, *colliding], report)
+    try:
+        _commit_and_push(
+            main, "github", run, [], push_guard.check, extra=_identity_keys(source)
+        )
+    except MigrationError:
+        _clear_marker(main)
+        raise
+    if source["from"] == "committed":
+        _remove_archives(main, [*items, *colliding], run)
+
+
 # ── project-wide directions ───────────────────────────────────────────────
 
 def _to_local(main: Path, items: list[ClosedTicket], events: list[dict], run: str,
-              colliding: list[ClosedTicket], report: Report) -> None:
+              colliding: list[ClosedTicket], report: Report, source: dict) -> None:
     exclude.add(main)
     exclude.verify(main)
     root = layout.local_root(main)
@@ -534,19 +724,15 @@ def _to_local(main: Path, items: list[ClosedTicket], events: list[dict], run: st
     # Every source is checked at the destination before anything is removed.
     _verify_files(root, items)
     _merge_local_events(main, events)
-    completed = layout.completed_root(main)
-    if completed.is_dir():
-        rel = f"{layout.TICKETS_DIR}/{layout.COMPLETED}"
-        if gitio.git(main, "ls-files", "--", rel).stdout.strip():
-            gitio.git(main, "rm", "-r", "-q", "--", rel)
-    for left in _remove_copied(completed, [*items, *colliding]):
-        report.say(f"left in place (not a migrated copy): {left}")
+    if source["from"] == "committed":
+        _remove_completed(main, [*items, *colliding], report)
     try:
         _commit_and_push(main, "local", run, [], push_guard.check)
     except MigrationError:
         _clear_marker(main)
         raise
-    _remove_archives(main, [*items, *colliding], run)
+    if source["from"] == "committed":
+        _remove_archives(main, [*items, *colliding], run)
 
 
 def _move_into_committed(main: Path, items: list[ClosedTicket], events: list[dict], run: str,
@@ -584,20 +770,6 @@ def _remove_local_sources(main: Path, items: list[ClosedTicket]) -> None:
         _discard(root / item.folder / item.slug)
 
 
-def _source(main: Path, to: str) -> list[ClosedTicket]:
-    backend = CommittedStorage() if to == "local" else LocalStorage()
-    return backend.enumerate_closed(main)
-
-
-def _destination(main: Path, to: str) -> list[ClosedTicket]:
-    backend = LocalStorage() if to == "local" else CommittedStorage()
-    return backend.enumerate_closed(main)
-
-
-def _source_events(main: Path, to: str, shared: list[dict]) -> list[dict]:
-    return shared if to == "local" else gitio.ledger_read(main, LOCAL_LEDGER)
-
-
 def _current(main: Path) -> tuple[str, settings.TicketSettings, str | None]:
     try:
         project = settings.load_ticket_settings(main)
@@ -608,25 +780,57 @@ def _current(main: Path) -> tuple[str, settings.TicketSettings, str | None]:
 
 
 def _plan(
-    main: Path, to: str
+    main: Path, to: str, source: dict
 ) -> tuple[list[ClosedTicket], list[ClosedTicket], list[dict]]:
     """(movable sources, colliding sources, source events), read now."""
     shared = gitio.ledger_read(main)
-    events = _source_events(main, to, shared)
-    foreign = _foreign_numbers(shared, events) if to == "committed" else None
-    items, colliding = _collisions(_source(main, to), _destination(main, to), foreign)
+    local = source["from"] == "local"
+    events = gitio.ledger_read(main, LOCAL_LEDGER) if local else shared
+    foreign = _foreign_numbers(shared, events) if local else None
+    # An issue destination is checked ticket by ticket as it is written.
+    existing = [] if to == "github" else (
+        LocalStorage() if to == "local" else CommittedStorage()
+    ).enumerate_closed(main)
+    items, colliding = _collisions(
+        _source_backend(source).enumerate_closed(main), existing, foreign
+    )
     return items, colliding, events
 
 
+def _unfinished_closes(main: Path, source: dict, events: list[dict]) -> list[str]:
+    """Tickets the ledger calls closed whose record is still open: migrating now
+    would leave them behind."""
+    open_numbers = set(_open_numbers(events))
+    stuck = sorted(
+        slug[:4] for slug, record in _source_backend(source)._live(main).items()
+        if record["closed"] is None and int(slug[:4]) not in open_numbers
+    )
+    if not stuck:
+        return []
+    return [
+        f"the close of {', '.join(stuck)} is not finished: run the command that closed it "
+        "again (cancel, abandon, or deliver-publish); after an interrupted reopen, remove "
+        "the ticket branch and reopen again"
+    ]
+
+
 def _plan_refusals(
-    main: Path, events: list[dict], colliding: list[ClosedTicket], *, leave_colliding: bool
+    main: Path, to: str, events: list[dict], items: list[ClosedTicket],
+    colliding: list[ClosedTicket], source: dict, *, leave_colliding: bool
 ) -> list[str]:
     refusals = _refusals(main, events, shared_state=True)
+    if source["from"] == "github":
+        refusals += _unfinished_closes(main, source, events)
     settings_path = main / settings.SETTINGS_FILE
     if settings_path.exists() and not gitio.git(main, "ls-files", "--", settings.SETTINGS_FILE).stdout:
         refusals.append(f"{settings.SETTINGS_FILE} is not committed")
     if colliding and not leave_colliding:
-        refusals.append("duplicate ticket numbers (use --leave-colliding to set them aside)")
+        numbers = ", ".join(sorted({f"{t.number} ({t.slug})" for t in colliding}))
+        refusals.append(
+            f"duplicate ticket numbers: {numbers} (use --leave-colliding to set them aside)"
+        )
+    if to == "github":
+        refusals += _unstorable(items)
     return refusals
 
 
@@ -639,6 +843,9 @@ def migrate(
     leave_colliding: bool = False,
     import_local: bool = False,
     confirm: bool = False,
+    repo: str | None = None,
+    host: str | None = None,
+    confirm_public: bool = False,
 ) -> Report:
     """Plan (and with `apply`, perform) a migration to `to`."""
     _check_mode(to)
@@ -647,8 +854,10 @@ def migrate(
     if this_clone:
         return _this_clone(main, to, current, project, override, apply=apply, confirm=confirm)
     if import_local:
-        if to != "committed" or project.storage != "committed":
-            raise MigrationError("--import-local adds local tickets to a `committed` project")
+        if to not in ("committed", "github") or project.storage != to:
+            raise MigrationError(
+                "--import-local adds local tickets to a `committed` project (or `github`)"
+            )
     elif override:
         raise MigrationError("this clone has a local override; remove it with --this-clone first")
     kind = "import" if import_local else "switch"
@@ -668,25 +877,44 @@ def migrate(
     if not resuming and not import_local and project.storage == to:
         raise MigrationError(f"the project is already in `{to}` mode")
 
-    items, colliding, events = _plan(main, to)
     report = Report()
+    if marker is not None:
+        source = {k: marker.get(k) for k in ("from", "from_epoch", "host", "repo")}
+        source["from"] = source["from"] or ("committed" if to == "local" else "local")
+    else:
+        source = {
+            "from": "local" if import_local else project.storage,
+            "from_epoch": project.epoch or "0",
+            "host": project.host,
+            "repo": project.repo,
+        }
+        if to == "github" and not import_local:
+            source.update(_github_target(main, repo, host, confirm_public, report))
+    source = {k: v for k, v in source.items() if v is not None}
+    if to == "github" and (import_local or marker is not None):
+        # An import and a resumed run publish too: visibility may have changed.
+        _github_target(main, source["repo"], source["host"], confirm_public, report)
+    items, colliding, events = _plan(main, to, source)
     report.say(f"migrate to {to}: {len(items)} closed ticket(s) to move")
     report.say(NOTE_VERSION)
-    if to == "committed" and not import_local:
+    leaving_local = source["from"] == "local" and not import_local
+    if leaving_local:
         report.say(NOTE_LEAVE_LOCAL)
+    if source["from"] == "github":
+        report.say("The issues and control records stay on GitHub with their history.")
     for item in colliding:
         report.say(f"colliding number {item.number}: {item.folder}/{item.slug}")
     if resuming and apply:
         _require_main(main)
     refusals = (
         [] if resuming
-        else _plan_refusals(main, events, colliding, leave_colliding=leave_colliding)
+        else _plan_refusals(main, to, events, items, colliding, source, leave_colliding=leave_colliding)
     )
     if not apply:
         report.lines += [f"would refuse: {r}" for r in refusals]
         report.say("dry run: nothing changed (pass --apply)")
         return report
-    if to == "committed" and not import_local and not confirm:
+    if leaving_local and not confirm:
         refusals.append(f"{NOTE_LEAVE_LOCAL} Pass --confirm to accept that.")
     if refusals:
         for item in colliding:
@@ -700,35 +928,45 @@ def migrate(
     journal.parent.mkdir(parents=True, exist_ok=True)
     journal.write_text(json.dumps({"to": to, "run": run, "kind": kind}) + "\n", encoding="utf-8")
     if resuming:
-        _restore_uncommitted(main, to, run)
-        items, colliding, events = _plan(main, to)
+        _restore_uncommitted(main, to, run, source)
+        items, colliding, events = _plan(main, to, source)
         if not _committed_locally(main, run):
             # No commit yet: everything must hold as it did for a fresh run.
-            again = _plan_refusals(main, events, colliding, leave_colliding=leave_colliding)
+            again = _plan_refusals(
+                main, to, events, items, colliding, source, leave_colliding=leave_colliding
+            )
             if again:
                 raise MigrationError("cannot resume: " + "; ".join(again))
     else:
-        _set_marker(main, to, run, kind)
+        _set_marker(main, to, run, kind, source)
         # Read again now that the marker stops other clones writing.
-        items, colliding, events = _plan(main, to)
-        again = _plan_refusals(main, events, colliding, leave_colliding=leave_colliding)
+        items, colliding, events = _plan(main, to, source)
+        again = _plan_refusals(
+            main, to, events, items, colliding, source, leave_colliding=leave_colliding
+        )
         if again:
             _clear_marker(main)
             journal.unlink(missing_ok=True)
             raise MigrationError("; ".join(again))
 
+    epoch = (project.epoch or "0") if import_local else run
     if to == "local":
-        _to_local(main, items, events, run, colliding, report)
-    else:
+        _to_local(main, items, events, run, colliding, report, source)
+    elif to == "committed":
         _archive_colliding(main, colliding, report)
         _move_into_committed(main, items, events, run, switch=not import_local)
+    elif import_local:
+        _archive_colliding(main, colliding, report)
+        _publish_github(main, _store(source, epoch), items)
+        _merge_shared_events(main, items, events)
+    else:
+        _to_github(main, items, events, run, colliding, report, source)
 
     if not import_local:
         _append_shared(main, [{"event": guard.EPOCH_EVENT, "epoch": run}], _no_guard)
-    if to == "committed":
+    if source["from"] == "local":
         _remove_local_sources(main, [*items, *colliding])
-    epoch = project.epoch if import_local else run
-    mode.write_state(main, mode.State(to, epoch))
+    mode.write_state(main, mode.State(to, project.epoch if import_local else run))
     if not import_local:
         (main / guard.SEEN_FILE).write_text(f"{run}\n", encoding="utf-8")
     _clear_marker(main)
@@ -758,8 +996,10 @@ def _this_clone(
     marker or epoch and removes nothing shared."""
     from lib import ticket  # the claim lock lives there; ticket imports storage
 
-    if project.storage != "committed":
+    if project.storage not in ("committed", "github"):
         raise MigrationError("--this-clone only applies to a project in `committed` mode")
+    if to not in ("local", project.storage):
+        raise MigrationError(f"--this-clone moves to `local` or back to `{project.storage}`")
     if current == to:
         raise MigrationError(f"this clone is already in `{to}` mode")
     report = Report()
@@ -775,21 +1015,24 @@ def _this_clone(
             items: list[ClosedTicket] = []
             refusals: list[str] = []
             report.say("this clone returns to local to finish its in-flight local tickets")
+        elif to == "local" and project.storage == "github":
+            raise MigrationError("one clone of a `github` project cannot be moved to `local`")
         elif to == "local":
             events = _shared_events(main)
             refusals = _refusals(main, events, shared_state=False)
-            items, colliding = _collisions(_source(main, "local"), local.enumerate_closed(main))
+            items, colliding = _collisions(
+                CommittedStorage().enumerate_closed(main), local.enumerate_closed(main)
+            )
             report.say(f"this clone to local: {len(items)} closed ticket(s) to copy")
             if colliding:
                 refusals.append("local tickets already use numbers " + ", ".join(t.number for t in colliding))
         else:
             events = gitio.ledger_read(main, LOCAL_LEDGER)
             refusals = _refusals(main, events, shared_state=False)
-            items, colliding = _collisions(
-                local.enumerate_closed(main), CommittedStorage().enumerate_closed(main)
-            )
+            held = [] if project.storage == "github" else CommittedStorage().enumerate_closed(main)
+            items, colliding = _collisions(local.enumerate_closed(main), held)
             only_local = [*items, *colliding]
-            report.say(f"this clone to committed: {len(only_local)} ticket(s) exist only here")
+            report.say(f"this clone to {to}: {len(only_local)} ticket(s) exist only here")
             if only_local and not confirm:
                 refusals.append(
                     "tickets exist only in this clone (they stay in .tickets/local; "
@@ -813,7 +1056,7 @@ def _this_clone(
             mode.write_state(main, mode.State("local", project.epoch, override=True))
         else:
             settings.set_table_keys(local_file, "tickets", {"storage": None})
-            mode.write_state(main, mode.State("committed", project.epoch))
+            mode.write_state(main, mode.State(project.storage, project.epoch))
         report.say("done: this clone only")
         report.applied = True
         return report
@@ -831,6 +1074,8 @@ def recover(project_dir: Path, *, confirm: bool = False) -> Report:
     if marker is None:
         raise MigrationError("no migration marker is set; there is nothing to recover")
     to, run, kind = str(marker.get("to")), str(marker.get("run")), marker.get("kind")
+    source = {k: marker[k] for k in ("from", "from_epoch", "host", "repo") if marker.get(k)}
+    source.setdefault("from", "committed" if to == "local" else "local")
     _require_main(main)
     if gitio.has_remote(main):
         gitio.git(main, "fetch", "-q", "origin", "main")
@@ -845,26 +1090,36 @@ def recover(project_dir: Path, *, confirm: bool = False) -> Report:
             "before it does."
         )
     elif direction == "forward" and to == "local":
-        report.say(
-            "the lost clone held the local copies; this clone rebuilds them from "
-            f"{commit[:12]}~1 and the ledger archives"
+        origin = (
+            "the issues" if source["from"] == "github"
+            else f"{commit[:12]}~1 and the ledger archives"
         )
+        report.say(f"the lost clone held the local copies; this clone rebuilds them from {origin}")
     elif to == "local":
-        report.say("the lost clone held only copies; the committed tickets are untouched")
-    else:
+        report.say("the lost clone held only copies; the source tickets are untouched")
+    elif source["from"] == "local":
         report.say(
             "the lost clone held the local sources; "
             + ("they are already published" if commit else "its tickets are not on the remote")
+        )
+    else:
+        report.say(
+            "the lost clone held only copies; the "
+            + ("destination has them" if commit else "source tickets are untouched")
         )
     if not confirm:
         report.say("dry run: nothing changed (pass --confirm)")
         return report
     if direction == "forward":
-        if to == "local":
+        if to == "local" and source["from"] == "github":
+            _place_local(main, _source_backend(source).enumerate_closed(main), report)
+        elif to == "local":
             _remove_archives(main, _rebuild_local(main, commit, run, report), run)
+        elif to == "github" and source["from"] == "committed":
+            _remove_archives(main, _proven_on_github(main, source, run), run)
         _append_shared(main, [{"event": guard.EPOCH_EVENT, "epoch": run}], _no_guard)
     elif _journal(main).get("run") == run:
-        _undo_unpushed(main, to, run)
+        _undo_unpushed(main, to, run, source)
     _clear_marker(main)
     (main / JOURNAL).unlink(missing_ok=True)
     _log(main, "-", [], f"recovered-{direction}")
@@ -898,6 +1153,28 @@ def _rebuild_local(
     items += [t for t in CommittedStorage().enumerate_closed(main) if t.folder != "completed"]
     present = {(t.folder, t.slug) for t in items}
     items += [t for t in _archived_before_removal(main, run) if (t.folder, t.slug) not in present]
+    _place_local(main, items, report)
+    return items
+
+
+def _proven_on_github(main: Path, source: dict, run: str) -> list[ClosedTicket]:
+    """The ledger archives whose ticket the issues demonstrably hold."""
+    held = {
+        t.slug: {n: codec.newlines(d.decode("utf-8")) for n, d in t.files.items()}
+        for t in _store(source, run).enumerate_closed(main)
+    }
+    return [
+        item for item in CommittedStorage().enumerate_closed(main)
+        if item.folder != "completed" and item.slug in held
+        and all(
+            held[item.slug].get(n) == codec.newlines(d.decode("utf-8"))
+            for n, d in item.files.items()
+        )
+    ]
+
+
+def _place_local(main: Path, items: list[ClosedTicket], report: Report) -> None:
+    """Write `items` into this clone's local directory without replacing anything."""
     exclude.add(main)
     exclude.verify(main)
     root = layout.local_root(main)
@@ -916,14 +1193,13 @@ def _rebuild_local(
             _write(root, item)
     _verify_files(root, movable)
     _merge_local_events(main, gitio.ledger_read(main))
-    return items
 
 
-def _undo_unpushed(main: Path, to: str, run: str) -> None:
+def _undo_unpushed(main: Path, to: str, run: str, source: dict) -> None:
     """Roll back this clone's own unfinished run."""
     if _head_is_run(main, run) and gitio.has_remote(main) and not _on_origin(main, run):
         gitio.git(main, "reset", "--keep", "HEAD~1")
-    _restore_uncommitted(main, to, run)
+    _restore_uncommitted(main, to, run, source)
 
 
 # ── first-time setup ──────────────────────────────────────────────────────
@@ -933,8 +1209,12 @@ SETUP_WARNING = (
 )
 
 
-def setup(project_dir: Path, to: str) -> Report:
-    """Choose the mode of a project that has no tickets yet (`/init`)."""
+def setup(
+    project_dir: Path, to: str, *, repo: str | None = None, host: str | None = None,
+    confirm: bool = False,
+) -> Report:
+    """Choose the mode of a project that has no tickets yet (`/init`). `confirm`
+    accepts a repository that is not private."""
     _check_mode(to)
     main = guard.main_dir(project_dir)
     current, project, override = _current(main)
@@ -943,14 +1223,24 @@ def setup(project_dir: Path, to: str) -> Report:
         report.say(f"already in `{to}` mode")
     else:
         completed = layout.completed_root(main)
-        records = _shared_events(main)
-        if override or _open_numbers(records) or (completed.is_dir() and any(completed.iterdir())):
+        shared = _shared_events(main)
+        if override or _open_numbers(shared) or (completed.is_dir() and any(completed.iterdir())):
             raise MigrationError("this project already has tickets; use `migrate-storage`")
         if project.storage != "committed":
             raise MigrationError("the mode is already set; use `migrate-storage` to change it")
-        settings.set_table_keys(main / settings.SETTINGS_FILE, "tickets", {"storage": to})
+        chosen: dict[str, str | None] = {"storage": to}
+        if to == "github":
+            target = _github_target(main, repo, host, confirm, report)
+            chosen.update(target)
+            exclude.add(main, layout.GITHUB)
+            exclude.verify(main, layout.GITHUB)
+            gitio.ensure_ledger(main)
+            _record_repository(main, target)
+        settings.set_table_keys(main / settings.SETTINGS_FILE, "tickets", chosen)
         report.say(f"wrote [tickets] storage = {to!r} to {settings.SETTINGS_FILE} (commit it)")
         report.applied = True
+        if to == "github":
+            mode.write_state(main, mode.State("github", project.epoch))
     if to == "local":
         mode.write_state(main, mode.State("local", project.epoch))
         exclude.verify(main)

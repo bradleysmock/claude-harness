@@ -13,7 +13,7 @@ from lib import gitio
 MIGRATION_TRAILER = "Ticket-Storage-Migration:"
 #: A per-ticket path in a project tree, or a ticket archive on the ledger branch.
 _TICKET_PATH = re.compile(
-    r"(?:^|/)\.tickets/(?:local/|completed/|\d{4}-)|^(?:cancelled|abandoned)/\d{4}-"
+    r"(?:^|/)\.tickets/(?:local/|github/|completed/|\d{4}-)|^(?:cancelled|abandoned)/\d{4}-"
 )
 _OPTIONS_WITHOUT_VALUE = ("-u", "--set-upstream", "--force", "-f")
 
@@ -68,5 +68,5 @@ def check(repo: Path, args: tuple[str, ...]) -> None:
                 continue
             raise gitio.PushVetoed(
                 f"push blocked: commit {commit[:12]} carries ticket path {hits[0][1]!r} "
-                "and this clone keeps tickets local"
+                "and ticket files stay out of git here"
             )

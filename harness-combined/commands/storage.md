@@ -6,6 +6,7 @@ Choose or change where tickets are stored (`/storage`).
 |---|---|---|
 | `committed` (default) | tracked, delivered with the code | yes |
 | `local` | untracked, in this clone only | no: documents never leave the machine; titles, slugs, and lead-approved learnings still do |
+| `github` | one issue per ticket; a gitignored cache here | yes: through the issues, and control records on `harness-tickets` |
 
 Run every command from the main project root. Always show its full output to the lead, including every colliding or refused ticket.
 
@@ -20,6 +21,15 @@ It refuses while any ticket is in flight, with uncommitted or unrecognized files
 
 - **Another clone's local tickets**, once the project is `committed`: `ticket migrate-storage --to committed --import-local --apply` in that clone.
 - **A lost or abandoned run** (its marker blocks everyone): `ticket migrate-storage --recover` shows what would happen and what the lost clone held; add `--confirm` to do it.
+
+## `github`
+
+- Into it: add `--repo <owner/name>` (and `--host <host>` if not github.com). Every run that publishes (dry run, apply, resume, `--import-local`) checks visibility; add `--confirm-public` only when the lead accepts that tickets and gate findings become readable beyond the team, or that `origin`'s visibility cannot be checked. Files that are not UTF-8, contain NUL, or have no place on an issue are listed and must be fixed first.
+- Out of it: the issues and control records stay on GitHub with their history. Say so.
+- Moving back in later creates new issues.
+- A run that hits a rate limit or loses a response is safe to re-run.
+- Issue text no longer matching its manifest (a web edit, an extra or missing comment) blocks reads, builds, and publishes: `ticket adopt XXXX` shows it with its authors; run the printed `--confirm` only after the lead has read it. Then `ticket approve XXXX` again. Text typed into a new issue before `problem.md` was published is adopted the same way, as `problem.md`; if there is also a local draft, `sync` refuses to overwrite it, so move the draft aside, `sync`, merge the two, and publish.
+- The autopilot watcher does not support `github`.
 
 ## This clone only
 

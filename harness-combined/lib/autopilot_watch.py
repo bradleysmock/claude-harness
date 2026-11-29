@@ -128,11 +128,18 @@ def _needs_attention_path(repo: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def require_supported(repo: Path) -> None:
+    """The watcher gates on a committed or local approval; `github` has neither."""
+    if storage.get_backend(repo).name == "github":
+        raise storage.StorageError("the autopilot watcher does not support `github` ticket storage")
+
+
 def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
     """Every locally-worktreed, claimed ticket with a readable `status.md`."""
     offset = ticket._project_offset(repo)
     entries = worktrees.branch_map(repo)
     project = (entries[0].path / offset).resolve()
+    require_supported(repo)
     backend = storage.get_backend(repo)
     out: list[TicketInfo] = []
     for record in ticket.list_tickets(repo):

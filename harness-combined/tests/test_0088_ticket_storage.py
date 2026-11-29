@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from gh_support import install, make_github
 
 from lib import gitio, storage, ticket
 from lib.storage import digest, guard
@@ -577,9 +578,13 @@ class NoGitWrites(CommittedStorage):
         pass
 
 
-@pytest.fixture(params=["committed", "stub", "local"])
+@pytest.fixture(params=["committed", "stub", "local", "github"])
 def contract(request: pytest.FixtureRequest, tmp_path: Path):
-    project = _init(tmp_path / "repo")
+    if request.param == "github":  # against the fake `gh` (ticket 0090)
+        install(tmp_path, request.getfixturevalue("monkeypatch"))
+        project = make_github(tmp_path / "repo")
+    else:
+        project = _init(tmp_path / "repo")
     if request.param == "stub":
         NoGitWrites.records = []
         storage.register("stub", NoGitWrites, complete=True)
@@ -593,13 +598,14 @@ def contract(request: pytest.FixtureRequest, tmp_path: Path):
 def test_contract_claim_read_control_publish_close(contract) -> None:
     project, backend = contract
     slug, directory = _claim(project)
-    home = project if backend.name == "local" else directory.parent.parent
+    home = project if backend.name in ("local", "github") else directory.parent.parent
     assert backend.read(home, slug, "status.md")
     assert backend.read(home, slug, "problem.md") is None
     assert slug in [ref.slug for ref in backend.list_refs(home)]
     backend.control_set(project, slug, "effort", "medium")
     assert backend.control_get(project, slug, "effort") == "medium"
     _design(directory)
+    backend.publish(project, slug, "design")  # the flows publish before approving
     backend.approve(project, slug)
     assert backend.preflight(project, slug, "build") == []
     assert backend.preflight(project, slug, "deliver") == []
@@ -612,6 +618,8 @@ def test_contract_claim_read_control_publish_close(contract) -> None:
         backend.close_finalize(project, slug, outcome)
     if backend.name == "local":  # no git documents: finalize archives the files
         assert (project / ".tickets" / "local" / "cancelled" / slug / "status.md").is_file()
+    elif backend.name == "github":
+        assert (project / ".tickets" / "github" / "abandoned" / slug / "status.md").is_file()
     else:
         assert backend.ticket_dir(project, slug) == directory
 

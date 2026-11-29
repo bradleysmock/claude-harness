@@ -58,6 +58,8 @@ directory, never in a worktree.
 
 ## Step 4 — Critic (design phase)
 
+**Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
+
 Spawn the critic subagent with **Phase: design**, **Ticket: XXXX-<slug>**,
 **Round: 1**, passing the ticket artifacts plus the structured spec metadata
 (id, target_file, description, acceptance_criteria) — **not** the raw generated
