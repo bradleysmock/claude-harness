@@ -5,76 +5,84 @@
 
 ## Approach
 
-One rule replaces the fixed round counts: a ticket is ready only when the latest review is clean and covers the current content. A small Python helper applies it from records appended to `critic-findings.md`. Flows ask the helper what to do next and do only that.
+A ticket is ready only when the latest review is clean and covers the current content. `lib/review_loop.py` owns that rule and its records. Flows do what it says, and `approve` and delivery call it themselves.
 
 ## Components
 
 | Component | Responsibility |
 |-----------|----------------|
-| `lib/review_loop.py` (new) | Pure `decide()`; record parsing; digests; CLI `next`, `record`, `grant`, `accept` |
-| Round records | Hidden `harness-review-round` JSON marker in each round section: loop, round, digest, finding ids and keys |
-| `lib/settings.py` | Typed `[review] max_rounds` |
-| `context/critic-brief.md` | Pin `No findings.`; accept a list of resolved findings; emit `Recurs: <id>` |
-| `commands/problem.md`, `replan.md`, `refine.md` | Design loop; score-spec fixes feed back into it |
-| `build-ticket.md`, `repair-escalation.md`, `autopilot-ticket.md`, `autopilot-batch.md` | Code loop; verify after craft polish |
-| `deliver-ticket.md` | Refuse unless `ready` when code records exist |
-| `harness-reference.md`, `README.md` | Describe the rule and setting |
+| `lib/review_loop.py` (new) | Frozen dataclasses for round, grant, accept, polish; `Action` enum; pure `decide()`; CLI `next`, `record`, `grant`, `accept` |
+| `review-record.json` in the ticket dir | Helper-only, atomic writes; added to `github` `UPLOADED_CONTROLS` so it stays off the issue |
+| `gates/critic_finding_parser.py` | Strict mode: header blocks only, count line, `Still:`, `Resolved:`, `Recurs:` |
+| `context/critic-brief.md`, `agents/critic.md` | Count line (`Findings: BLOCKER=n MAJOR=n MINOR=n OBS=n`) and id labels |
+| `lib/ticket.py`, `lib/ticket_cli.py` | Refusal in `deliver_commit`, `deliver_squash_batch`, and `approve` |
+| `lib/settings.py` | `[review] max_rounds`; wrong type, below 2, or unknown key raises; no local override |
+| `problem.md`, `replan.md`, `refine.md`, `spec-remediation.md` | Design loop |
+| `build-ticket.md`, `repair-escalation.md`, `autopilot-ticket.md`, `autopilot-batch.md`, `deliver-ticket.md` | Code and batch loops |
+| `init.md`, `harness-reference.md`, `README.md` | New rule, setting, narrowed `MAX_REPAIR_ATTEMPTS` |
+
+## Pinning and coverage
+
+- `next` returns the token, content id, scope, open ids, and resolved ids; `record` takes the token and one report per panel.
+- Design content id: `approval_digest` from `lib/storage/digest.py`.
+- Code content: reviewed commit and base. Current when `git merge-tree --write-tree --merge-base=<base> <new base> <reviewed>` matches HEAD outside ticket dirs (nested projects included) and the design digest is unchanged. Needs git 2.40; older exits non-zero.
+- Dirty means tracked or untracked non-ignored changes outside ticket dirs.
+- Batch: the record lives in the lead member's ticket dir on the batch branch and covers that branch.
 
 ## Decision order
 
-1. No round recorded: `review`.
-2. Digest accepted by the lead: `ready`.
-3. Latest round clean: `ready` if its digest is current; else `escalate` at the cap, else `review`.
-4. Latest round blocking, grant newer than it: `repair`, or `review` if content changed.
-5. Latest round blocking: `escalate` on recurrence or cap; else `review` if content changed, else `repair`.
+1. Dirty: `commit-first`. Accepted content: `ready`. No round: `review`.
+2. Latest clean: `ready` if current; else `escalate` at the cap, else `review`.
+3. Latest blocking with a newer grant: `review` if content changed, else `repair`.
+4. Latest blocking: `escalate` on recurrence or cap; else `review` if changed, else `repair`.
 
-## Tech Choices
+## Flow behaviour
 
-| Choice | Rationale |
-|--------|-----------|
-| Records in `critic-findings.md` | Already persisted in all three storage modes; no storage change |
-| Design digest: bytes of the three design documents | Records and status writes do not invalidate it |
-| Code digest: hash of the `merge-base...HEAD` diff outside `.tickets/`, without hunk headers or text-file index lines | Stable across a clean rebase; keeps whitespace; dirty tree is never `ready` |
-| Recurrence: critic tags `Recurs: <id>`, plus exact key reappearing | "Same problem" is judgment, since lines move; the stop is decided in Python |
-| Blocking means BLOCKER or MAJOR | Severity definitions unchanged |
+| Action | Interactive | Autopilot |
+|--------|-------------|-----------|
+| `repair` | Fix all BLOCKER/MAJOR, then ask again | Same |
+| `ready` | Present; do not auto-fix MINOR/OBS | Continue |
+| `escalate`, code or batch | Ask: grant, accept, or stop (`changes-requested`) | Grant once, run escalation diagnosis, then rewrite if still blocking; next `escalate` stops |
+| `escalate`, design | Ask; stop leaves the ticket unapproved at `solution` | Bail |
 
 ## Test Plan
 
 | Requirement | Test Type | Scenario(s) |
 |-------------|-----------|-------------|
-| FR-1 | Unit | Every branch of the decision order |
-| FR-2 | Unit | Clean and current, clean and stale, accepted |
-| FR-3 | Integration | Each kind of edit changes the digest |
-| FR-4 | Unit | Tagged and exact-key recurrence; persisted finding is not recurrence |
-| FR-5 | Unit | Default, configured, below minimum, grant reset |
-| FR-6 | Unit | Prose-only report, `No findings.`, parsed findings |
-| FR-7 | Content | Flows record only after fan-out verification |
-| FR-8 | Content | Design flows call the helper before presenting |
-| FR-9 | Content | Code flows call it; no attempt cap on review |
-| FR-10 | Content | Escalation options in interactive flows |
-| FR-11 | Unit | Second automatic grant refused |
-| FR-12 | Integration | No records, stale, ready, rebased sibling |
-| FR-13 | Integration | Records read back in committed, local, and github modes |
+| FR-1 | Unit | Every decision branch per loop |
+| FR-2 | Integration | Edit between `next` and `record`; reused token |
+| FR-3 | Unit | Clean current, clean stale, accepted, later edit |
+| FR-4 | Integration | Dirty, untracked, nested project, design edit after code review |
+| FR-5 | Integration | Several commits since review; rewritten history |
+| FR-6 | Unit | Malformed headers, count mismatch, missing panel, finding table |
+| FR-7 | Unit | Missing label, unknown id, moved lines |
+| FR-8 | Unit | Returned versus still present |
+| FR-9 | Unit | Default, invalid values, grant reset |
+| FR-10 | Content | Each design flow returns to `next` after edits |
+| FR-11 | Content | Polish once; actions mapped |
+| FR-12 | Unit | Second automatic grant and design grant refused |
+| FR-13 | Integration | Approve refused, then allowed |
+| FR-14 | Integration | Single and batch refusal, missing record, rebased sibling |
+| FR-15 | Integration | Round trip in committed, local, and github modes |
 
 ## Tradeoffs
 
-- **Chose one digest rule over a separate verification step**: verification is just the review of the last change.
-- **Chose records in the findings file over a new control key**: less code, but a hand edit can forge them.
-- **Accepting risk of**: more rounds, so more time and usage; the cap bounds it per grant.
+- **Chose a helper-only record over markers in `critic-findings.md`**: report text cannot be read as state; existing consumers are unchanged.
+- **Chose replaying the reviewed change over hashing a diff**: independent of diff settings and context lines.
+- **Accepting**: more rounds and cost; tickets in flight need one explicit acceptance at delivery or approval.
 
 ## Risks
 
-- An agent can forge records or grant itself as lead. This catches omission, not deceit (#14).
-- A finding that is never fixed is not a recurrence; only the cap stops it.
-- A missed `Recurs` tag delays escalation to the cap.
-- Existing tests assert the old limits (`test_0033`, `test_0081`, and `MAX_REPAIR_ATTEMPTS` wording in `test_0044`, `test_0066`). Replace those assertions deliberately; do not just delete them.
-- A rebase with conflicts changes the digest and requires a new round. Intended.
+- A shell-capable agent can forge the record or accept as lead. This catches omission, not deceit (#14).
+- Finding labels are the critic's judgment; a mislabel delays or causes escalation. The cap still bounds it.
+- A finding never fixed is not a recurrence; only the cap stops it.
+- Assertions of the old limits (`test_0033`, `test_0044`, `test_0066`, `test_0081`) are replaced with assertions of the new rule, not deleted.
 
 ## Implementation Order
 
-1. `decide()` and record parsing, tests first.
-2. Digests, settings, and CLI.
-3. Critic brief changes.
-4. Design flows.
-5. Code flows, then delivery refusal.
-6. Reference, README, and old tests.
+1. `decide()`, dataclasses, record file.
+2. Strict parsing, ids, critic brief.
+3. Pinning, replay, settings, CLI.
+4. Refusal in approve and delivery.
+5. Design flows, then code and batch flows.
+6. Reference, README, old tests.
