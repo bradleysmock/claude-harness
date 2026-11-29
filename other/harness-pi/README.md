@@ -21,7 +21,7 @@ harness-pi/
     └── convert-commands.mjs     # regenerates prompts/ from harness-combined/commands/
 ```
 
-Skills are consumed directly from `../harness-combined/skills` (Pi supports the
+Skills are consumed directly from `../../harness-combined/skills` (Pi supports the
 Agent Skills standard natively), and `CLAUDE.md` is loaded by Pi as a context
 file with no changes.
 
@@ -31,7 +31,7 @@ file with no changes.
    `HARNESS_COMBINED_ROOT` to its absolute path.
 2. Bootstrap the Python engine's venv once (creates `harness-combined/.venv`):
    ```bash
-   bash ../harness-combined/bin/harness-server </dev/null   # Ctrl-C after "bootstrap complete"
+   bash ../../harness-combined/bin/harness-server </dev/null   # Ctrl-C after "bootstrap complete"
    ```
 3. Install the package into pi:
    ```bash
