@@ -42,7 +42,9 @@ def test_build_ticket_flow_has_precondition_and_cycle_check():
 def test_problem_phase4_has_cycle_check():
     text = _read("commands/problem.md")
     # Must validate the proposed edge (pre-write), not just on-disk state.
-    assert "assert_acyclic_with_proposed" in text
+    # The verb validates the proposed edge before writing it (ticket 0089).
+    assert 'control set XXXX depends-on' in text
+    assert "validates the proposed edge before" in text
     assert "TicketCyclicDependencyError" in text
     # Anchored to the status: solution write.
     assert "status: solution" in text

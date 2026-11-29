@@ -12,10 +12,12 @@ from typing import Any
 from lib import gitio, ticket_deps, worktrees
 from lib.storage import guard, layout
 from lib.storage.base import (
+    CLOSED_FOLDERS,
     OUTCOMES,
     PHASES,
     STATUSES,
     Capabilities,
+    ClosedTicket,
     FetchResult,
     InvalidIdentifier,
     PublishResult,
@@ -63,6 +65,41 @@ def _children(directory: Path) -> list[Path]:
         raise StorageReadError(f"cannot list {directory}: {exc}") from exc
 
 
+def directory_tickets(root: Path, folder: str) -> list[ClosedTicket]:
+    """The ticket directories directly under `root`, read as bytes. A symlink
+    anywhere inside is refused: a migration must not follow it."""
+    found: list[ClosedTicket] = []
+    for child in _children(root):
+        if not child.is_dir() or not child.name[:4].isdigit():
+            continue
+        files: dict[str, bytes] = {}
+        for path in sorted(child.rglob("*")):
+            if path.is_symlink() or child.is_symlink():
+                raise StorageReadError(f"refusing to migrate a symlink: {path}")
+            if path.is_file():
+                files[path.relative_to(child).as_posix()] = path.read_bytes()
+        found.append(ClosedTicket(child.name, folder, files))
+    return found
+
+
+def ledger_archives(project: Path, ref: str) -> list[ClosedTicket]:
+    """The cancelled and abandoned tickets archived at ledger revision `ref`."""
+    found: list[ClosedTicket] = []
+    for folder in CLOSED_FOLDERS[1:]:
+        listing = gitio.git(
+            project, "ls-tree", "-r", "-z", "--name-only", "--full-tree", ref, "--",
+            f"{folder}/", check=False,
+        )
+        if listing.returncode != 0:
+            raise StorageReadError(f"cannot list {ref}: {listing.stderr.strip()}")
+        files: dict[str, dict[str, bytes]] = {}
+        for path in filter(None, listing.stdout.split("\0")):
+            _, slug, rel = path.split("/", 2)
+            files.setdefault(slug, {})[rel] = gitio.blob_bytes(project, f"{ref}:{path}")
+        found += [ClosedTicket(slug, folder, docs) for slug, docs in sorted(files.items())]
+    return found
+
+
 class CommittedStorage:
     name = "committed"
     capabilities = Capabilities(may_publish_documents=True, untrusted_documents=False)
@@ -75,6 +112,10 @@ class CommittedStorage:
             return gitio.ledger_read(project, self.ledger)
         except gitio.LedgerReadError as exc:
             raise StorageReadError(str(exc)) from exc
+
+    def guard_records(self, project: Path) -> list[dict]:
+        """The events that can forbid writing: always the shared ledger's."""
+        return self.ledger_read(project)
 
     def ledger_fetch(self, project: Path) -> bool:
         if not gitio.uses_remote(project, self.ledger):
@@ -136,7 +177,7 @@ class CommittedStorage:
         refs: list[TicketRef] = []
         for base, completed in ((root, False), (layout.completed_root(project), True)):
             for child in _children(base):
-                if child.name == layout.COMPLETED or child.name.startswith((".", "_")):
+                if child.name in (layout.COMPLETED, layout.LOCAL) or child.name.startswith((".", "_")):
                     continue
                 if not child.is_dir():
                     continue
@@ -168,6 +209,14 @@ class CommittedStorage:
     def worktree_dir(self, project: Path, checkout: Path, slug: str) -> Path:
         """`slug`'s directory inside `checkout` (nesting-aware)."""
         return layout.join_ticket_dir(checkout, worktrees.project_offset(project), slug)
+
+    def status_dir(self, project: Path, checkout: Path, slug: str) -> Path:
+        """Where an in-flight ticket's files are, given its code checkout."""
+        return self.worktree_dir(project, checkout, slug)
+
+    def approval_key(self, directory: Path, fields: dict[str, str]) -> str:
+        """What identifies the recorded approval; "" when there is none."""
+        return fields.get("approved-commit", "")
 
     def ticket_dir(self, project: Path, ident: str) -> Path | None:
         """The authoritative working copy: the ticket's worktree when one is
@@ -432,7 +481,9 @@ class CommittedStorage:
             status=status,
             depends_on=tuple(part.strip() for part in value.split(",") if part.strip()),
         )
-        ticket_deps.assert_acyclic_with_proposed(layout.tickets_root(project), proposed)
+        infos = ticket_deps.load_project_statuses(project)
+        infos[number] = proposed
+        ticket_deps.assert_acyclic(ticket_deps.build_graph(infos))
 
     def control_delete(self, project: Path, ident: str, key: str) -> None:
         name = None if key in ("approval", "marker.refine-touched") else self._field_name(key)
@@ -565,6 +616,10 @@ class CommittedStorage:
         check_ident(ident)
         return []
 
+    def invalidate_approval(self, project: Path, ident: str) -> None:
+        """Nothing: the watcher's content-drift check already covers a revision."""
+        check_ident(ident)
+
     def approval_drift(self, project: Path, ident: str) -> str:
         """Empty when the design is unchanged since approval; otherwise why not.
         Any git failure reads as "not approved"."""
@@ -689,6 +744,15 @@ class CommittedStorage:
             raise InvalidIdentifier(f"invalid revision {rev!r}")
         rel = f"{layout.TICKETS_DIR}/{slug}/"
         gitio.git(project, "checkout", rev, "--", rel)
+
+    # ── migration ─────────────────────────────────────────────────────────
+
+    def enumerate_closed(self, project: Path) -> list[ClosedTicket]:
+        """Delivered tickets from `completed/`, cancelled and abandoned ones from
+        the ledger branch."""
+        found = directory_tickets(layout.completed_root(project), "completed")
+        ref = gitio.ledger_ref_name(project, gitio.uses_remote(project, self.ledger), self.ledger)
+        return found if ref is None else found + ledger_archives(project, ref)
 
     # ── guards ────────────────────────────────────────────────────────────
 

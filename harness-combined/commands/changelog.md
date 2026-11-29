@@ -79,6 +79,12 @@ if [ -n "$tag" ]; then
 fi
 
 # --- Ticket collector -------------------------------------------------------
+# Ticket-derived text stays out when the storage mode keeps documents local.
+publish_tickets=1
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" ] \
+    && [ "$(python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" may-publish 2>/dev/null || true)" = "no" ]; then
+    publish_tickets=0
+fi
 ticket_py="${CLAUDE_PLUGIN_ROOT:-}/lib/ticket.py"
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -f "$ticket_py" ] \
     && listing=$(python3 "$ticket_py" dirs 2>/dev/null); then
@@ -90,7 +96,7 @@ else
     status_files=$(ls .tickets/completed/*/status.md 2>/dev/null || true)  # fallback scan
 fi
     while IFS= read -r sf; do
-        [ -e "$sf" ] || continue
+        [ "$publish_tickets" -eq 1 ] && [ -e "$sf" ] || continue
         dir=$(dirname "$sf")
         base=$(basename "$dir")
         slug=${base#*-}

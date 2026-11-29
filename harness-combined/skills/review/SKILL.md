@@ -22,7 +22,7 @@ The non-interactive equivalent runs automatically at the end of `/build` as the 
 
 ## Ticket resolution
 
-If the user named a ticket number, use it. Otherwise scan `.tickets/` for tickets with `status: review-ready`. If exactly one exists, use it; if multiple exist, list them and require the lead to specify before continuing.
+If the user named a ticket number, use it. Otherwise take the tickets at `status: review-ready` from `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" list-json`. If exactly one exists, use it; if multiple exist, list them and require the lead to specify before continuing.
 
 ## Steps
 

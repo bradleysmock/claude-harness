@@ -8,6 +8,8 @@ from pathlib import Path
 
 TICKETS_DIR = ".tickets"
 COMPLETED = "completed"
+#: Untracked home of `local` mode tickets; never a ticket directory itself.
+LOCAL = "local"
 REFINE_MARKER = "refine-touched.md"
 
 
@@ -60,3 +62,7 @@ def remove_field(text: str, key: str) -> str:
 def stamp_status(text: str, status: str) -> str:
     text = rewrite_field(text, "status", status)
     return rewrite_field(text, "updated", date.today().isoformat())
+
+
+def local_root(project: Path) -> Path:
+    return project / TICKETS_DIR / LOCAL

@@ -8,8 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from lib import settings
-from lib.storage import guard
+from lib.storage import guard, mode
 from lib.storage.base import (
     OPERATIONS,
     StorageConfigError,
@@ -19,6 +18,7 @@ from lib.storage.base import (
     TicketStorage,
 )
 from lib.storage.committed import CommittedStorage
+from lib.storage.local import LocalStorage
 
 __all__ = [
     "StorageConfigError",
@@ -39,23 +39,26 @@ def register(name: str, factory: Callable[[], TicketStorage], *, complete: bool)
     _REGISTRY[name] = (factory, complete)
 
 
+def is_complete(name: str) -> bool:
+    entry = _REGISTRY.get(name)
+    return entry is not None and entry[1]
+
+
 def unregister(name: str) -> None:
     _REGISTRY.pop(name, None)
 
 
 register("committed", CommittedStorage, complete=True)
+register("local", LocalStorage, complete=True)
 
 
 def check_config(project: Path) -> str:
-    """The configured backend's name, or raise `StorageConfigError`."""
-    try:
-        name = settings.load_ticket_settings(guard.main_dir(project)).storage
-    except settings.SettingsError as exc:
-        raise StorageConfigError(str(exc)) from exc
+    """The backend this clone uses, or raise `StorageConfigError`."""
+    name = mode.resolve(guard.main_dir(project))
     entry = _REGISTRY.get(name)
     if entry is None:
         raise StorageConfigError(
-            f"unknown ticket storage {name!r} in {settings.SETTINGS_FILE}; "
+            f"unknown ticket storage {name!r} in .harness.toml; "
             f"this version knows {sorted(_REGISTRY)}"
         )
     if not entry[1]:

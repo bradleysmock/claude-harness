@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from lib.gitio import LedgerRef
+
 
 class StorageError(RuntimeError):
     """Any storage failure; callers fail closed."""
@@ -86,6 +88,23 @@ class TicketRef:
         return self.slug[:4]
 
 
+#: Where a closed ticket is filed; also the order duplicates are resolved in.
+CLOSED_FOLDERS = ("completed", "cancelled", "abandoned")
+
+
+@dataclass(frozen=True)
+class ClosedTicket:
+    """A closed ticket as a migration moves it: every file, byte for byte."""
+
+    slug: str
+    folder: str  # one of CLOSED_FOLDERS
+    files: dict[str, bytes]
+
+    @property
+    def number(self) -> str:
+        return self.slug[:4]
+
+
 @dataclass(frozen=True)
 class Capabilities:
     may_publish_documents: bool = True
@@ -113,10 +132,14 @@ class TicketStorage(Protocol):
 
     name: str
     capabilities: Capabilities
+    ledger: LedgerRef
 
     # ledger (number allocation and lifecycle events)
     def ledger_read(self, project: Path) -> list[dict]: ...
     def ledger_fetch(self, project: Path) -> bool: ...
+    def guard_records(self, project: Path) -> list[dict]: ...
+    def status_dir(self, project: Path, checkout: Path, slug: str) -> Path: ...
+    def approval_key(self, directory: Path, fields: dict[str, str]) -> str: ...
     def ledger_append(
         self, project: Path, build: Callable[[list[dict]], tuple[list[dict], Any]],
         *, push: bool = True, max_retries: int = 5,
@@ -160,6 +183,7 @@ class TicketStorage(Protocol):
     def preflight(self, project: Path, ident: str, phase: str) -> list[str]: ...
     def approve(self, project: Path, ident: str) -> PublishResult: ...
     def verify_approval(self, project: Path, ident: str) -> list[str]: ...
+    def invalidate_approval(self, project: Path, ident: str) -> None: ...
     def approval_drift(self, project: Path, ident: str) -> str: ...
     def drift_since(self, checkout: Path, directory: Path, commit: str) -> str: ...
 
@@ -178,6 +202,9 @@ class TicketStorage(Protocol):
     def classify_path(self, project: Path, path: str) -> str | None: ...
     def guard_push(self, repo: Path, args: tuple[str, ...]) -> None: ...
     def check_writable(self, project: Path) -> None: ...
+
+    # migration
+    def enumerate_closed(self, project: Path) -> list[ClosedTicket]: ...
 
 
 #: Every operation a backend must implement to be registered as complete.

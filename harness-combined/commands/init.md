@@ -47,6 +47,10 @@ CRAFT_REQUIRE_TEST_SURVIVAL = True
 0001
 ```
 
+### 3a — Choose where tickets are stored
+
+Ask the lead: `committed` (default — ticket files are tracked and shared) or `local` (ticket files stay untracked in this clone). Before they choose `local`, state both warnings: **local tickets are lost with the clone**, and **their numbers are invisible to others**. For `local`, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" setup-storage local` and commit `.harness.toml`; it refuses when tickets already exist (use `/storage` to migrate). For `committed`, do nothing.
+
 ### 4 — Add harness paths to `.gitignore`
 
 Ensure each of these entries is present in `.gitignore` (append any that are missing; create the file if absent):

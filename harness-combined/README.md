@@ -46,6 +46,10 @@ dir = ".worktrees"   # relative, first component hidden; e.g. ".claude/worktrees
 
 `.harness/local.toml` overrides it for one clone. Unset, the harness reuses the single directory already holding its worktrees, else `.worktrees/`, else `.harness-worktrees/` when `.worktrees` is already used for something else. Changing the setting only affects new worktrees. `/init` shows and records the choice.
 
+## Ticket storage
+
+Tickets are `committed` (tracked and shared; the default) or `local` (untracked in one clone, with documents never pushed). `/init` asks which; `/storage` migrates between them.
+
 ## Pipeline
 
 All work follows the same four-stage pipeline. The design stages are skippable for standalone work.

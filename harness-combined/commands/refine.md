@@ -46,7 +46,7 @@ If a ticket number is provided as an argument, resolve it with `ticket ticket-di
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX refine solution"
 ```
 
-If no artifact was changed this pass, skip the commit.
+If no artifact was changed this pass, skip the commit. If one was, the earlier approval no longer applies: run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" invalidate-approval XXXX` (in `local` mode this clears it, and the lead must approve again; `committed` needs nothing).
 
 6. When satisfied, suggest `/write-spec XXXX` to formalize the solution into specs, then `/build XXXX` to begin implementation.
 

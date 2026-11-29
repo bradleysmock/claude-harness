@@ -26,8 +26,7 @@ temp dirs left under `.harness/dry-run-tmp/` by a prior interrupted dry run.
 
 ## Step 1 — Resolve ticket, generate specs in-memory
 
-Resolve the ticket exactly as `build-ticket.md` Step 1 (scan `.tickets/`, then
-the completed archive). Confirm `status: solution`. Run the score-spec gate; on
+Resolve the ticket exactly as `build-ticket.md` Step 1 (`ticket ticket-dir`). Confirm `status: solution`. Run the score-spec gate; on
 BLOCK, show the failing checks and stop.
 
 Generate specs from `solution.md` following `write-spec-ticket.md` Steps 1–5 **with

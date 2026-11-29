@@ -142,7 +142,7 @@ The branch `ticket/XXXX-<slug>` and worktree `<worktree>` already exist — they
 **Write the active-ticket sentinel now, before anything else below** (this line, and only this line, sets it — the fallback branch further down no longer has its own copy). Run this at the repo root, with the explicit worktree-relative path — a bare `.tickets/.active` would resolve against the repo root's own `.tickets/`, not the worktree's, and the coverage gate (`gates/coverage.py`'s `_active_ticket_dir`) reads it from inside the worktree (`server.py` derives `standards_path` as `<directory>/.tickets/_standards.md`, where `directory` is the worktree):
 
 ```
-echo 'XXXX-<slug>' > <project>/.tickets/.active
+mkdir -p <project>/.tickets && echo 'XXXX-<slug>' > <project>/.tickets/.active
 ```
 
 **Cycle check on every `status.md` write.** Each time this flow writes `status.md`

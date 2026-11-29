@@ -803,6 +803,7 @@ def list_tickets(repo: Path) -> list[dict]:
     entries = worktrees.branch_map(repo)
     project = (entries[0].path / offset).resolve()
 
+    backend = _backend(repo)
     out: list[dict] = []
     for num in sorted(claims):
         claim_rec = claims[num]
@@ -816,9 +817,9 @@ def list_tickets(repo: Path) -> list[dict]:
             repo, claim_rec.get("branch", f"ticket/{full}"), entries, project
         )
         if worktree is not None:
-            # The nested location, else the flat one older checkouts used.
+            # Where the backend keeps it, else the flat one older checkouts used.
             for directory in (
-                _join_ticket_dir(worktree, offset, full),
+                backend.status_dir(repo, worktree, full),
                 _join_ticket_dir(worktree, Path("."), full),
             ):
                 text = _read_status(directory)

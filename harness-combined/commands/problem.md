@@ -279,29 +279,11 @@ limit). Write `<ticket-dir>/solution.md` (hard limit: 80 lines — use tables an
 <Ordered list of implementation steps. This is what /build uses to determine spec order.>
 ```
 
-**Dependency cycle check (before writing `status: solution`).** Phase 4 is the first write
-that may include a `depends-on:` field (see **Ticket dependencies** in
-`${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Because the check runs *before* the
-new `depends-on:` line is persisted, validate the **proposed** edge — the dependencies you are
-about to write — not just the on-disk graph. `ticket_deps.py` exposes an API shaped for exactly
-this so the about-to-be-written edge is included in the cycle / unknown-ref check:
-
-```python
-from pathlib import Path
-from lib.ticket_deps import TicketInfo, assert_acyclic_with_proposed
-
-proposed = TicketInfo(
-    number="XXXX",              # this ticket's number
-    status="solution",
-    depends_on=("0010", "0011"),  # the depends-on: values being authored (() if none)
-)
-assert_acyclic_with_proposed(Path(".tickets"), proposed)
-```
-
-See `assert_acyclic_with_proposed`'s docstring in `ticket_deps.py` for its exact
-validation behavior: an unknown `depends-on:` reference raises `ValueError`, a
-cycle raises `TicketCyclicDependencyError`. Either error **rejects the write** —
-resolve the cycle or bad reference before proceeding.
+**Dependency cycle check.** A `depends-on:` value is only ever written through
+`python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX depends-on "0010,0011"` (see **Ticket dependencies** in
+`${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). It validates the proposed edge before
+writing: an unknown reference or a cycle (`TicketCyclicDependencyError`) **rejects the write** —
+resolve it before proceeding.
 
 Record the stage: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX status solution`. A `depends-on:` value is written only with `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX depends-on "0010,0011"`, which rejects cycles and unknown tickets.
 
@@ -488,7 +470,7 @@ Do not proceed until the lead approves.
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" approve XXXX
 ```
 
-It records `approved-at` and `approved-commit` (the branch HEAD *before* this write, i.e. the last design commit — see ticket 0078 for why raw equality against a later HEAD can never hold), commits `chore(ticket): XXXX approved`, and pushes.
+In `committed` mode it records `approved-at` and `approved-commit` (the branch HEAD *before* this write, i.e. the last design commit — see ticket 0078 for why raw equality against a later HEAD can never hold), commits `chore(ticket): XXXX approved`, and pushes. In `local` mode it records a digest of the three design documents and writes nothing to git.
 
 A "no" or "feedback" response leaves both fields blank.
 

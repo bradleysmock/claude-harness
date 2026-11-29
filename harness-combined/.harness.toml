@@ -1,2 +1,3 @@
-# Gate timeouts. The test suite runs for about 190s, above the 180s default.
-test_timeout_seconds = 420
+# Gate timeouts. The test suite, mostly the storage and migration integration
+# tests against real git repositories, runs for several minutes.
+test_timeout_seconds = 900

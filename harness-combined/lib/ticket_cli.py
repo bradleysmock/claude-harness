@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from lib import gitio, storage, ticket_deps
+from lib.storage import migrate
 from lib.storage.base import PHASES, check_document, check_ident
 
 EXIT_FAILED = 1
@@ -38,6 +39,12 @@ USAGE = {
     "title-at": "<rev> <ticket-number>",
     "dirs": "",
     "push-branch": "<branch>",
+    "setup-storage": "committed|local",
+    "invalidate-approval": "<id>",
+    "migrate-storage": (
+        "--to committed|local [--apply] [--this-clone] [--leave-colliding] "
+        "[--import-local] [--confirm] | --recover [--confirm]"
+    ),
     "import-member": "<XXXX-slug> <rev>",
 }
 VERBS = tuple(USAGE)
@@ -99,6 +106,28 @@ def _deps(repo: Path, args: list[str]) -> int:
     return EXIT_BLOCKED if blocked else 0
 
 
+def _migrate(repo: Path, args: list[str]) -> int:
+    to, args = _option(args, "--to")
+    flags = set(args)
+    known = {"--apply", "--this-clone", "--leave-colliding", "--import-local", "--confirm", "--recover"}
+    if flags - known or (to is None) != ("--recover" in flags):
+        raise IndexError("migrate-storage")
+    if to is None:
+        report = migrate.recover(repo, confirm="--confirm" in flags)
+    else:
+        report = migrate.migrate(
+            repo,
+            to,
+            apply="--apply" in flags,
+            this_clone="--this-clone" in flags,
+            leave_colliding="--leave-colliding" in flags,
+            import_local="--import-local" in flags,
+            confirm="--confirm" in flags,
+        )
+    print("\n".join(report.lines))
+    return 0
+
+
 def _report(problems: list[str]) -> int:
     for problem in problems:
         print(problem, file=sys.stderr)
@@ -109,6 +138,11 @@ def _report(problems: list[str]) -> int:
 
 
 def _dispatch(verb: str, repo: Path, args: list[str]) -> int:
+    if verb == "migrate-storage":
+        return _migrate(repo, args)
+    if verb == "setup-storage":
+        print("\n".join(migrate.setup(repo, args[0]).lines))
+        return 0
     backend = storage.get_backend(repo)
     if verb == "may-publish":
         allowed = backend.capabilities.may_publish_documents
@@ -194,6 +228,9 @@ def _dispatch(verb: str, repo: Path, args: list[str]) -> int:
             return EXIT_ABSENT
         untrusted = backend.capabilities.untrusted_documents
         sys.stdout.write(wrap_untrusted(name, text) if untrusted else text)
+        return 0
+    if verb == "invalidate-approval":
+        backend.invalidate_approval(repo, ident)
         return 0
     if verb == "approve":
         approved = backend.approve(repo, ident)

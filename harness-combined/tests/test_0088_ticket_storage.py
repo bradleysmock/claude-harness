@@ -577,13 +577,15 @@ class NoGitWrites(CommittedStorage):
         pass
 
 
-@pytest.fixture(params=["committed", "stub"])
+@pytest.fixture(params=["committed", "stub", "local"])
 def contract(request: pytest.FixtureRequest, tmp_path: Path):
     project = _init(tmp_path / "repo")
     if request.param == "stub":
         NoGitWrites.records = []
         storage.register("stub", NoGitWrites, complete=True)
         (project / ".harness.toml").write_text('[tickets]\nstorage = "stub"\n', encoding="utf-8")
+    if request.param == "local":
+        (project / ".harness.toml").write_text('[tickets]\nstorage = "local"\n', encoding="utf-8")
     yield project, storage.get_backend(project)
     storage.unregister("stub")
 
@@ -591,12 +593,14 @@ def contract(request: pytest.FixtureRequest, tmp_path: Path):
 def test_contract_claim_read_control_publish_close(contract) -> None:
     project, backend = contract
     slug, directory = _claim(project)
-    home = directory.parent.parent
+    home = project if backend.name == "local" else directory.parent.parent
     assert backend.read(home, slug, "status.md")
     assert backend.read(home, slug, "problem.md") is None
     assert slug in [ref.slug for ref in backend.list_refs(home)]
     backend.control_set(project, slug, "effort", "medium")
     assert backend.control_get(project, slug, "effort") == "medium"
+    _design(directory)
+    backend.approve(project, slug)
     assert backend.preflight(project, slug, "build") == []
     assert backend.preflight(project, slug, "deliver") == []
     assert backend.verify_approval(project, slug) == []
@@ -606,7 +610,10 @@ def test_contract_claim_read_control_publish_close(contract) -> None:
     for outcome in ("cancelled", "abandoned"):
         backend.close_stage(project, slug, outcome)
         backend.close_finalize(project, slug, outcome)
-    assert backend.ticket_dir(project, slug) == directory
+    if backend.name == "local":  # no git documents: finalize archives the files
+        assert (project / ".tickets" / "local" / "cancelled" / slug / "status.md").is_file()
+    else:
+        assert backend.ticket_dir(project, slug) == directory
 
 
 def test_contract_two_phase_close_survives_a_failed_push(tmp_path: Path) -> None:

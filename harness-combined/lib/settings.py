@@ -74,12 +74,22 @@ def read_table(path: Path, name: str) -> dict[str, Any]:
     return table
 
 
+def load_ticket_override(project_dir: Path) -> str | None:
+    """The per-clone override: it may only tighten the mode to `local`."""
+    path = project_dir / LOCAL_SETTINGS_FILE
+    table = read_table(path, "tickets")
+    if not table:
+        return None
+    if table != {"storage": "local"}:
+        raise SettingsError(
+            f'{path}: [tickets] may only set storage = "local" here; '
+            f"everything else belongs in {SETTINGS_FILE}"
+        )
+    return "local"
+
+
 def load_ticket_settings(project_dir: Path) -> TicketSettings:
-    """The ticket storage choice. Only the committed file may make it: any
-    `[tickets]` key in the per-clone override is an error."""
-    local = project_dir / LOCAL_SETTINGS_FILE
-    if read_table(local, "tickets"):
-        raise SettingsError(f"{local}: [tickets] may only be set in {SETTINGS_FILE}")
+    """The ticket storage choice in the committed file (the override is separate)."""
     path = project_dir / SETTINGS_FILE
     table = read_table(path, "tickets")
     unknown = set(table) - {"storage", "epoch"}
@@ -228,3 +238,30 @@ def add_standards_entry(project_dir: Path, entry: StandardsEntry) -> bool:
     _parse(candidate, path)
     _replace(path, candidate)
     return True
+
+
+def set_table_keys(path: Path, name: str, values: dict[str, str | None]) -> None:
+    """Replace `[name]` in the TOML file at `path` with `values` (None drops a
+    key; an empty table is removed), preserving everything else."""
+    header = re.compile(rf"^\s*\[\s*{re.escape(name)}\s*\]\s*(#.*)?$")
+    kept = {key: value for key, value in values.items() if value is not None}
+    block = [f"[{name}]", *[f"{k} = {json.dumps(v)}" for k, v in kept.items()]] if kept else []
+    lines = _read(path).splitlines()
+    start = next((i for i, ln in enumerate(lines) if header.match(ln)), None)
+    if start is None:
+        if block and lines and lines[-1].strip():
+            lines.append("")
+        lines += block
+    else:
+        end = next(
+            (i for i in range(start + 1, len(lines)) if _TABLE_HEADER.match(lines[i])),
+            len(lines),
+        )
+        while end > start + 1 and lines[end - 1].strip()[:1] in ("", "#"):
+            end -= 1
+        lines[start:end] = block
+    candidate = "".join(f"{line}\n" for line in lines)
+    if _parse(candidate, path).get(name, {}) != kept:
+        raise SettingsError(f"refusing to write {path}: the result would not set [{name}]")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _replace(path, candidate)

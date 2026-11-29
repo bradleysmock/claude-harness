@@ -86,7 +86,7 @@ SARIF (Static Analysis Results Interchange Format) 2.1.0 is the machine-readable
 
 ## Inline PR comments (`--comment`)
 
-Posting findings as inline GitHub PR review comments is **opt-in** via `--comment`; the default is terminal output only. When the flag is set, after `gate-findings.md` is written, parse it and post:
+Posting findings as inline GitHub PR review comments is **opt-in** via `--comment`, and only when `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" may-publish` exits 0 (otherwise say the storage mode forbids review comments and post nothing); the default is terminal output only. When the flag is set, after `gate-findings.md` is written, parse it and post:
 
 ```python
 from pathlib import Path

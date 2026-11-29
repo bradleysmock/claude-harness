@@ -99,4 +99,4 @@ def check_writable(project: Path, backend) -> None:
             "cannot refresh the ticket ledger, and this clone has seen a storage "
             "epoch — reconnect before writing"
         )
-    check_records(project, backend.ledger_read(project))
+    check_records(project, backend.guard_records(project))

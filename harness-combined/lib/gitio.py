@@ -42,6 +42,12 @@ class LedgerRef:
 
     branch: str = TICKETS_BRANCH
     remote: str = "auto"  # "auto" | "never"
+    #: Full local ref, when the ledger must live outside `refs/heads`.
+    full: str | None = None
+
+    @property
+    def local_ref(self) -> str:
+        return self.full or f"refs/heads/{self.branch}"
 
     @property
     def refspec(self) -> str:
@@ -159,7 +165,8 @@ def uses_remote(repo: Path, ledger: LedgerRef) -> bool:
 def ledger_ref_name(repo: Path, remote: bool, ledger: LedgerRef = SHARED_LEDGER) -> str | None:
     """The ref to read: origin's when a remote exists (the arbiter), else the
     local branch. None if neither exists."""
-    candidates = [f"origin/{ledger.branch}", ledger.branch] if remote else [ledger.branch]
+    local = ledger.full or ledger.branch
+    candidates = [f"origin/{ledger.branch}", local] if remote else [local]
     for ref in candidates:
         proc = git(repo, "rev-parse", "--verify", "--quiet", ref, check=False)
         if proc.returncode == 0:
@@ -224,7 +231,8 @@ def create_orphan_ledger(repo: Path, remote: bool, ledger: LedgerRef = SHARED_LE
         push(repo, "origin", f"{sha}:refs/heads/{ledger.branch}")
         git(repo, "fetch", "origin", ledger.refspec, check=False)
     else:
-        git(repo, "update-ref", f"refs/heads/{ledger.branch}", sha)
+        # Empty old value: only if the ref still does not exist.
+        git(repo, "update-ref", ledger.local_ref, sha, "", check=False)
 
 
 def ensure_ledger(repo: Path, *, push: bool = True, ledger: LedgerRef = SHARED_LEDGER) -> None:
@@ -236,15 +244,45 @@ def ensure_ledger(repo: Path, *, push: bool = True, ledger: LedgerRef = SHARED_L
         create_orphan_ledger(repo, remote, ledger)
 
 
-def build_tree(repo: Path, base_sha: str, file_updates: dict[str, str]) -> str:
-    """`base_sha`'s tree with `file_updates` added/replaced, using a throwaway
-    index. Returns the new tree SHA."""
+def blob_bytes(repo: Path, spec: str) -> bytes:
+    """A blob's exact bytes (`git()` is text-only)."""
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "cat-file", "blob", spec], capture_output=True, check=False
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"cannot read {spec}: {proc.stderr.decode(errors='replace').strip()}")
+    return proc.stdout
+
+
+def _hash_object(repo: Path, content: str | bytes) -> str:
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "-w", "--no-filters", "--stdin"],
+        input=data, capture_output=True, check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"git hash-object failed: {proc.stderr.decode(errors='replace')}")
+    return proc.stdout.decode("ascii").strip()
+
+
+def build_tree(
+    repo: Path,
+    base_sha: str,
+    file_updates: dict[str, str] | dict[str, str | bytes | None],
+) -> str:
+    """`base_sha`'s tree with `file_updates` added/replaced (None removes), using
+    a throwaway index. Returns the new tree SHA."""
     index = Path(tempfile.mkdtemp(prefix="harness-tickets-idx-")) / "index"
     env = {"GIT_INDEX_FILE": str(index)}
+    top = Path(git(repo, "rev-parse", "--show-toplevel").stdout.strip() or repo)
     try:
         git(repo, "read-tree", base_sha, env=env)
         for path, content in file_updates.items():
-            blob = git(repo, "hash-object", "-w", "--stdin", input=content).stdout.strip()
+            if content is None:
+                # Unlike `--cacheinfo`, this path is read relative to the cwd.
+                git(top, "update-index", "--force-remove", "--", path, env=env)
+                continue
+            blob = _hash_object(repo, content)
             git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
         return git(repo, "write-tree", env=env).stdout.strip()
     finally:
@@ -260,6 +298,7 @@ def ledger_txn(
     push_remote: bool = True,
     max_retries: int = 5,
     ledger: LedgerRef = SHARED_LEDGER,
+    guard: PushGuard | None = None,
 ):
     """Run `mutate(records) -> (file_updates, result, subject)` against the ledger
     tree and publish it, via plumbing. Empty `file_updates` is a no-op. `mutate`
@@ -284,9 +323,12 @@ def ledger_txn(
         tree = build_tree(repo, base_sha, file_updates)
         new_sha = git(repo, "commit-tree", tree, "-p", base_sha, "-m", subject).stdout.strip()
         if not remote:
-            git(repo, "update-ref", f"refs/heads/{ledger.branch}", new_sha)
-            return result
-        if push(repo, "origin", f"{new_sha}:refs/heads/{ledger.branch}").returncode == 0:
+            swapped = git(repo, "update-ref", ledger.local_ref, new_sha, base_sha, check=False)
+            if swapped.returncode == 0:
+                return result
+        elif push(
+            repo, "origin", f"{new_sha}:refs/heads/{ledger.branch}", guard=guard
+        ).returncode == 0:
             git(repo, "fetch", "origin", ledger.refspec, check=False)
             return result
         # Rejected: a concurrent writer advanced origin first.
@@ -311,6 +353,7 @@ def ledger_append(
     push: bool = True,
     max_retries: int = 5,
     ledger: LedgerRef = SHARED_LEDGER,
+    guard: PushGuard | None = None,
 ):
     """Append events and publish. `build(records) -> (events, result)`; empty
     `events` short-circuits."""
@@ -324,4 +367,6 @@ def ledger_append(
         text = "".join(dump_line(r) for r in records + events)
         return {LEDGER_FILE: text}, result, _ledger_subject(events)
 
-    return ledger_txn(repo, mutate, push_remote=push, max_retries=max_retries, ledger=ledger)
+    return ledger_txn(
+        repo, mutate, push_remote=push, max_retries=max_retries, ledger=ledger, guard=guard
+    )

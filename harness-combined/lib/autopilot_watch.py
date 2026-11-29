@@ -133,6 +133,7 @@ def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
     offset = ticket._project_offset(repo)
     entries = worktrees.branch_map(repo)
     project = (entries[0].path / offset).resolve()
+    backend = storage.get_backend(repo)
     out: list[TicketInfo] = []
     for record in ticket.list_tickets(repo):
         number, slug = record["number"], record["slug"]
@@ -140,7 +141,7 @@ def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
         worktree_dir = worktrees.find(repo, record["branch"], entries, project)
         if worktree_dir is None:
             continue
-        ticket_dir = ticket._join_ticket_dir(worktree_dir, offset, full_slug)
+        ticket_dir = backend.status_dir(repo, worktree_dir, full_slug)
         status_md = ticket_dir / "status.md"
         if not status_md.is_file():
             continue
@@ -155,7 +156,7 @@ def scan_worktree_tickets(repo: Path) -> list[TicketInfo]:
                 ticket_dir=ticket_dir,
                 status=fields.get("status", ""),
                 approved_at=fields.get("approved-at", ""),
-                approved_commit=fields.get("approved-commit", ""),
+                approved_commit=backend.approval_key(ticket_dir, fields),
             )
         )
     return out

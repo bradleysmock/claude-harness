@@ -65,7 +65,7 @@ If a ticket number is provided as an argument, resolve it with `ticket ticket-di
 
 4. Record the stage: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX status solution`.
 
-5. Commit the metadata transition to `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
+5. Commit the metadata transition (on the ticket's branch when a worktree exists) (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX → solution"

@@ -61,6 +61,8 @@ def unpushed_ledger_commits(project_root: Path) -> list[str]:
     if not roots:
         return []
     main_root = roots[0]
+    if storage.get_backend(project_root).ledger.remote == "never":
+        return []  # a never-pushed ledger must not be asked to be pushed
     if _run(main_root, "rev-parse", "--verify", "--quiet", f"refs/heads/{TICKETS_BRANCH}").returncode != 0:
         return []  # no local coordination branch
     if not _has_remote(main_root):

@@ -144,7 +144,7 @@ opt-in: manual `/autopilot XXXX` is unaffected whether or not it is running.
 
 ### Ticket storage
 
-Ticket artifacts are read and written through one storage interface (`lib/storage/`). The mode comes from `[tickets] storage` in the main checkout's `.harness.toml`; absent means `committed`, the only mode in this version. An unknown or incomplete mode, any `[tickets]` key in `.harness/local.toml`, or a malformed settings file blocks, hooks included. Documents never name a ticket's path, run git on a ticket file, or push by hand: they use these (`ticket` = `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py"`).
+Ticket artifacts are read and written through one storage interface (`lib/storage/`). The mode comes from `[tickets] storage` in the main checkout's `.harness.toml`: `committed` (the default) or `local`. `.harness/local.toml` may only tighten it to `local`. An unknown or incomplete mode, a mode change no migration explains, or a malformed settings file blocks, hooks included. In `local` mode `<ticket-dir>` is under the **main** checkout (untracked), `publish` commits nothing, approval is a digest that `preflight` and `verify-approval` enforce, `may-publish` says no, and every harness push is checked for ticket paths. `spec_coverage.py` takes the main project dir as its root there. Change modes only with `/storage`. Documents never name a ticket's path, run git on a ticket file, or push by hand: they use these (`ticket` = `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py"`).
 
 `<ticket-dir>` is the placeholder for a ticket's working directory: `ticket ticket-dir XXXX` prints it (the worktree copy when one is checked out; exit 3 when there is none). `ticket dirs` lists every ticket directory in this checkout as JSON, `{slug, path, completed}`.
 
@@ -156,6 +156,7 @@ Ticket artifacts are read and written through one storage interface (`lib/storag
 | `ticket fetch XXXX` | Fast-forward the ticket's checkout only; exit 6 = dirty or diverged, nothing changed |
 | `ticket preflight build\|deliver XXXX` | Before building or delivering; non-zero stops |
 | `ticket approve XXXX` / `ticket verify-approval XXXX` | Record approval; check it before delivery (non-zero stops) |
+| `ticket invalidate-approval XXXX` | After a design revision |
 | `ticket may-publish` | Exit 0 = ticket document text may leave the machine (PR body, review comment, changelog) |
 | `ticket set-status XXXX <status> [--push]` | Stamp and commit a status in the current checkout |
 | `ticket control get\|set\|delete XXXX <key> [value\|--file F]` | Typed control state: `status`, `title`, `type`, `effort`, `milestone`, `source`, `external_id`, `depends-on` (cycle-checked), `verdict.<name>` (`PASS\|WARN\|BLOCK`), `marker.refine-touched`, `approval` (get/delete) |
