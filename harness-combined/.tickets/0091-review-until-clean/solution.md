@@ -4,7 +4,6 @@
 **Title**: Review until blockers and majors are resolved, then one verification round
 
 ## Approach
-
 A ticket is ready only when the latest review is clean and covers the current content. `lib/review_loop.py` owns that rule and its records. Flows do what it says, and `approve` and delivery call it themselves.
 
 ## Components
@@ -22,12 +21,9 @@ A ticket is ready only when the latest review is clean and covers the current co
 | `init.md`, `harness-reference.md`, `README.md` | New rule, setting, narrowed `MAX_REPAIR_ATTEMPTS` |
 
 ## Pinning and coverage
-
 - `next` returns the token, content id, scope, open ids, and resolved ids; `record` takes the token and one report per panel.
-- Design content id: `approval_digest` from `lib/storage/digest.py`.
-- Code content: reviewed commit and base. Current when `git merge-tree --write-tree --merge-base=<base> <new base> <reviewed>` matches HEAD outside ticket dirs (nested projects included) and the design digest is unchanged. Needs git 2.40; older exits non-zero.
-- Dirty means tracked or untracked non-ignored changes outside ticket dirs.
-- Batch: the record lives in the lead member's ticket dir on the batch branch and covers that branch.
+- Design content id: `approval_digest` from `lib/storage/digest.py`. Code content: reviewed commit and base. Current when `git merge-tree --write-tree --merge-base=<base> <new base> <reviewed>` matches HEAD outside ticket dirs (nested projects included) and the design digest is unchanged. Needs git 2.40; older exits non-zero.
+- Dirty means tracked or untracked non-ignored changes outside ticket dirs. Batch: the record lives in the lead member's ticket dir on the batch branch and covers that branch.
 
 ## Decision order
 
@@ -63,12 +59,10 @@ Dirty: `commit-first`. Accepted content: `ready`. No round: `review`. Latest cle
 | FR-15 | Integration | Round trip in committed, local, and github modes |
 
 ## Tradeoffs
-
 - A helper-only record, not markers in `critic-findings.md`: report text cannot be read as state.
 - Replaying the reviewed change, not hashing a diff: independent of diff settings and context lines.
 
 ## Risks
-
 - More rounds and cost; tickets in flight need one explicit acceptance at approval or delivery.
 - A shell-capable agent can forge the record or accept as lead. This catches omission, not deceit (#14).
 - Finding labels are the critic's judgment; a mislabel delays or causes escalation. The cap still bounds it.
@@ -76,7 +70,6 @@ Dirty: `commit-first`. Accepted content: `ready`. No round: `review`. Latest cle
 - Assertions of the old limits (`test_0033`, `test_0044`, `test_0066`, `test_0081`) are replaced with assertions of the new rule, not deleted.
 
 ## Implementation Order
-
 1. `decide()`, dataclasses, record file.
 2. Strict parsing, ids, critic brief.
 3. Pinning, replay, settings, CLI.
