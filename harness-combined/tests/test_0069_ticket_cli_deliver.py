@@ -6,6 +6,8 @@ import pytest
 
 from lib import ticket
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 
 def _record(**overrides) -> dict:
     base = {

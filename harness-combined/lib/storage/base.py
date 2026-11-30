@@ -175,6 +175,10 @@ class TicketStorage(Protocol):
         self, project: Path, ident: str, status: str, *, push: bool = False
     ) -> str: ...
 
+    # review records (ticket 0091): written by the review helper only
+    def save_record(self, project: Path, directory: Path, slug: str, name: str) -> None: ...
+    def unsaved_record(self, project: Path, branch: str, slug: str, name: str) -> bool: ...
+
     # persistence
     def publish(
         self, project: Path, ident: str, event: str, *, push: bool = False

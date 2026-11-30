@@ -283,6 +283,13 @@ class LocalStorage(CommittedStorage):
 
     # ── persistence: there is none beyond the files ───────────────────────
 
+    def save_record(self, project: Path, directory: Path, slug: str, name: str) -> None:
+        """The file is the storage."""
+        guard.check_writable(project, self)
+
+    def unsaved_record(self, project: Path, branch: str, slug: str, name: str) -> bool:
+        return False
+
     def publish(self, project: Path, ident: str, event: str, *, push: bool = False) -> PublishResult:
         check_ident(ident)
         if event:
@@ -337,7 +344,8 @@ class LocalStorage(CommittedStorage):
         if found is not None:
             shutil.copytree(found[0], directory, dirs_exist_ok=True)
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / APPROVAL_FILE).unlink(missing_ok=True)
+        for stale in (APPROVAL_FILE, *layout.REVIEW_RECORDS):
+            (directory / stale).unlink(missing_ok=True)
         text = _read_file(directory / "status.md") or stub
         (directory / "status.md").write_text(layout.stamp_status(text, "solution"), encoding="utf-8")
         if found is not None:

@@ -126,6 +126,15 @@ No implementation was written; the claim-time worktree is left holding only its
 design artifacts. Step S surfaces the residual checks to the lead and stops
 — exactly the behavior interactive `/build` would have had on the original BLOCK.
 
+## Design loop before returning
+
+Any pass that edited an artifact sends the edit back through the design loop
+(harness-reference "Review Loop", `<loop>` = `design`) before a `succeeded`
+outcome is returned: run `next`; on `review`, spawn the critics, `record`, and run
+`next` again. `ready` → return the outcome. A design `repair` or `escalate` stops
+autopilot: return `bail` with the open findings. Autopilot takes no design grant
+and never accepts.
+
 ## Outcomes returned to Step S
 
 | Outcome                       | Meaning                                              | Step S next         |

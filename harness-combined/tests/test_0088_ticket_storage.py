@@ -20,6 +20,8 @@ from lib.storage.base import (
 )
 from lib.storage.committed import CommittedStorage
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -752,7 +754,11 @@ def test_approve_reports_a_rejected_push(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     project = _init(tmp_path / "repo", remote=True)
-    slug, _directory = _claim(project, push=True)
+    slug, directory = _claim(project, push=True)
+    for name in ("problem.md", "requirements.md", "solution.md"):
+        (directory / name).write_text(f"{name}\n", encoding="utf-8")
+    _git(directory, "add", "--", ".")
+    _git(directory, "commit", "-qm", "chore(ticket): design")
     _reject_pushes(tmp_path)
     assert _cli(project, monkeypatch, "approve", slug) == 4
 

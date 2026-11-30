@@ -32,6 +32,10 @@ class SettingsError(RuntimeError):
     """A settings file is unreadable or malformed — always fail closed."""
 
 
+DEFAULT_REVIEW_MAX_ROUNDS = 6
+MIN_REVIEW_MAX_ROUNDS = 2
+
+
 @dataclass(frozen=True)
 class TicketSettings:
     """`[tickets]` from the committed `.harness.toml`."""
@@ -115,6 +119,24 @@ def load_ticket_settings(project_dir: Path) -> TicketSettings:
         host=host,
         repo=repo,
     )
+
+
+def load_review_max_rounds(project_dir: Path) -> int:
+    """`[review] max_rounds` from the committed `.harness.toml` (ticket 0091).
+
+    The per-clone override is deliberately not consulted: the cap is a team
+    contract. Anything unknown or invalid raises."""
+    path = project_dir / SETTINGS_FILE
+    table = read_table(path, "review")
+    unknown = set(table) - {"max_rounds"}
+    if unknown:
+        raise SettingsError(f"{path}: unknown [review] key(s): {sorted(unknown)}")
+    value = table.get("max_rounds", DEFAULT_REVIEW_MAX_ROUNDS)
+    if isinstance(value, bool) or not isinstance(value, int) or value < MIN_REVIEW_MAX_ROUNDS:
+        raise SettingsError(
+            f"{path}: review.max_rounds must be an integer of at least {MIN_REVIEW_MAX_ROUNDS}"
+        )
+    return value
 
 
 def load_worktree_dir(project_dir: Path, *, use_local: bool = True) -> str | None:

@@ -48,7 +48,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(tick
 
 If no artifact was changed this pass, skip the commit. If one was, the earlier approval no longer applies: run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" invalidate-approval XXXX` (in `local` mode this clears it, and the lead must approve again; `committed` needs nothing).
 
-6. When satisfied, suggest `/write-spec XXXX` to formalize the solution into specs, then `/build XXXX` to begin implementation.
+6. **Every design edit goes back through the design loop** (harness-reference "Review Loop", `<loop>` = `design`): if this pass changed an artifact, run `next` and follow it until `ready` or until the lead stops at an `escalate`.
+
+7. When satisfied, suggest `/write-spec XXXX` to formalize the solution into specs, then `/build XXXX` to begin implementation.
 
 ## Autopilot (non-interactive) mode
 
@@ -70,7 +72,8 @@ Rules:
    with the concrete value the surrounding text already determines.
 4. **No prompts, no Open Questions.** Surface no clarifying questions, no Open
    Questions section, and no next-command suggestions (skip the interactive Step 2,
-   Step 3, and Step 6 behaviors entirely). This mode runs unattended.
+   Step 3, and Step 7 behaviors entirely). This mode runs unattended; the design
+   loop for its edit is run by `spec-remediation.md`, not here.
 5. **Bail if undrivable.** If a flagged check cannot be resolved from existing text
    without fabricating scope (e.g. `FR count` is short and no further FR is implied),
    make no change and report **bail** to Step S. Do not guess.

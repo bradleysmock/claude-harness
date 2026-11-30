@@ -8,6 +8,7 @@ modifies the project or installs anything.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -55,6 +56,7 @@ class LanguageReport:
 class DoctorReport:
     languages: list[LanguageReport] = field(default_factory=list)
     any_missing: bool = False  # True if any required tool is MISSING or TIMEOUT
+    git: ToolResult | None = None  # set only when git is absent or too old
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,22 @@ _PROBES: dict[str, tuple[_ProbeKind, list[str]]] = {
     "cargo": (_ProbeKind.DIRECT, ["cargo", "--version"]),
     "clippy": (_ProbeKind.DIRECT, ["cargo-clippy", "--version"]),
 }
+
+
+#: The review loop replays a reviewed change with `merge-tree --merge-base`.
+MIN_GIT = (2, 40)
+GIT_HINT = "upgrade git to 2.40 or newer"
+
+
+def _probe_git() -> ToolResult | None:
+    """A result only when git is absent or too old for the review loop."""
+    found = _probe_tool("git")
+    if found.status is not ToolStatus.FOUND or found.version is None:
+        return ToolResult("git", ToolStatus.MISSING, found.version, GIT_HINT)
+    number = re.search(r"git version (\d+)\.(\d+)", found.version)
+    if number is None or (int(number.group(1)), int(number.group(2))) >= MIN_GIT:
+        return None
+    return ToolResult("git", ToolStatus.FOUND_ERROR, found.version, GIT_HINT)
 
 
 def _first_line(text: str) -> str | None:
@@ -207,12 +225,13 @@ def run_doctor(project_root: str = "", allowed_root: str = "/") -> DoctorReport:
     """
     root = _validate_root(project_root, allowed_root)
     languages = _detect_languages(root)
-    any_missing = any(
+    git = _probe_git() if languages else None
+    any_missing = git is not None or any(
         tool.status in (ToolStatus.MISSING, ToolStatus.TIMEOUT)
         for report in languages
         for tool in report.tools
     )
-    return DoctorReport(languages=languages, any_missing=any_missing)
+    return DoctorReport(languages=languages, any_missing=any_missing, git=git)
 
 
 def format_report(report: DoctorReport) -> str:
@@ -229,6 +248,8 @@ def format_report(report: DoctorReport) -> str:
             lines.append(f"  {tool.name:<14} {tool.status.value:<14} {detail}")
         lines.append("")
 
+    if report.git is not None:
+        lines.append(f"git: {report.git.status.value} {report.git.version or ''} — {report.git.install_hint}")
     lines.append(
         "One or more required tools are missing — run the hinted installs above."
         if report.any_missing

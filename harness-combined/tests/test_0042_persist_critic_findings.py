@@ -37,23 +37,14 @@ def _section(content: str, start_header: str, end_header: str | None = None) -> 
 
 # --- FR-1: build-ticket.md Step 7 + each repair round append to critic-findings.md ---
 
-def test_build_step7_appends_report_to_critic_findings():
+def test_build_review_loop_appends_every_round_to_critic_findings():
     content = BUILD.read_text()
-    step7 = _section(content, "## Step 7 — Spawn post-build critic", "### Step 7a")
-    assert "critic-findings.md" in step7, \
-        "Step 7 must append the critic report to critic-findings.md"
+    step7 = _section(content, "## Step 7 — Review loop", "### Step 7a")
+    assert "Persist each recorded round" in step7
+    assert "critic-findings.md" in step7
     lower = step7.lower()
-    assert "append" in lower, "Step 7 must instruct appending the report"
-    assert "round" in lower and "date" in lower, \
-        "Step 7 round section must be headed by round number and date"
-    assert "commit" in lower, "Step 7 must commit the critic-findings.md on the branch"
-
-
-def test_build_repair_round_appends_to_critic_findings():
-    content = BUILD.read_text()
-    step7a = _section(content, "### Step 7a", "### Step 7b")
-    assert "critic-findings.md" in step7a, \
-        "Each repair round (Step 7a) must append its critic report to critic-findings.md"
+    assert "append" in lower and "round n" in lower and "date" in lower
+    assert "publish" in lower
 
 
 # --- FR-3 wiring: build-ticket.md Step 4e records outcome "escalated" ---
@@ -86,17 +77,11 @@ def test_escalation_records_memory_with_critic_gate():
 
 
 def test_escalation_persists_respawned_critic_rounds_both_phases():
-    """MAJOR-1: the critic rounds re-spawned inside Phase 1 and Phase 2 must also be
-    appended to critic-findings.md — every critic round is persisted, not only the
-    build-loop rounds."""
+    """Every critic round is persisted, escalation rounds included."""
     content = ESCALATION.read_text()
-    phase1 = _section(content, "## Phase 1", "## Phase 2")
-    phase2 = _section(content, "## Phase 2")
-    for phase_name, phase in (("Phase 1", phase1), ("Phase 2", phase2)):
-        assert "critic-findings.md" in phase, \
-            f"repair-escalation.md {phase_name} must append its re-spawned critic round to critic-findings.md"
-        assert "Persist this round" in phase, \
-            f"repair-escalation.md {phase_name} must persist the re-spawned critic round"
+    assert "persisting each round as `build-ticket.md` Step 7 does" in _section(
+        content, "## Phase 1", "## Phase 2")
+    assert "persisting each round" in _section(content, "## Phase 2")
 
 
 # --- FR-4: deliver-ticket.md Step 5 scans critic-findings.md via the critic parser ---

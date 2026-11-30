@@ -59,10 +59,17 @@ All work follows the same four-stage pipeline. The design stages are skippable f
 ```
 /problem XXXX      → problem.md, requirements.md, solution.md, design critic → CHECKPOINT 1
 /build XXXX        → auto-generates specs if absent → worktree → TDD implementation
-                   → gate/repair loop → post-build critic → craft polish
+                   → gate/repair loop → review until clean → craft polish → review
                    ← review the critic's report; optionally run /review XXXX (interactive)
                      or /critique <files> (free-form comprehensive)
 /deliver XXXX      → merge branch → clean up → record learnings
+```
+
+Reviews do not stop at a fixed count. `lib/review_loop.py` keeps reviewing and repairing until no BLOCKER or MAJOR is left, runs one more review after the last fix (minor fixes included), and hands to you on a returned finding or a cap. `ticket approve` and delivery refuse until it says `ready`; a ticket with no review record needs one explicit acceptance. The cap is set in `.harness.toml` (git 2.40 or newer is required):
+
+```toml
+[review]
+max_rounds = 6   # reviews without a clean one before the loop escalates; minimum 2
 ```
 
 ### Standalone (isolated unit, no design ceremony)

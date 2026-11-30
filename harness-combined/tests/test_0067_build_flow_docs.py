@@ -1,11 +1,8 @@
-"""Content-verification for ticket 0067's build-ticket.md Step 7a wiring.
+"""Content-verification for the incremental review's wiring (ticket 0067).
 
-Asserts the prep sub-step (harvest prior findings, capture diff, call
-gates.incremental_scope) is documented before item 5's re-spawn, the
-fail-closed fallback is documented, and Step 7's round-1 spawn text is
-unaffected (no `Mode: incremental` marker there).
+Ticket 0091 moved the brief into `lib/review_loop.py`; the flow passes on what
+the helper prints.
 """
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -20,37 +17,14 @@ def _section(doc: str, start_marker: str, end_marker: str) -> str:
     return doc[start:end]
 
 
-def test_step_7a_prep_substep_precedes_item_5_respawn() -> None:
+def test_step_7_passes_the_helpers_brief_to_the_critic() -> None:
+    step_7 = _section(_BUILD, "## Step 7 —", "### Step 7a")
+    assert "the printed `brief` verbatim" in step_7
+
+
+def test_step_7a_checks_the_repairs_own_diff_not_main() -> None:
     step_7a = _section(_BUILD, "### Step 7a", "### Step 7b")
-    prep_idx = step_7a.index("Prep the incremental brief")
-    respawn_idx = step_7a.index("Re-spawn the critic subagent")
-    assert prep_idx < respawn_idx
-
-
-def test_step_7a_prep_substep_reuses_0062_parser() -> None:
-    step_7a = _section(_BUILD, "### Step 7a", "### Step 7b")
-    assert "gates.critic_reconciler.latest_section" in step_7a
-    assert "gates.critic_finding_parser.parse_critic_findings" in step_7a
-
-
-def test_step_7a_prep_substep_captures_diff_against_head_not_main() -> None:
-    step_7a = _section(_BUILD, "### Step 7a", "### Step 7b")
-    prep_block = step_7a[step_7a.index("Prep the incremental brief") :]
-    assert "git -C <worktree> diff HEAD~1 HEAD" in prep_block
-    assert "never a diff against `main`" in prep_block
-
-
-def test_step_7a_prep_substep_calls_incremental_scope_module() -> None:
-    step_7a = _section(_BUILD, "### Step 7a", "### Step 7b")
-    assert "gates.incremental_scope.touched_files_from_diff" in step_7a
-    assert "gates.incremental_scope.format_incremental_brief" in step_7a
-
-
-def test_step_7a_documents_fail_closed_fallback() -> None:
-    step_7a = _section(_BUILD, "### Step 7a", "### Step 7b")
-    lower = step_7a.lower()
-    assert "fail-closed check" in lower
-    assert "no `mode: incremental` marker" in lower
+    assert "never a diff against `main`" in step_7a
 
 
 def test_step_7_round_1_spawn_has_no_incremental_marker() -> None:

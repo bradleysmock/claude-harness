@@ -6,6 +6,8 @@ import pytest
 
 from lib import ticket, worktrees
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 
 def _mk(root: Path, name: str) -> None:
     (root / name).mkdir(parents=True)

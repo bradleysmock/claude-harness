@@ -79,7 +79,7 @@ For each member **in build order**, do the following inside `<worktree>`:
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" import-member XXXX-<slug> ticket/XXXX-<slug>   # cwd = the batch <project>
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(batch): import XXXX design artifacts"
    ```
-2. **Build the member** by following `${CLAUDE_PLUGIN_ROOT}/context/flows/build-ticket.md` under its **batch-mode override** (see the override callout in that flow): write into `<worktree>`, run the integration gate there, commit the member's build as `feat: XXXX <desc>` on the batch branch, and **skip Step 2 (worktree), Step 6's status commit, and Step 7 (per-ticket critic)**.
+2. **Build the member** by following `${CLAUDE_PLUGIN_ROOT}/context/flows/build-ticket.md` under its **batch-mode override** (see the override callout in that flow): write into `<worktree>`, run the integration gate there, commit the member's build as `feat: XXXX <desc>` on the batch branch, and **skip Step 2 (worktree), Step 7b's status write, and Step 7 (per-ticket critic)**.
 3. **Record the member's delivery boundary** — the batch-branch rev after its build commit:
    ```
    git -C <worktree> rev-parse HEAD
@@ -88,31 +88,33 @@ For each member **in build order**, do the following inside `<worktree>`:
 
 If a member's integration gate cannot go green after `MAX_REPAIR_ATTEMPTS`, **stop the whole batch** and go to Step 4 (no partial delivery).
 
-## Step 3 — Combined critic over the union + auto-repair
+## Step 3 — Batch review loop over the union
 
 **Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <changed files> --git-relative --skip-outside` for the union diff, load the file it prints, and paste its contents into the critic brief — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
 
-With every member built into the one worktree, the tree is the true integration state. Run the gate once more over the whole worktree, then spawn **one** critic subagent (`critic`, Phase `code`, Round 1) over the union of all member changes. Follow the same severity policy and auto-repair loop as `build-ticket.md` Steps 7/7a (up to `MAX_REPAIR_ATTEMPTS`), committing each repair round on the batch branch.
+With every member built into the one worktree, the tree is the true integration state. Run the gate once more over the whole worktree, then follow harness-reference "Review Loop" from the batch `<project>` with `<id>` = the lead member, `<loop>` = `batch`, and `--members` = every member's `XXXX-<slug>` in build order. Critics are the `critic` subagent, Phase `code`, over the union of all member changes. Repairs follow `build-ticket.md` Step 7a and are committed on the batch branch. `MAX_REPAIR_ATTEMPTS` bounds gate repair only.
+
+When the loop first says `ready`, run the craft polish once: `build-ticket.md` Step 7b.5 with `<loop>` = `batch` and `<id>` = the lead member (it records the polish itself, and a refusal means skip). Anything it commits goes back through `next`.
 
 **Persist the full combined report.** Write the critic's full structured report to `.harness/critiques/batch-<lead-slug>-<YYYY-MM-DD>.md` at the main project root (never inside the integration worktree), using the naming logic from `skills/critique/SKILL.md`'s Output Format section (the same date/counter scheme, keyed here on the batch slug rather than a single target). Then append a `## Critique pointers` line (create the heading if absent) to **every** member's `critic-findings.md`, each carrying the same four fields as the single-ticket pointer rule — date, target (the batch slug), verdict, and this one report path — so every member has a discoverable trail back to the combined review. Print only a compact summary to the session — the header, the verdict, and the BLOCKER/MAJOR/MINOR/OBS finding-count table, plus this file's path — never the full combined report.
 
-- Repairs land **after** the last member's boundary, so they fold into the last member's delivery commit. After repairs settle, **update the last member's `head`** in the member-boundary map to the current batch HEAD:
+- Repairs land **after** the last member's boundary, so they fold into the last member's delivery commit. After the loop settles, **update the last member's `head`** in the member-boundary map to the current batch HEAD (delivery refuses a stale one):
   ```
   git -C <worktree> rev-parse HEAD
   ```
-- **If the critic clears (no BLOCKER/MAJOR)** → go to Step 5.
-- **If auto-repair exhausts** → go to Step 4.
+- **`ready`** → set each member's `status.md` to `review-ready` on the batch branch (only now), then go to Step 5.
+- **`escalate`** with cause `recurrence` or `cap` → follow `repair-escalation.md` once, with `--loop batch`. Any other cause, or an exhausted escalation → go to Step 4. Autopilot never accepts.
 
 Members touched by a `/refine`-style semantic scope change are out of scope for autopilot batch — this flow only auto-delivers clean, mechanically-repaired builds.
 
-## Step 4 — Batch repair exhaustion (stop, no partial delivery)
+## Step 4 — Batch stopped (no partial delivery)
 
 A batch is atomic: if any member cannot be cleared, none deliver. Do **not** deliver a subset.
 
 1. Leave the integration worktree and batch branch intact.
 2. Transition **each** member's `status.md` to `changes-requested` on its own `ticket/XXXX-<slug>` branch (branch-only — never `main`), committing+pushing per member via `ticket.py set-status XXXX changes-requested --push` run from that member's project dir (`ticket.py worktree project-dir XXXX-<slug>`).
 3. Show the residual BLOCKER/MAJOR findings and tell the lead:
-   > Autopilot batch could not clear all BLOCKER/MAJOR findings after full auto-repair. The integration worktree `<worktree>` is intact. Options:
+   > Autopilot batch stopped: the batch review loop escalated (<cause>) or a gate could not go green. The integration worktree `<worktree>` is intact. Options:
    > - Fix in the integration worktree, then re-run `/autopilot XXXX YYYY …`.
    > - Run `/review` on a specific member for an interactive deep-dive.
 
@@ -135,7 +137,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" deliver-batch batch/<lead-slug> .t
 rm -f .tickets/.batch-<lead-slug>.json
 ```
 
-The helper cherry-picks each member's cumulative range as one squashed `feat: XXXX <title> (squash)` commit (folding that member's `completed/XXXX-<slug>/` archive at `done`), publishes all commits in **one** push, and — only on a successful push — removes the batch worktree/branch **and** every member's vestigial `ticket/XXXX-<slug>` branch and `<worktree>` worktree. On a cherry-pick conflict or rejected push it raises with everything intact; surface the error and stop (the lead rebases and re-runs).
+The helper refuses, before changing anything, unless the batch loop is `ready` for the batch branch, the member heads chain along it to its tip, and the members are the reviewed ones. It then cherry-picks each member's cumulative range as one squashed `feat: XXXX <title> (squash)` commit (folding that member's `completed/XXXX-<slug>/` archive at `done`), publishes all commits in **one** push, and — only on a successful push — removes the batch worktree/branch **and** every member's vestigial `ticket/XXXX-<slug>` branch and `<worktree>` worktree. On a cherry-pick conflict or rejected push it raises with everything intact; surface the error and stop (the lead rebases and re-runs).
 
 Because the whole batch is one push, **no member ever rebases another mid-delivery** — the `deliver-ticket.md` Step 7 sibling-rebase churn does not occur for batch members.
 

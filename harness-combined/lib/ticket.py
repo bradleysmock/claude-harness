@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import time
 from datetime import date
 from pathlib import Path
@@ -23,6 +24,7 @@ if __package__ in (None, ""):
 
 from lib import (  # noqa: E402  (must follow the sys.path insert above)
     gitio,
+    review_loop,
     settings,
     storage,
     ticket_cli,
@@ -457,9 +459,10 @@ def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, 
             "deliver_commit: refusing to merge .harness-tickets into main "
             "(the coordination branch is never merged)."
         )
-    # A refused write (migration marker, stale epoch) must stop before anything
-    # is staged.
+    # A refused write (migration marker, stale epoch) or unreviewed content must
+    # stop before anything is staged.
     _backend(repo).check_writable(repo)
+    review_loop.require_ready(repo, "code", slug, branch)
     # 0. Record the pre-merge SHA (used by a post-merge smoke-test revert report;
     #    distinct from the merge-commit SHA captured below).
     pre_merge_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -533,6 +536,54 @@ def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
     return result["subject"]
 
 
+def _check_batch(repo: Path, batch_branch: str, members: list[dict[str, str]]) -> list[str]:
+    """Refuse, before anything changes, unless the batch is `ready`, its member
+    heads chain along the batch branch to its tip, and the members are the
+    reviewed ones. Returns the members' ticket directories from the git top level.
+
+    Only commits inside those directories may follow the last head: the batch
+    review record, statuses, and critique pointers."""
+    if not members:
+        raise RuntimeError("deliver_squash_batch: no members")
+    slugs = [member["slug"] for member in members]
+    review_loop.require_ready(repo, "batch", slugs[0], batch_branch, members=slugs)
+    offset = worktrees.project_offset(repo)
+    ticket_dirs = [(offset / layout.TICKETS_DIR / slug).as_posix() for slug in slugs]
+    tip = git(repo, "rev-parse", "--verify", f"refs/heads/{batch_branch}").stdout.strip()
+    chain = [member["head"] for member in members] + [tip]
+    for older, newer in zip(chain, chain[1:]):
+        found = git(repo, "merge-base", "--is-ancestor", older, newer, check=False)
+        if found.returncode != 0:
+            raise RuntimeError(
+                f"deliver_squash_batch: member heads do not form a chain on {batch_branch!r}: "
+                f"{older} is not an ancestor of {newer}"
+            )
+    later = git(repo, "diff", "--name-only", "--no-renames", chain[-2], tip).stdout.splitlines()
+    ticket_prefixes = tuple(f"{path}/" for path in ticket_dirs)
+    if any(not name.startswith(ticket_prefixes) for name in later):
+        raise RuntimeError(
+            f"deliver_squash_batch: the last member's head is stale: {batch_branch!r} "
+            "has later commits"
+        )
+    return ticket_dirs
+
+
+def _range_commit(top: Path, base: str, head: str, excluded: list[str]) -> str:
+    """A commit on `base` holding `head`'s tree, with `excluded` left as in `base`.
+    `top` is the git top level, which the `excluded` paths are relative to."""
+    with tempfile.TemporaryDirectory() as scratch:
+        env = {"GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        git(top, "read-tree", head, env=env)
+        for path in excluded:
+            git(top, "rm", "-r", "-f", "-q", "--cached", "--ignore-unmatch", "--", path, env=env)
+            if git(top, "ls-tree", base, "--", path).stdout.strip():
+                git(top, "read-tree", f"--prefix={path}/", f"{base}:{path}", env=env)
+        tree = git(top, "write-tree", env=env).stdout.strip()
+    return git(
+        top, "-c", "commit.gpgsign=false", "commit-tree", tree, "-p", base, "-m", "batch range"
+    ).stdout.strip()
+
+
 def deliver_squash_batch(
     repo: Path, batch_branch: str, members: list[dict[str, str]]
 ) -> list[str]:
@@ -563,7 +614,10 @@ def deliver_squash_batch(
     marked = [
         member["slug"]
         for member in members
-        if backend.read_at(repo, member["head"], member["slug"], layout.REFINE_MARKER) is not None
+        if any(
+            backend.read_at(repo, rev, member["slug"], layout.REFINE_MARKER) is not None
+            for rev in (member["head"], batch_branch)
+        )
     ]
     if marked:
         raise RuntimeError(
@@ -574,13 +628,19 @@ def deliver_squash_batch(
             "was attempted; the batch branch and all member branches are intact."
         )
 
+    ticket_dirs = _check_batch(repo, batch_branch, members)
+    top = Path(git(repo, "rev-parse", "--show-toplevel").stdout.strip())
+
     subjects: list[str] = []
-    prev = "HEAD"
-    for member in members:
+    prev = git(repo, "merge-base", "HEAD", members[0]["head"]).stdout.strip()
+    for member, ticket_dir in zip(members, ticket_dirs):
         slug, title, head = member["slug"], member["title"], member["head"]
-        # Squash this member's range onto the delivery line. `cherry-pick -n` of a
-        # rev range applies every commit in prev..head with no per-commit history.
-        picked = git(repo, "cherry-pick", "--no-commit", f"{prev}..{head}", check=False)
+        # Squash this member's range onto the delivery line: one synthetic commit
+        # holding the range's code delta. Ticket directories are left out: their
+        # files are taken once, from the batch tip, so a late write to an earlier
+        # member's directory cannot conflict with its archive.
+        squashed = _range_commit(top, prev, head, ticket_dirs)
+        picked = git(repo, "cherry-pick", "--no-commit", squashed, check=False)
         if picked.returncode != 0:
             git(repo, "cherry-pick", "--abort", check=False)
             raise RuntimeError(
@@ -588,6 +648,8 @@ def deliver_squash_batch(
                 f"{prev}..{head} conflicted: {picked.stderr.strip()} — batch branch "
                 f"{batch_branch!r} and all member branches left intact."
             )
+        if git(top, "ls-tree", batch_branch, "--", ticket_dir).stdout.strip():
+            git(top, "checkout", batch_branch, "--", ticket_dir)
         _fold_archive(repo, slug)
         subject = f"feat: {slug} {title} (squash)"
         gitio.commit(repo, subject)

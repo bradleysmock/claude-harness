@@ -82,7 +82,13 @@ Unlike `critique`, do **not** write the report to `CRITIQUE.md` — the interact
 
 ### Step 7 — Status transition
 
-**If approved** (no BLOCKER items):
+This skill's findings are reports only: they are **not recorded** and do not make a ticket ready. Ask the helper, without writing anything:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/review_loop.py" next XXXX --loop code --peek
+```
+
+**If approved** (no BLOCKER items) **and the action is `ready`**:
 - Keep `status.md` at `review-ready`.
 - **Audit record (ticket 0075).** If the ticket's status was `changes-requested`
   when this review started (Step 0's resolution), this approval resolves that
@@ -92,6 +98,8 @@ Unlike `critique`, do **not** write the report to `CRITIQUE.md` — the interact
   audit.record("resolve-pause", "XXXX", "approved via /review", root=project_root)
   ```
 - Tell the lead the ticket is approved and they can run `/deliver XXXX`.
+
+**If the action is anything but `ready`**, do not report the ticket ready, do not record `resolve-pause`, and leave the status alone: tell the lead to run `/build XXXX`, whose review loop covers the current content.
 
 **If changes required** (BLOCKER items exist):
 - Set the status: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX status changes-requested`.

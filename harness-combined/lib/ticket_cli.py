@@ -270,6 +270,9 @@ def _dispatch(verb: str, repo: Path, args: list[str]) -> int:
         backend.invalidate_approval(repo, ident)
         return 0
     if verb == "approve":
+        from lib import review_loop  # it imports this module
+
+        review_loop.require_ready(repo, "design", review_loop.slug_of(backend, repo, ident))
         approved = backend.approve(repo, ident)
         if approved.status == "rejected":
             print(f"approve: {approved.detail}", file=sys.stderr)

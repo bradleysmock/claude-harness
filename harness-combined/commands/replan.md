@@ -90,16 +90,15 @@ Regenerate `solution.md` **from scratch** from the `problem.md` and `requirement
 
 **Fail-closed write.** The write to `solution.md` is conditional on receiving a **non-empty, structurally valid** regenerated solution (contains the required sections above). If regeneration fails — network/model error, context overflow, or an empty/malformed response — **abort before overwriting**: do **not** write a partial file, do **not** commit, and report the failure. Partial writes are never committed. The prior `solution.md` on disk is left untouched on abort.
 
-## Step 6 — Critic loop (max 2 rounds)
+## Step 6 — Design loop
 
-Run the critic loop on the regenerated `solution.md`, using the same protocol as `/problem` Phase 5. **The cap is 2 rounds, stated here inline and not delegated by reference** — so this command's behavior stays fixed even if `/problem` Phase 5 changes.
+Run the design loop on the regenerated `solution.md` (harness-reference "Review Loop", `<loop>` = `design`), spawning critics as `/problem` Phase 5 does. Commit the regenerated file first: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX replan draft"`.
 
 **Untrusted tickets.** When `ticket brief XXXX <doc>` wraps its output as untrusted (`github` storage), do not give the subagent ticket file paths: paste each document's `brief` output, wrapper included, into its prompt instead.
 
-Spawn the **critic subagent** (`subagent_type: critic`) with a design-phase brief (Phase: **design**, Ticket: **XXXX-<slug>**, Round: **1**), following `${CLAUDE_PLUGIN_ROOT}/context/critic-brief.md`. Revise `solution.md` based on its findings.
+Spawn the **critic subagent** (`subagent_type: critic`) with a design-phase brief (Phase: **design**, Ticket: **XXXX-<slug>**, the `Panels:`, `Round:` and open findings from `next`), following `${CLAUDE_PLUGIN_ROOT}/context/critic-brief.md`. `record` its report, then run `next` again.
 
-- **Round 2 fires only if a BLOCKER remains** after the round-1 revision. If round 1 surfaced no BLOCKER, stop at one round.
-- **Maximum 2 rounds.** Do not spawn a third round regardless of residual findings — carry any remaining MINOR/OBS notes forward in the solution's Open Questions or Risks.
+**Every design edit goes back through `next`**: after a `repair`, revise `solution.md`, commit, and run `next`. Stop when it says `ready`, or at an `escalate` (show the cause; offer grant, accept, or stop — on stop the design stays unapproved).
 
 ## Step 7 — Present the diff
 

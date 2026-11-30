@@ -291,6 +291,8 @@ Record the stage: `python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXX
 
 ## Phase 5 — Critic Loop
 
+Phase 5 is the **design loop** (harness-reference "Review Loop", `<loop>` = `design`): commit, ask the helper, spawn, record, and repeat until it says `ready`. There is no fixed number of rounds.
+
 Before spawning the critic, verify that all three artifact files exist and are non-empty (in the worktree, where Phases 2–4 wrote them):
 - `<ticket-dir>/problem.md`
 - `<ticket-dir>/requirements.md`
@@ -321,7 +323,8 @@ Both branches spawn the **critic subagent** (`subagent_type: critic`) with this 
 
 > Phase: **design**
 > Ticket: **XXXX-<slug>**
-> Round: **1** (max 2)
+> Round: **<`round` from `next`>**
+> Open findings: **<`brief` from `next`, verbatim>**
 > Panels: **<this agent's assigned panels, comma-separated>**
 > Standards: **<when `scoped`, the contents of the standards file resolved above; otherwise omit this line>**
 >
@@ -351,7 +354,7 @@ These five are Core's own design lenses, not the specialist panels'. A specialis
 
 Spawn exactly one critic agent, with `Panels:` set to every active panel, comma-joined (Core first). Since that list includes Core, the agent also gets the design-specific evaluations, so this branch keeps the same total review depth as a single self-detecting agent. The only difference is that the agent receives the pre-resolved list instead of re-deriving it.
 
-Verification still applies — see **Verify every report before merging**, which is unconditional. Only the *merge* is Branch B's: one agent produces one report, so there is nothing to concatenate. Continue at **Revise and round 2** once the single report is verified.
+Verification still applies — see **Verify every report before merging**, which is unconditional. One agent produces one report. Continue at **Record and repeat** once it is verified.
 
 ### Branch B — 2 or more non-Core panels: one agent per panel, in parallel
 
@@ -369,27 +372,30 @@ These checks run on **every** agent Phase 5 spawns, in **both** branches — a s
 
 Any failure on any of the three **halts the round**. Report to the lead the failing agent and the check it failed; a partial fan-out is never silently merged as if it were a complete review.
 
-A halted round is a **retry, not a spent pass**: re-spawning after a halt does not consume either of the two Checkpoint-1 revision passes, because no critique was delivered and nothing was revised.
+A halted round is a **retry**: nothing is recorded for it, and the same token is still good after the re-spawn.
 
 **The retry is bounded: one re-spawn per failing agent.** One retry distinguishes a transient failure from a systematic one; a second identical failure is a defect in the brief or the panel assignment, and re-spawning further would burn exactly the Checkpoint-1 latency this fan-out exists to reduce. If a re-spawned agent fails again, stop — do not re-spawn a third time and do not merge the partial set. Report to the lead which agent failed which check, both times, and hand over the decision (revise the brief, or fall back to a single Branch A agent carrying the full panel list). Phase 5 re-spawns the first retry on its own; the second failure is the lead's call.
 
 ### Merge the verified reports
 
-The merge is **plain concatenation** of every verified report into one findings document — no fuzzy dedup, no rewriting, no re-ranking. Each finding keeps the exact header-line format `critic-brief.md` Step 4 pins, so the merged document stays parseable by `gates/critic_finding_parser.py`.
+For display only, the merge is **plain concatenation** of every verified report into one findings document — no fuzzy dedup, no rewriting, no re-ranking. `record` takes the reports as separate files, one per agent, unmerged.
 
 Head the merged document with one line naming every contributing panel **once**, in the order the panels were resolved.
 
 Content overlap across panels is an **accepted tradeoff**, not a defect: Core's broad security and quality dimensions can legitimately flag the same location a specialist panel flags, and both findings stand. The guarantee the fan-out makes is that no two agents redo work *within the same assigned panel* — not that two different panels can never describe one location. Deduping across panels would trade a small reviewer redundancy for real merge complexity, so it is deliberately not done.
 
-### Revise and round 2
+### Record and repeat
 
-Revise `solution.md` based on the merged findings. If significant issues were raised, verify the revised file is fully written, then run a second round with `Round: 2`. **Maximum 2 rounds.**
+Before the first `next`, commit the artifacts (see "Commit the design artifacts" below; `next` says `commit-first` otherwise). After the reports are verified, `record` them, then run `next` again and do what it says:
 
-Round 2 **re-runs panel detection fresh** against the revised `solution.md` — the revision can add or drop an integration point, and reusing round 1's resolved set would review the new design through the old lens. Re-run the detector, re-disposition candidates, and recompute `N`.
+- `repair` — revise the design to resolve every open BLOCKER/MAJOR, commit, and return to `next`.
+- `review` — **every design edit goes back through `next`**, including a fix to minors only, a Checkpoint 1 revision, and a Phase 6 fix pass.
+- `ready` — the design loop is done.
+- `escalate` — show the cause; offer grant, accept, or stop. On stop the design stays unapproved.
 
-If round 2's fan-out decision differs from round 1's — a different agent count, or a different panel-to-agent assignment — state that difference in **one line** before spawning round 2's agents, so a changed fan-out is surfaced rather than silent.
+Each review **re-runs panel detection fresh** against the revised `solution.md` — a revision can add or drop an integration point. Re-run the detector, re-disposition candidates, recompute `N`, and pass the result to `next --panels`. If the fan-out decision differs from the previous round's, state that difference in **one line** before spawning.
 
-A fan-out never counts as more than one round, however many agents it spawns; the Checkpoint-1 budget stays **2 total revision passes**, and a halted-and-retried pass does not count against it either.
+A fan-out is one round, however many agents it spawns.
 
 ### Secondary-panel escalation is manual
 
@@ -397,7 +403,7 @@ The Secondary panel is never activated automatically by the fan-out, and no `Pan
 
 ### Commit the design artifacts (on the branch)
 
-Once the critic loop is complete and `solution.md` is final, commit the three artifacts **on the feature branch inside the worktree** and push — never to `main` (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). The claim wrote nothing to `main` (only the `harness-tickets` ledger line + the branch stub); the design lives on the branch and reaches `main` only via the delivery squash:
+Commit the three artifacts after every edit, before asking the helper for the next step — **on the feature branch inside the worktree** and push — never to `main` (see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). The claim wrote nothing to `main` (only the `harness-tickets` ledger line + the branch stub); the design lives on the branch and reaches `main` only via the delivery squash:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX design (status: solution)" --push
@@ -435,7 +441,7 @@ If any fix pass edited the artifacts, commit the revision **on the feature branc
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX design (status: solution)" --push
 ```
 
-Then present Checkpoint 1 with the final score-spec verdict.
+If a fix pass edited anything, return to Phase 5's `next`: the edit has not been reviewed. Then present Checkpoint 1 with the final score-spec verdict, only once `next` says `ready` (or after an `escalate` the lead chose to stop on, saying so).
 
 ---
 
@@ -452,7 +458,7 @@ Present a concise summary and wait for approval:
 <2–4 bullets: approach and key tech choices>
 
 ### What the critic found
-<How many rounds, what categories of issues, how resolved. "No significant issues" if clean.>
+<How many rounds, what categories of issues, how resolved. "No significant issues" if clean. State the design loop's action; it must be `ready` to approve.>
 
 ### Score-spec verdict
 <PASS — or WARN with named checks — or residual BLOCK with named checks (from Phase 6, after the two-pass fix budget).>
@@ -464,7 +470,7 @@ Present a concise summary and wait for approval:
 Approve to begin implementation? (yes / no / feedback)
 ```
 
-Do not proceed until the lead approves.
+Do not proceed until the lead approves. `ticket approve` refuses unless the design loop is `ready`; a revision made at this checkpoint goes back through Phase 5's `next` first.
 
 **On "yes" only** — persist the approval before anything else, additively: `status` itself stays `solution` (unchanged, so `/build`, `/write-spec`, `/deliver`, and manual `/autopilot` need no change):
 

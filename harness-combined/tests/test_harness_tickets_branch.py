@@ -22,6 +22,8 @@ import pytest
 
 from lib import ticket
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 GUARD_PATH = Path(__file__).parent.parent / "hooks" / "ticket_commit_guard.py"
 _spec = importlib.util.spec_from_file_location("ticket_commit_guard", GUARD_PATH)
 assert _spec and _spec.loader

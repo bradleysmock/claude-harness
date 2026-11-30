@@ -17,16 +17,8 @@ def _section_text() -> str:
     return text[start:end]
 
 
-def test_marker_documented():
-    section = _section_text()
-    assert "harness-finding-key" in section
-    assert "finding_key" in section
-
-
-def test_reconcile_named():
-    section = _section_text()
-    assert "reconcile()" in section or "reconcile(" in section
-    assert "critic_reconciler" in section
+def test_findings_file_is_never_read_back_as_state():
+    assert "never read back as state" in _section_text()
 
 
 def test_existing_bullets_still_present():

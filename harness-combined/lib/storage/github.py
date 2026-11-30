@@ -43,7 +43,9 @@ ISSUE_DOCUMENTS = (
     *DOCUMENTS, "critic-findings.md", "requirements-findings.md", "rewritten-tests.md",
 )
 #: Held in the control record; these are also read from the cache on publish.
-UPLOADED_CONTROLS = ("gate-findings.md", "gate-findings.json", "spec-coverage.md")
+UPLOADED_CONTROLS = (
+    "gate-findings.md", "gate-findings.json", "spec-coverage.md", *layout.REVIEW_RECORDS,
+)
 CONTROL_FILES = ("status.md", *UPLOADED_CONTROLS, layout.REFINE_MARKER, "approval.json")
 STATE_DIR = ".harness/github"
 
@@ -495,6 +497,32 @@ class GitHubStorage(LocalStorage):
 
     # ── persistence ───────────────────────────────────────────────────────
 
+    def save_record(self, project: Path, directory: Path, slug: str, name: str) -> None:
+        """Upload the cached record into the control record."""
+        self.check_writable(project)
+        text = codec.decode(name, (directory / name).read_bytes())
+        base = self._base(project, slug, self._record(project, slug))
+        seen = (base.get(name), codec.digest(text))
+
+        def keep(current: dict) -> None:
+            stored = current["files"].get(name)
+            if stored is not None and codec.digest(stored) not in seen:
+                raise StorageError(
+                    f"{name} of {slug} changed remotely; run `ticket sync {slug}` first"
+                )
+            current["files"][name] = text
+
+        self._change_record(project, slug, keep)
+        base[name] = codec.digest(text)
+        self._save_base(project, slug, base)
+
+    def unsaved_record(self, project: Path, branch: str, slug: str, name: str) -> bool:
+        cached = _read_file(self._directory(project, slug) / name)
+        stored = self._record(project, slug)["files"].get(name)
+        if cached is None or stored is None:
+            return cached is not stored
+        return codec.digest(cached) != codec.digest(stored)
+
     def publish(self, project: Path, ident: str, event: str, *, push: bool = False) -> PublishResult:
         """Send this clone's unpublished edits to the issue and control record.
         `event` and `push` are for backends that commit; nothing is committed."""
@@ -927,8 +955,12 @@ class GitHubStorage(LocalStorage):
             current["files"]["status.md"] = layout.stamp_status(text, "solution")
             current["approval"] = None
             current["closed"] = None
+            for name in layout.REVIEW_RECORDS:
+                current["files"].pop(name, None)
 
         self._change_record(project, slug, open_again)
+        for name in layout.REVIEW_RECORDS:
+            (self._directory(project, slug) / name).unlink(missing_ok=True)
         client.update_issue(record["issue"], state="open", state_reason="reopened")
         self.sync(project, slug)
 

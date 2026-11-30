@@ -48,32 +48,17 @@ def test_step7d_branches_explicitly_on_is_autopilot_mode() -> None:
     step7d = _BUILD[_BUILD.index("### Step 7d —") :]
     assert "is_autopilot_mode(MODE)" in step7d
     assert "Step A" in step7d
-    # The ask-the-lead path stays verbatim (FR-6, NFR-1).
-    assert 'publish XXXX --message "chore(ticket): XXXX → changes-requested"' in step7d
-    assert "Show the lead the residual BLOCKER / MAJOR findings" in step7d
-    assert (
-        "Auto-repair could not clear N BLOCKER / K MAJOR finding(s) after "
-        "`MAX_REPAIR_ATTEMPTS` attempts — your input is needed."
-    ) in step7d
-
-
-def test_step7b_branches_explicitly_on_is_autopilot_mode() -> None:
-    step7b = _section(_BUILD, "### Step 7b —", "### Step 7b.5")
-    assert "is_autopilot_mode(MODE)" in step7b
-    assert "Step B" in step7b
-    # The lead-facing options message stays verbatim (FR-6, NFR-1).
-    assert (
-        "The post-build critic's BLOCKER/MAJOR findings were auto-repaired "
-        "in N round(s) and re-verified clean. Options:"
-    ) in step7b
+    # The lead is offered all three ways out of an escalation.
+    for choice in ("**grant**", "**accept**", "**stop**"):
+        assert choice in step7d
+    assert "chore(ticket): XXXX → changes-requested" in step7d
 
 
 def test_step7c_branches_explicitly_on_is_autopilot_mode() -> None:
     step7c = _section(_BUILD, "### Step 7c —", "### Step 7d")
     assert "is_autopilot_mode(MODE)" in step7c
     assert "Step B" in step7c
-    # The lead-facing options message stays verbatim (FR-6, NFR-1).
-    assert "The post-build critic found no BLOCKER/MAJOR findings. Options:" in step7c
+    assert "The review loop is `ready` after N round(s). Options:" in step7c
 
 
 def test_build_ticket_imports_mode_branch_predicate() -> None:

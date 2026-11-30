@@ -118,6 +118,14 @@ Exit 3 means absent; exit 0 prints the marker; any other exit stops (fail closed
   apply while the marker is present. Print the marker's contents (the `/refine`
   audit trail) as part of the Step 3 confirmation block.
 
+## Step 1.8 — Review readiness (fail-closed)
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/review_loop.py" next XXXX --loop code --peek
+```
+
+Anything but `"action": "ready"` stops delivery: tell the lead to run `/build XXXX`, or, for a ticket with no record, to accept its current content (`review_loop.py accept XXXX --loop code <content-id>`). `deliver-commit` enforces the same rule itself and refuses before staging anything, including after a Step 2b rebase that did not replay cleanly. Never accept on the lead's behalf.
+
 ## Step 2 — Check for file conflicts with other review-ready tickets
 
 Get changed files: `git diff --name-only main....<branch>`

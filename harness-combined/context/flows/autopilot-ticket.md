@@ -15,7 +15,7 @@ Autonomous build-to-deliver pipeline. The ticket is confirmed at `status: soluti
 
 ## Steps 1–7c — Build
 
-Set `MODE=autopilot` for this run (mirroring `build-dry-run-ticket.md`'s `DRY_RUN=true`) before delegating. Read `${CLAUDE_PLUGIN_ROOT}/context/flows/build-ticket.md` and follow it exactly through Steps 1–7c: worktree creation, spec generation (if specs are absent), spec execution, gate repair loop, worktree commit, diff display, critic spawn, and BLOCKER/MAJOR auto-repair. With `MODE=autopilot` set, `build-ticket.md`'s own `is_autopilot_mode(MODE)` branches — Step 1's score-spec BLOCK, Step 7d's repair exhaustion, and Steps 7b/7c's clean build — continue directly into this flow's Steps S, A, and B below; no separate interception logic is needed here.
+Set `MODE=autopilot` for this run (mirroring `build-dry-run-ticket.md`'s `DRY_RUN=true`) before delegating. Read `${CLAUDE_PLUGIN_ROOT}/context/flows/build-ticket.md` and follow it exactly through Steps 1–7c: worktree creation, spec generation (if specs are absent), spec execution, gate repair loop, worktree commit, diff display, and the review loop (`commit-first` commits only what the flow changed, otherwise stop). With `MODE=autopilot` set, `build-ticket.md`'s own `is_autopilot_mode(MODE)` branches — Step 1's score-spec BLOCK, Step 7d's `escalate`, and Step 7c's hand-off — continue directly into this flow's Steps S, A, and B below; no separate interception logic is needed here.
 
 ## Step S — Spec auto-remediation (autopilot only)
 
@@ -48,22 +48,22 @@ and returns one of three outcomes:
 
   Then stop — this is the same terminal state interactive `/build` reaches on BLOCK.
 
-## Step A — Repair exhaustion
+## Step A — `escalate`
 
-Do **not** transition to `changes-requested`. Do **not** ask the lead.
+Do **not** ask the lead, and never `accept`. Autopilot takes at most one automatic grant per code loop, only for cause `recurrence` or `cap`.
 
-Read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it.
+For those causes, read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it (grant, diagnosis, then rewrite if still blocking). For any other cause, or if the grant is refused, treat it as exhausted.
 
-**If repair-escalation returns succeeded** → go to Step B. (Ticket status remains `review-ready` — repair-escalation does not change it.)
+**If repair-escalation returns succeeded** → resume `build-ticket.md` at Step 7b (craft polish, then `review-ready`), then Step B.
 
 **If repair-escalation returns exhausted**:
-1. Run `ticket control set XXXX status changes-requested`, then commit the metadata transition **inside the worktree on the branch** — matching `build-ticket.md` Step 7d, it must **not** touch `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
+1. Run `ticket control set XXXX status changes-requested`, then commit the metadata transition **inside the worktree on the branch** — matching `build-ticket.md` Step 7d's stop, it must **not** touch `main` (scoped add — see "Committing ticket metadata" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`):
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX → changes-requested"
    ```
 2. Show the residual BLOCKER/MAJOR findings.
 3. Tell the lead:
-   > Auto-repair could not clear all BLOCKER/MAJOR findings after full escalation (diagnostic subagent + strategy reset). Options:
+   > The review loop escalated (<cause>) and autopilot could not clear it. Options:
    > - Advise on the approach, then run `/build XXXX` to resume repair with the existing worktree.
    > - Run `/review XXXX` for an interactive panel-aware deep-dive on the residual findings.
 

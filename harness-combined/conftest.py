@@ -24,3 +24,23 @@ def _silence_desktop_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
     from lib import autopilot_watch
 
     monkeypatch.setattr(autopilot_watch, "_notify_desktop", lambda number, reason: None)
+
+
+@pytest.fixture
+def reviewed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review whatever is about to be approved or delivered (ticket 0091).
+
+    For tests about storage and delivery rather than review: just before the real
+    enforcement runs, a clean round is recorded through the real helper.
+    """
+    from review_support import clean_round
+
+    from lib import review_loop
+
+    enforce = review_loop.require_ready
+
+    def review_first(repo, loop, slug, branch=None, members=None):
+        clean_round(repo, slug, loop, branch=branch, members=members)
+        enforce(repo, loop, slug, branch, members)
+
+    monkeypatch.setattr(review_loop, "require_ready", review_first)

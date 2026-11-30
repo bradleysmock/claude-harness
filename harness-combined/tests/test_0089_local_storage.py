@@ -15,6 +15,8 @@ from lib.storage import digest, exclude, migrate
 from lib.storage.base import StorageConfigError, StorageError
 from lib.storage.local import LocalStorage
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 ROOT = Path(__file__).resolve().parent.parent
 
 

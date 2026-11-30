@@ -14,6 +14,8 @@ from lib.storage import guard, migrate
 from lib.storage.base import ClosedTicket, StorageConfigError, StorageRefused
 from lib.storage.local import LOCAL_LEDGER
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 #: Bytes a text round trip would damage.
 ODD = b"line one\r\nline two\r\n\xff\xfe not utf-8\n"
 
@@ -25,7 +27,10 @@ def _seed(top: Path, *, nested: bool = False) -> Path:
     for slug in (delivered,):
         directory = storage.get_backend(project).ticket_dir(project, slug)
         assert directory is not None
-        (directory / "problem.md").write_bytes(ODD)
+        (directory / "problem.md").write_text("problem\n", encoding="utf-8")
+        for name in ("requirements.md", "solution.md"):
+            (directory / name).write_text(f"{name}\n", encoding="utf-8")
+        (directory / "attachment.bin").write_bytes(ODD)
         checkout = directory.parent.parent
         git(checkout, "add", "-A")
         git(checkout, "commit", "-qm", "docs")
@@ -127,7 +132,7 @@ def test_duplicates_are_refused_then_set_aside_and_logged(tmp_path: Path) -> Non
     assert any("0001" in line and "read-only" in line for line in report.lines)
     archive = project / ".tickets" / "local" / "archive" / "completed"
     assert sorted(p.name for p in archive.iterdir()) == ["0001-shipped", "0001-twin"]
-    assert (archive / "0001-shipped" / "problem.md").read_bytes() == ODD
+    assert (archive / "0001-shipped" / "attachment.bin").read_bytes() == ODD
     log = (project / ".harness" / "migration-log.jsonl").read_text(encoding="utf-8")
     entries = [json.loads(line) for line in log.splitlines()]
     assert {"refused-duplicate", "left-colliding"} <= {e["action"] for e in entries}

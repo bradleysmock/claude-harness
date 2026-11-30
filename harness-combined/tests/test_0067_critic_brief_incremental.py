@@ -53,11 +53,11 @@ def test_step_3_requires_full_scope_prior_finding_reverification() -> None:
 
 def test_step_4_documents_prior_finding_classification_and_new_finding_scope() -> None:
     step_4 = _section(_CRITIC, "## Step 4", "## Anti-patterns")
-    lower = step_4.lower()
-    assert "prior-finding classification" in lower
-    assert "still-present" in lower
-    assert "new findings" in lower
-    assert "never marked fixed merely because it falls outside the diff" in lower
+    assert "Still: F3" in step_4 and "Resolved: F4" in step_4
+    assert "Recurs: F2" in step_4
+    assert "evaluate new findings only within the diff's touched files" in step_4
+    assert "never marked resolved merely because it falls outside the diff" in step_4
+    assert "Findings: BLOCKER=<n> MAJOR=<n> MINOR=<n> OBS=<n>" in step_4
 
 
 def test_round_1_full_scope_language_is_still_present_unchanged() -> None:

@@ -3,7 +3,7 @@
 Asserts Phase 5 resolves panels in-session, hands every spawned agent a
 `Panels:` field, branches single-agent vs one-agent-per-panel on the non-Core
 panel count, verifies each report before merging, concatenates without dedup,
-re-detects fresh in round 2, and keeps the 2-pass Checkpoint-1 budget — while
+re-detects fresh every round, and states no round cap (ticket 0091) — while
 Phase 5's pre-existing preconditions, evaluations, and commit sub-section stay
 intact.
 """
@@ -152,12 +152,10 @@ def test_verification_failure_halts_the_round_rather_than_merging() -> None:
     assert "never silently merged as if it were a complete review" in verify
 
 
-def test_a_halted_round_does_not_consume_a_revision_pass() -> None:
+def test_a_halted_round_records_nothing_and_is_retried() -> None:
     phase_5 = _phase_5()
-    assert "retry, not a spent pass" in phase_5
-    lowered = phase_5.lower()
-    assert "retry" in lowered
-    assert "does not consume" in lowered or "spends no" in lowered
+    assert "nothing is recorded for it" in phase_5
+    assert "retry" in phase_5.lower()
 
 
 # --- FR-8: concatenation-only merge ------------------------------------------
@@ -184,24 +182,23 @@ def test_cross_panel_content_overlap_is_an_accepted_tradeoff() -> None:
 # --- FR-9 / FR-10: round 2 and the budget ------------------------------------
 
 
-def test_round_2_re_runs_detection_fresh_against_the_revised_solution() -> None:
+def test_every_review_re_runs_detection_fresh_against_the_revised_solution() -> None:
     lowered = _phase_5().lower()
-    assert "round 2" in lowered
-    assert "fresh" in lowered
+    assert "each review **re-runs panel detection fresh**" in lowered
     assert "revised" in lowered
 
 
 def test_a_changed_fanout_between_rounds_is_surfaced_in_one_line() -> None:
     lowered = _phase_5().lower()
-    assert "differs from round 1" in lowered or "differs from round 1's" in lowered
+    assert "differs from the previous round" in lowered
     assert "one line" in lowered
 
 
-def test_budget_stays_two_total_revision_passes_regardless_of_fanout() -> None:
+def test_there_is_no_fixed_number_of_rounds_regardless_of_fanout() -> None:
     phase_5 = _phase_5()
-    assert "**Maximum 2 rounds.**" in phase_5
-    lowered = phase_5.lower()
-    assert "never counts as more than one round" in lowered
+    assert "no fixed number of rounds" in phase_5
+    assert "Maximum 2 rounds" not in phase_5
+    assert "A fan-out is one round" in phase_5
 
 
 # --- FR-11: Secondary escalation stays manual --------------------------------

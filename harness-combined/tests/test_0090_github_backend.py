@@ -27,6 +27,8 @@ from lib import autopilot_watch, gitio, storage, ticket, ticket_cli
 from lib.storage import codec, mode
 from lib.storage.base import StorageError
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 
 @pytest.fixture
 def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeHub:

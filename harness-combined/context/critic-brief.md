@@ -91,7 +91,7 @@ If the brief carries engineering-standards blocks (`=== STANDARDS for … ===`),
 
 For **code review**: read the worktree's implementation and test files, plus `problem.md` / `requirements.md` / `solution.md` as the ticket baseline (for Step 2.5).
 
-For an **incremental round**: read the brief's embedded "Prior BLOCKER/MAJOR findings" section and "Round diff" instead of re-reading the full worktree. This is a starting point, not a hard boundary — you retain full Read/Grep access to the worktree, and Step 4 requires using it: every prior finding's actual current `file:line` must be read directly, whether or not that file appears in the diff. Read `solution.md`'s Test Plan section for the still-active weakened-tests check (Step 2.5). Evaluating a genuinely new finding (one absent from the prior-findings section) is limited to the diff's touched files.
+For an **incremental round**: read the brief's embedded "Prior BLOCKER/MAJOR findings" section and "Round diff" instead of re-reading the full worktree. This is a starting point, not a hard boundary — you retain full Read/Grep access to the worktree, and Step 4 requires using it: every open finding's actual current location must be read directly, whether or not that file appears in the diff. Read `solution.md`'s Test Plan section for the still-active weakened-tests check (Step 2.5). Evaluating a genuinely new finding is limited to the diff's touched files.
 
 For **design review**: read `problem.md` / `requirements.md` / `solution.md`. The worktree does not exist yet.
 
@@ -103,14 +103,20 @@ In all modes: read everything **before** writing a single finding. Do not interl
 
 Apply every relevant dimension from the loaded panels. Use the canonical 4-tier vocabulary — BLOCKER / MAJOR / MINOR / OBS — exactly as defined in the "### Severity tiers" section of `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`; read that section before producing findings.
 
-For an **incremental round** (`Mode: incremental`), produce findings in two passes:
+**Open findings first.** A brief may carry a "Prior BLOCKER/MAJOR findings" section, each under an id such as `F3` (any review, full or incremental). Each says `To be marked by: <panel>`. For every one naming a panel you were assigned, read the actual current location, then write one line on its own, at the start of the line:
 
-1. **Prior-finding classification.** For each finding in the brief's "Prior BLOCKER/MAJOR findings" section, read its actual current `file:line` in the worktree (regardless of whether that file is in the diff) and classify it as **fixed** or **still-present**. A still-present finding is re-emitted using the exact same header-line format Step 4 already mandates below, so it stays parseable by `parse_critic_findings` — never summarized or referenced indirectly. A fixed finding is not re-emitted.
-2. **New findings**, evaluated only within the diff's touched files — a finding here must not duplicate one already classified in pass 1.
+```
+Still: F3
+Resolved: F4
+```
 
-A prior finding is never marked fixed merely because it falls outside the diff — omission is not evidence of a fix.
+One id per line. (A finding whose own panel is no longer assigned names Core.) If only one critic is reviewing, mark every finding. Do **not** re-emit a still-present finding as a new block. A finding is never marked resolved merely because it falls outside the diff — omission is not evidence of a fix. Use only ids the brief gives you.
 
-**Each finding's header line must use this exact literal format** — `gates/critic_finding_parser.py`'s `parse_critic_findings` (ticket 0031, consumed by PR-comment dedup and by the repair-loop reconciler in `gates/critic_reconciler.py`, ticket 0062) parses findings structurally from this line, not from free prose:
+The brief's "Resolved earlier" list names findings that were fixed. Do not mark those. If one has come back, write it as a normal BLOCKER or MAJOR finding block and add a line `Recurs: F2` inside that block.
+
+For an **incremental round** (`Mode: incremental`), evaluate new findings only within the diff's touched files.
+
+**Each finding's header line must use this exact literal format** — `gates/critic_finding_parser.py` (`parse_review_report` for the review loop, `parse_critic_findings` for PR comments) parses findings structurally from this line, not from free prose:
 
 ```
 **SEVERITY** · <Panel> / <Dimension> · `<file>:<line>`
@@ -120,6 +126,14 @@ A prior finding is never marked fixed merely because it falls outside the diff �
 - `<Panel> / <Dimension>` is the panel/dimension label (e.g. "Core / Dimension 8 / McGraw").
 - `` `<file>:<line>` `` is the finding's primary location, backtick-quoted, first on the line. A finding touching multiple locations still names exactly one primary `file:line` here — mention the others in the body paragraph. A finding with no specific location (e.g. a solution-level design-review finding) omits the backtick token entirely; it still posts, degraded to a top-level comment.
 - The one-paragraph statement of the problem and the fix shape is the text following the header line, up to the next header line or end of report — do not repeat the severity/panel/location as a separate labeled line underneath the header.
+
+**The last line of your report is the count line**, exactly:
+
+```
+Findings: BLOCKER=<n> MAJOR=<n> MINOR=<n> OBS=<n>
+```
+
+The counts are the finding blocks in this report (`Still:`/`Resolved:` lines are not counted). `lib/review_loop.py record` parses the report strictly and rejects it on any mismatch or malformed header or mark. Headers and marks inside code fences or `>` quotes are ignored, so never put a real one there.
 
 Do not praise. Do not summarize. Output structured findings only. If there are no findings, say so in one line.
 

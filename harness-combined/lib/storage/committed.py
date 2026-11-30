@@ -524,6 +524,32 @@ class CommittedStorage:
             gitio.push_current_branch(project)
         return subject
 
+    # ── review records ────────────────────────────────────────────────────
+
+    def save_record(self, project: Path, directory: Path, slug: str, name: str) -> None:
+        """Commit exactly that one file on the checkout it sits in."""
+        guard.check_writable(project, self)
+        checkout = self._checkout_of(directory)
+        rel = (directory / name).relative_to(checkout).as_posix()
+        gitio.git(checkout, "add", "--", rel)
+        staged = gitio.git(checkout, "diff", "--cached", "--quiet", "--", rel, check=False)
+        if staged.returncode not in (0, 1):
+            raise StorageReadError(f"git diff failed: {staged.stderr.strip()}")
+        if staged.returncode == 1:
+            gitio.commit(checkout, f"chore(ticket): {slug[:4]} review record", "--", rel)
+
+    def unsaved_record(self, project: Path, branch: str, slug: str, name: str) -> bool:
+        """Whether the working copy of the record differs from the branch's."""
+        checkout = worktrees.find(project, branch)
+        if checkout is None:
+            return False  # reads then come from the branch itself
+        directory = self.worktree_dir(project, checkout, slug)
+        rel = (directory / name).relative_to(checkout).as_posix()
+        status = gitio.git(checkout, "status", "--porcelain", "--ignored", "--", rel, check=False)
+        if status.returncode != 0:
+            raise StorageReadError(f"git status failed: {status.stderr.strip()}")
+        return bool(status.stdout.strip())
+
     # ── persistence ───────────────────────────────────────────────────────
 
     @staticmethod
@@ -712,6 +738,8 @@ class CommittedStorage:
         if not docs:
             (ticket_dir / "status.md").write_text(stub, encoding="utf-8")
         for rel, content in docs.items():
+            if rel in layout.REVIEW_RECORDS:
+                continue  # the earlier delivery's review does not cover this one
             check_document(rel)
             target = contained(ticket_dir / rel, ticket_dir)
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -18,13 +18,9 @@ def _phase_text(start_header: str, end_header: str | None = None) -> str:
     return text[start:end]
 
 
-def test_phase1_embeds_marker_and_reconciles():
+def test_phase1_returns_to_the_review_loop():
     section = _phase_text("## Phase 1", "## Phase 2")
-    assert "marker_for_key" in section
-    assert "finding_key" in section
-    assert "parse_critic_findings" in section
-    assert "latest_section" in section
-    assert "reconcile(" in section
+    assert "Review Loop" in section and "`record`" in section
 
 
 def test_phase1_diagnosis_is_a_level3_heading_not_shadowing_latest_section():
@@ -36,10 +32,7 @@ def test_phase1_diagnosis_is_a_level3_heading_not_shadowing_latest_section():
     assert not re.search(r"^\s*## Escalation diagnosis", section, re.MULTILINE)
 
 
-def test_phase2_embeds_marker_and_reconciles():
+def test_phase2_returns_to_the_review_loop():
     section = _phase_text("## Phase 2")
-    assert "marker_for_key" in section
-    assert "finding_key" in section
-    assert "parse_critic_findings" in section
-    assert "latest_section" in section
-    assert "reconcile(" in section
+    assert "return to the review loop" in section
+    assert "**return exhausted**" in section

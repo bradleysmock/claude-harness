@@ -17,7 +17,11 @@ Two kinds of coverage, per the ticket's Test Plan:
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from lib import ticket
+
+pytestmark = pytest.mark.usefixtures("reviewed")
 
 ROOT = Path(__file__).parent.parent
 

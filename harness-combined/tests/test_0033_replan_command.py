@@ -116,19 +116,11 @@ def test_documents_llm_observability():
 
 # --- FR-6: critic loop, 2-round cap ---
 
-def test_documents_critic_loop_two_round_cap():
+def test_documents_design_loop_without_a_fixed_cap():
     c = _content()
-    assert "critic" in c.lower(), "Must document the critic loop (FR-6)"
-    assert "2 round" in c.lower() or "2-round" in c.lower() or "max 2" in c.lower() \
-        or "two round" in c.lower() or "Round: **2**" in c or "rounds 1" in c.lower(), \
-        "Must document an explicit 2-round cap (FR-6)"
-
-
-def test_critic_cap_stated_inline_not_delegated():
-    c = _content().lower()
-    # The cap must be explicit in this file (per solution.md tradeoff), not only "same as /problem"
-    assert "cap" in c or "maximum" in c or "max 2" in c or "at most" in c, \
-        "The 2-round cap must be explicitly stated inline in replan.md (FR-6)"
+    assert "Review Loop" in c and "`design`" in c, "replan must run the design loop (0091)"
+    assert "Every design edit goes back through `next`" in c
+    assert "max 2" not in c.lower() and "2 round" not in c.lower()
 
 
 # --- FR-7: diff ---

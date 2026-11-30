@@ -24,6 +24,8 @@ import pytest
 
 from lib import ticket
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 
 def _git(repo: Path, *args: str) -> str:
     return subprocess.run(

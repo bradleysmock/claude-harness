@@ -123,6 +123,49 @@ def _finding_header(f: Finding) -> str:
     return " · ".join(parts)
 
 
+def format_open_findings(
+    findings: list[tuple[str, Finding]],
+    diff_text: str | None = None,
+    resolved: list[tuple[str, str]] | None = None,
+) -> str:
+    """The brief for a review under ``lib/review_loop.py`` (ticket 0091): the
+    still-open findings under their ids, and the diff for a since-commit scope.
+
+    ``diff_text`` of ``None`` means a full review, which carries no
+    ``Mode: incremental`` marker so every whole-artifact check still runs.
+    """
+    lines: list[str] = [] if diff_text is None else ["Mode: incremental", ""]
+    lines += ["## Prior BLOCKER/MAJOR findings", ""]
+    if not findings:
+        lines.append("No prior BLOCKER/MAJOR findings carried forward.")
+    else:
+        lines += [
+            "Mark each one your panels cover with a line `Still: <id>` or `Resolved: <id>`.",
+            "",
+        ]
+        for ident, finding in findings:
+            lines += [f"### {ident}", finding.message, ""]
+    if resolved:
+        lines += [
+            "", "## Resolved earlier", "",
+            "Do not mark these. If one has returned, report it as a finding block "
+            "holding a line `Recurs: <id>`.",
+            "",
+            *(f"- {ident}: {header}" for ident, header in resolved),
+        ]
+    if diff_text is not None:
+        # The diff comes from git itself, so its paths need no real root to be
+        # checked against: containment only has to reject `..` and absolutes.
+        touched = touched_files_from_diff(diff_text, Path("/repo"))
+        lines += ["", "## Touched files", "", *(f"- {path}" for path in touched or ["(none)"])]
+        lines += ["", "## Round diff", ""]
+        if diff_text.strip():
+            lines += ["```diff", diff_text, "```"]
+        else:
+            lines.append("No diff captured for this round.")
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def format_incremental_brief(prior_findings: list[Finding], diff_text: str) -> str:
     """Render the incremental round's brief: prior findings, then the round's diff.
 

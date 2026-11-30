@@ -23,6 +23,8 @@ from lib import gitio, ticket, ticket_cli
 from lib.storage import guard, migrate
 from lib.storage.base import StorageError
 
+pytestmark = pytest.mark.usefixtures("reviewed")
+
 
 @pytest.fixture
 def hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeHub:

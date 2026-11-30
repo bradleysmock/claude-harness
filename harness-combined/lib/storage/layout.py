@@ -13,6 +13,8 @@ LOCAL = "local"
 #: Gitignored cache of `github` mode tickets; likewise never a ticket directory.
 GITHUB = "github"
 REFINE_MARKER = "refine-touched.md"
+#: The review helper's records (ticket 0091); a reopened ticket starts without them.
+REVIEW_RECORDS = ("review-record.json", "review-batch.json")
 
 
 def tickets_root(project: Path) -> Path:

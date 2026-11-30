@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from gates.finding import Finding, validate_finding
@@ -141,3 +142,130 @@ def _parse_header_blocks(text: str, root: Path) -> list[Finding]:
         findings.append(_finalize(file_, line_, severity, code, message, root))
         i = j
     return findings
+
+
+# ── strict entry point (ticket 0091) ───────────────────────────────────────
+# `lib/review_loop.py record` derives a ticket's state from a report, so unlike
+# `parse_critic_findings` this never guesses: anything it cannot read raises.
+
+_PANELS_RE = re.compile(r"^Panels active: (?P<names>.+)$")
+_COUNTS_RE = re.compile(
+    r"^Findings: BLOCKER=(\d+) MAJOR=(\d+) MINOR=(\d+) OBS=(\d+)$"
+)
+_STRICT_HEADER_RE = re.compile(r"^\*\*(?P<sev>BLOCKER|MAJOR|MINOR|OBS)\*\* · (?P<rest>\S.*)$")
+#: Anything that reads as a finding header and therefore must be exactly one.
+_HEADERISH_RE = re.compile(
+    r"^\s*(?:[-*+]\s+|\d+\.\s+|#+\s*)?\*\*\s*(?:BLOCKER|MAJOR|MINOR|OBS)\b", re.IGNORECASE
+)
+_MARKISH_RE = re.compile(r"^\s*(?:[-*+]\s+)?\**(?:Still|Resolved|Recurs)\b\**\s*(?::|F\d)")
+_MARK_RE = re.compile(r"^(?P<kind>Still|Resolved|Recurs): (?P<id>F\d+)$")
+_FENCE_RE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})")
+_SEVERITY_ORDER = ("BLOCKER", "MAJOR", "MINOR", "OBS")
+
+
+class ReportError(ValueError):
+    """A critic report that cannot be recorded."""
+
+
+@dataclass(frozen=True)
+class ReportFinding:
+    severity: str
+    header: str
+    label: str
+    text: str
+    recurs: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReviewReport:
+    panels: tuple[str, ...]
+    findings: tuple[ReportFinding, ...]
+    still: tuple[str, ...]
+    resolved: tuple[str, ...]
+
+
+def _unfenced(lines: list[str]) -> list[str | None]:
+    """`lines` with fenced and quoted ones replaced by None."""
+    visible: list[str | None] = []
+    fence = ""
+    for line in lines:
+        found = _FENCE_RE.match(line)
+        if fence:
+            closes = (
+                found is not None
+                and found.group("fence").startswith(fence)
+                and not line.strip().strip(fence[0])
+            )
+            fence = "" if closes else fence
+            visible.append(None)
+        elif found is not None:
+            fence = found.group("fence")
+            visible.append(None)
+        else:
+            visible.append(None if line.lstrip().startswith(">") else line)
+    if fence:
+        raise ReportError("unclosed code fence")
+    return visible
+
+
+def parse_review_report(text: str) -> ReviewReport:
+    """Parse one critic report, or raise :class:`ReportError`."""
+    lines = text.strip().splitlines()
+    if not lines:
+        raise ReportError("empty report")
+    panels_line = _PANELS_RE.match(lines[0].strip())
+    if panels_line is None:
+        raise ReportError("the first line must be `Panels active: <Name>[, <Name>...]`")
+    panels = tuple(n.strip() for n in panels_line.group("names").split(",") if n.strip())
+    visible = _unfenced(lines)
+    last = visible[-1]
+    counts = None if last is None else _COUNTS_RE.match(last.rstrip())
+    if counts is None:
+        raise ReportError("the last line must be `Findings: BLOCKER=n MAJOR=n MINOR=n OBS=n`")
+
+    blocks: list[dict] = []
+    current: dict | None = None
+    marks: dict[str, list[str]] = {"Still": [], "Resolved": []}
+    for number, line in enumerate(visible[1:-1], 2):
+        if line is None:
+            if current is not None:
+                current["body"].append(lines[number - 1])
+            continue
+        line = line.rstrip()
+        header = _STRICT_HEADER_RE.match(line)
+        if header is not None:
+            current = {"sev": header.group("sev"), "header": line, "body": [], "recurs": []}
+            blocks.append(current)
+            continue
+        if _HEADERISH_RE.match(line):
+            raise ReportError(f"line {number}: malformed finding header")
+        if _COUNTS_RE.match(line):
+            raise ReportError(f"line {number}: a second count line")
+        mark = _MARK_RE.match(line)
+        if mark is None:
+            if _MARKISH_RE.match(line):
+                raise ReportError(f"line {number}: malformed mark; write `Still: F3`")
+            if current is not None:
+                current["body"].append(line)
+        elif mark.group("kind") == "Recurs":
+            if current is None:
+                raise ReportError(f"line {number}: `Recurs:` belongs inside a finding block")
+            current["recurs"].append(mark.group("id"))
+        else:
+            marks[mark.group("kind")].append(mark.group("id"))
+
+    findings = []
+    for block in blocks:
+        if block["recurs"] and block["sev"] not in ("BLOCKER", "MAJOR"):
+            raise ReportError("`Recurs:` belongs in a BLOCKER or MAJOR block")
+        segments = [s.strip() for s in block["header"].split("·")][1:]
+        label = " · ".join(s for s in segments if not s.startswith("`"))
+        findings.append(ReportFinding(
+            block["sev"], block["header"], label,
+            "\n".join(block["body"]).strip(), tuple(block["recurs"]),
+        ))
+    found = [sum(f.severity == sev for f in findings) for sev in _SEVERITY_ORDER]
+    stated = [int(n) for n in counts.groups()]
+    if found != stated:
+        raise ReportError(f"the count line says {stated}, the report holds {found}")
+    return ReviewReport(panels, tuple(findings), tuple(marks["Still"]), tuple(marks["Resolved"]))

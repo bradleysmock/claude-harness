@@ -1,14 +1,7 @@
 """
-Content-verification tests for the critic agent's round-cap contract (ticket 0044).
-
-Guards agreement between agents/critic.md and its callers:
-  - agents/critic.md must describe Round as caller-supplied, with the design phase
-    limited to 2 rounds by /problem Phase 5 and the code phase set per the caller's
-    repair loop with no agent-side cap (FR-1).
-  - agents/critic.md must not instruct any behavior change keyed on the round number
-    beyond echoing it in the report header (FR-2).
-  - agents/critic.md must contain no unqualified "capped at 2" claim, while
-    context/flows/build-ticket.md Step 7a still documents rounds beyond 2 (FR-3).
+Content-verification tests for the critic agent's round contract (ticket 0044,
+cap removed by ticket 0091): Round is caller-supplied, changes nothing about the
+review, and has no cap.
 """
 import re
 from pathlib import Path
@@ -39,24 +32,11 @@ def test_round_is_caller_supplied():
         "critic.md must describe the Round parameter as caller-supplied"
 
 
-def test_design_phase_round_limit_owned_by_problem():
-    # Normalize markdown formatting (backticks) so `/problem` matches /problem.
-    content = CRITIC.read_text().lower().replace("`", "")
-    assert "design phase" in content, "critic.md must name the design phase round semantics"
-    assert "/problem phase 5" in content, \
-        "critic.md must attribute the design-phase 2-round limit to /problem Phase 5"
-    assert "2 rounds" in content, "critic.md must state the design phase is limited to 2 rounds"
-
-
-def test_code_phase_has_no_agent_side_cap():
+def test_rounds_have_no_cap_and_belong_to_the_review_loop():
     content = CRITIC.read_text()
-    lower = content.lower()
-    assert "code phase" in lower, "critic.md must name the code phase round semantics"
-    assert "no cap" in lower, \
-        "critic.md must state the code phase has no agent-side cap on rounds"
-    # An explicit acknowledgement that rounds beyond 2 are legitimate in the code phase.
-    assert "round 3" in lower, \
-        "critic.md must acknowledge Round 3 (and beyond) as legitimate in the code phase"
+    assert "no cap on rounds" in content
+    assert "lib/review_loop.py" in content
+    assert "2 rounds" not in content
 
 
 # --- FR-2: no round-conditional behavior instruction ---
@@ -86,11 +66,9 @@ def test_critic_md_has_no_unqualified_cap_claim():
         "critic.md must not contain the unqualified 'capped at 2' claim"
 
 
-def test_build_ticket_step7a_documents_rounds_beyond_two():
+def test_build_ticket_repairs_until_the_helper_says_ready():
     assert BUILD_TICKET.exists(), "context/flows/build-ticket.md must exist"
     content = BUILD_TICKET.read_text()
-    step7a = _section(content, "### Step 7a", "### Step 7b")
-    assert "N+1" in step7a, \
-        "build-ticket.md Step 7a must document re-spawning the critic at Round N+1"
-    assert "MAX_REPAIR_ATTEMPTS" in step7a, \
-        "build-ticket.md Step 7a must document up to MAX_REPAIR_ATTEMPTS repair rounds"
+    assert "return to `next`" in _section(content, "### Step 7a", "### Step 7b")
+    step7 = _section(content, "## Step 7 —", "### Step 7a")
+    assert "until `next` says `ready`" in step7

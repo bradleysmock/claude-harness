@@ -46,13 +46,13 @@ def test_build_ticket_no_longer_instructs_verbatim_display():
 
 def test_build_ticket_keeps_critic_findings_append_unchanged():
     content = BUILD_TICKET.read_text()
-    assert "**Persist this round's report.**" in content
+    assert "**Persist each recorded round.**" in content
     assert "critic-findings.md" in content
-    assert '`<commit-message>` = `chore(ticket): XXXX critic findings round 1`' in content
+    assert "`<commit-message>` = `chore(ticket): XXXX critic findings round N`" in content
 
 
 def test_build_ticket_trimmed_instruction_names_verdict_and_severities():
-    step7 = _section_from(BUILD_TICKET.read_text(), "## Step 7 — Spawn post-build critic (automatic)", "### Step 7a")
+    step7 = _section_from(BUILD_TICKET.read_text(), "## Step 7 — Review loop (automatic)", "### Step 7a")
     lower = step7.lower()
     assert "verdict" in lower
     for sev in SEVERITIES:

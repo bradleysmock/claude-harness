@@ -78,7 +78,7 @@ the archive is a validation error (`ValueError`), not silently ignored.
 | `requirements`      | `/problem` Phase 3              | branch only   | `solution`                            |
 | `solution`          | `/problem` Phase 4; `/reopen` (onto a fresh branch) | branch only | `implementing`         |
 | `implementing`      | `/build` setup (resumes the claim worktree) | branch only | `review-ready`            |
-| `review-ready`      | `/build` after gate/repair loop | branch only   | `done` or `implementing`              |
+| `review-ready`      | `/build` once the review loop is `ready` | branch only   | `done` or `implementing`              |
 | `changes-requested` | `/build` Step 7d, `review` skill | branch only  | `implementing` (re-run `/build`)      |
 | `done`              | `/deliver` (folded into the squash commit) | **main** (+ `delivered` ledger event) | `solution` via `/reopen` |
 | `cancelled`         | `/cancel` (docs archived onto `harness-tickets`) | **`harness-tickets` ledger** (main-free) | `solution` via `/reopen`  |
@@ -449,7 +449,7 @@ decision resolves, not where a status merely transitions:
 |---|---|
 | `deliver` | `deliver-ticket.md` Step 4c, after a successful publish |
 | `rollback` | `rollback/SKILL.md` Step 11, only on the branch that commits a revert |
-| `resolve-pause` | `build-ticket.md` Step 6 (resumed `changes-requested`) or `review/SKILL.md`'s approved branch |
+| `resolve-pause` | `build-ticket.md` Step 7b (resumed `changes-requested`) or `review/SKILL.md`'s approved branch |
 | `confirm-scope-drift` | `autopilot-ticket.md` Step B's refine-touched confirmation |
 | `cancel` / `abandon` / `reopen` | `commands/cancel.md`/`abandon.md`/`reopen.md`, after the lead-confirmed helper transaction |
 
@@ -587,14 +587,84 @@ Use bullet points, not prose. Omit sections that don't apply.
 
 ---
 
+## Review Loop
+
+A ticket is ready only when the latest review is not blocking and covers the
+current content. `lib/review_loop.py` owns that rule and its records; **flows do
+what it says** and never decide readiness themselves. There is no fixed number of
+reviews: review and repair continue until blockers and majors are resolved, and
+one more review happens after the last fix, including a fix to minors only.
+
+`review` below means `python3 "${CLAUDE_PLUGIN_ROOT}/lib/review_loop.py"`. `<loop>`
+is `design` (the three design documents), `code` (committed changes outside ticket
+directories plus the design documents), or `batch` (the same for a batch branch,
+plus every member's documents and the member list; `<id>` is the lead member).
+
+### One pass
+
+1. Commit your work, resolve the active panels (`lib/panel_detect.py`), then run
+   `review next <id> --loop <loop> --panels <A,B,...>` (`batch` also takes
+   `--members <slug,slug,...>`). It prints JSON: `action`, `cause`, `content`,
+   `open`, and for a review `token`, `panels`, `scope`, `brief`, `round`.
+2. Do what `action` says (table below).
+3. For `review`: spawn the critic(s) for exactly the token's `panels`, each panel
+   in one critic only. Give each the printed `brief` verbatim (it carries the open
+   findings under their ids) and the `scope`: `full` reviews the whole change with
+   no `Mode: incremental` marker; `since` reviews the changes from `scope.base`,
+   and its brief already carries `Mode: incremental` and the diff.
+4. Save each report **verbatim**, one file per critic, in a fresh `mktemp -d`
+   directory outside every checkout, then run
+   `review record <id> --loop <loop> <token> <report files...>`. Do not edit the
+   code or the documents between `next` and `record`, and never rewrite a report:
+   a rejected record (exit 4) is fixed by re-spawning that critic and recording
+   its new report, or by running `next` again when the content changed. `record`
+   prints the fixed, persisted, new, and returned ids; announce them in one line
+   as "Round N: F fixed, P persisted, N new BLOCKER/MAJOR."
+5. Go back to step 1 until `next` says `ready` or you stop.
+
+Any other non-zero exit **halts** the flow: show stderr and stop.
+
+| Action | Interactive | Autopilot |
+|--------|-------------|-----------|
+| `commit-first` | Commit only files the flow itself changed; otherwise ask | Same; otherwise stop |
+| `review` | Spawn critics for the token's panels and scope | Same |
+| `repair` | Fix every open BLOCKER/MAJOR, commit | Same for code and batch; design bails |
+| `ready` | Present; do not auto-fix MINOR/OBS | Continue |
+| `escalate` | Show `cause`; offer grant, accept, or stop (code: `changes-requested`; design: stays unapproved) | Code/batch with cause `recurrence` or `cap`: one grant, diagnosis, then rewrite if still blocking, then stop. Other causes: stop. Design: bail |
+
+`MAX_REPAIR_ATTEMPTS` bounds gate repair only, never reviews.
+
+- **grant** — `review grant <id> --loop <loop> --by lead` resets the counts and
+  carries on. Autopilot uses `--by auto`, which the helper allows once per code or
+  batch loop and only for a recurrence or a cap. Autopilot never accepts.
+- **accept** — only the lead: `review accept <id> --loop <loop> <content-id>` takes
+  the current content as it is and retires the open findings.
+- **peek** — `review next <id> --loop <loop> --peek` reports the action without
+  writing anything.
+
+`escalate` causes: `recurrence` (a resolved finding returned), `cap`
+(`[review] max_rounds` in the committed `.harness.toml`, default 6, minimum 2,
+rounds without a clean one), `rejected` (two rejected records since the last
+round), `unchanged` (two repairs that changed nothing).
+
+A clean merge or rebase of the base keeps a reviewed change `ready`; a conflict or
+a moved block does not. `ticket approve` refuses unless the design loop is
+`ready`; `ticket deliver-commit` and batch delivery refuse unless the branch being
+delivered is. A ticket with no record refuses until the lead accepts it once.
+
+Records (`review-record.json`, `review-batch.json`) are written by the helper
+only, which also commits or publishes them; never edit them. They catch an omitted
+review, not a deceitful agent: anything with a shell can forge one. Rejected
+reports are kept under `.harness/review/`.
+
 ## Multi-Agent Critique
 
 The critic subagent (`critic`) is read-only. It loads expert panels by file scope — or, when its brief carries a `Panels:` field, exactly the panels that field names (`context/critic-brief.md` Step 1) — and produces structured BLOCKER / MAJOR / MINOR / OBS findings with `file:line` references — the same 4-tier vocabulary the `critique` and `review` skills use, ensuring one severity model across every review path in the harness.
 
 The critic runs **automatically at both SDLC checkpoints**:
 
-- **Pre-build / design phase**: `/problem` Phase 5 resolves the active panels itself (`panel_detect.py --design`), then spawns the critic with `Phase: design` and a `Panels:` field against the three design artifacts. With fewer than 2 active non-Core panels that is one agent carrying the whole list; with 2 or more it is one agent per panel, spawned in parallel and merged by concatenation. Either way, every report is verified for presence and panel scope — announced and findings-evidenced — before it is used. Max 2 rounds either way — a fan-out is one round, however many agents it spawns. Findings revise `solution.md` before Checkpoint 1.
-- **Post-build / code phase**: `/build` Step 7 spawns the critic with `Phase: code` against the worktree, using `problem.md` / `requirements.md` / `solution.md` as the ticket baseline. BLOCKER **and** MAJOR findings are must-fix: `/build` auto-repairs them in the worktree and re-spawns the critic to verify, looping up to `MAX_REPAIR_ATTEMPTS` (default 3) before consulting the lead. Only if auto-repair is exhausted does it move the ticket to `changes-requested` and ask for the lead's input. MINOR / OBS findings are never auto-fixed — they are listed for the lead. The manual `/review` skill is the conversational re-review path.
+- **Pre-build / design phase**: `/problem` Phase 5 resolves the active panels itself (`panel_detect.py --design`), then spawns the critic with `Phase: design` and a `Panels:` field against the three design artifacts. With fewer than 2 active non-Core panels that is one agent carrying the whole list; with 2 or more it is one agent per panel, spawned in parallel. Every report is verified for presence and panel scope — announced and findings-evidenced — before it is recorded. A fan-out is one round, however many agents it spawns. `/replan`, `/refine`, and autopilot spec remediation send their edits through the same design loop.
+- **Post-build / code phase**: `/build` Step 7 runs the code loop ("Review Loop" above) against the worktree, using `problem.md` / `requirements.md` / `solution.md` as the ticket baseline. BLOCKER **and** MAJOR findings are must-fix: `/build` repairs them and reviews again until the helper says `ready`. Only an `escalate` consults the lead. MINOR / OBS findings are never auto-fixed — they are listed for the lead. The manual `/review` skill is the conversational re-review path.
 
 Optional manual review paths after the post-build critic:
 
@@ -612,7 +682,7 @@ Canonical 4-tier vocabulary, worded to be usable verbatim by design review, code
 
 Must-fix vs. optional differs by review path:
 
-- **`/build` post-build critic** — BLOCKER **and** MAJOR are must-fix and trigger the auto-repair loop (Step 7a); `changes-requested` fires only when that loop is exhausted. MINOR / OBS are optional — listed for the lead, never auto-fixed.
+- **`/build` post-build critic** — BLOCKER **and** MAJOR are must-fix (Step 7); `changes-requested` fires when the lead stops at an `escalate` or autopilot cannot clear one. MINOR / OBS are optional — listed for the lead, never auto-fixed.
 - **`review` skill (interactive)** — `changes-requested` fires on BLOCKER findings; MAJOR / MINOR / OBS appear in the report for the lead to decide on.
 
 ### Critic findings file (`critic-findings.md`)
@@ -621,20 +691,13 @@ The post-build critic's report is not only displayed — it is **persisted** to 
 per-ticket `critic-findings.md`, the durable sibling of `gate-findings.md`, at
 `<ticket-dir>/critic-findings.md`.
 
-- **Append-only, per-round sections.** `/build` Step 7 (round 1) and every
-  auto-repair round (Step 7a) append the round's structured report to the file,
-  each section headed by its round number and date (e.g. `## Round 2 — 2026-07-06`).
-  `repair-escalation.md` Phase 1 appends the diagnostic subagent's output (root
-  cause, fix strategy, target locations) as its own section. Nothing is ever
-  rewritten or truncated in place — the file is the run's durable critic history.
-- **Per-finding key marker.** Every appended finding line also carries a hidden
-  `<!-- harness-finding-key file:line:severity:code -->` marker
-  (`gates/finding.finding_key` + `gates/critic_reconciler.marker_for_key`), additive
-  and invisible in rendered markdown, mirroring the existing PR-comment marker
-  convention in `gates/comment_deduplicator.py`. `/build` Step 7 (round 1) and Step 7a
-  (each repair round) call `gates/critic_reconciler.reconcile()` against the markers
-  harvested from the immediately preceding round to announce a one-line
-  fixed/persisted/new summary every round.
+- **Append-only, per-round sections.** Every recorded round of the code loop
+  (`build-ticket.md` Step 7) appends its structured report to the file, each
+  section headed by its round number and date (e.g. `## Round 2 — 2026-07-06`).
+  `repair-escalation.md` appends the diagnostic subagent's output (root cause,
+  fix strategy, target locations) as its own section. Nothing is ever rewritten
+  or truncated in place — the file is the run's durable critic history. It is
+  never read back as state: readiness comes only from the review loop's record.
 - **Committed on the branch with each round.** Each append is committed inside the
   worktree alongside the repair commit for that round; it never touches `main`
   until the delivery squash archives it with the rest of the ticket.
@@ -665,50 +728,22 @@ structured report) is covered by the prose above, not by this template.
 
 ### Incremental critic rounds (ticket 0067)
 
-Round 1 (`/build` Step 7) and every `/problem` Phase 5 design-review round stay
-**full-worktree / full-artifact scope**, unchanged — the critic reads the whole
-worktree (or the whole `problem.md`/`requirements.md`/`solution.md` set), and
-every panel it loads is applied against that full set. *Artifact* scope is what
-is unchanged here; *panel assignment* is not, since ticket 0081: a `Panels:`-scoped
-design-review agent still reads all three artifacts, but applies only the panels
-its brief names.
+A `full` scope — the first review, every design review, and any review after a
+design document changed or the reviewed commit stopped being an ancestor — reads
+the whole worktree (or all three artifacts). *Artifact* scope is what is full
+here; *panel assignment* still comes from the token.
 
-Repair-loop rounds 2+ (`build-ticket.md` Step 7a's re-spawns) instead get an
-**incremental brief**, built by `gates/incremental_scope.py`:
+A `since` scope gets an **incremental brief** from the helper
+(`gates/incremental_scope.format_open_findings`): `Mode: incremental`, the open
+findings under their ids, and the diff since the last reviewed commit (never a
+diff against `main`). Panel loading and *new*-finding evaluation scope to the
+diff's touched files. Two things never shrink to the diff:
 
-- `touched_files_from_diff(diff_text, worktree_root)` — the sorted, contained
-  list of files the round's own diff (`git diff HEAD~1 HEAD` against the
-  just-committed repair commit, never a diff against `main`) touches.
-- `format_incremental_brief(prior_findings, diff_text)` — a deterministic
-  `Mode: incremental` brief embedding the prior round's BLOCKER/MAJOR findings
-  (harvested via `gates.critic_reconciler.latest_section` +
-  `gates.critic_finding_parser.parse_critic_findings` — 0062's parser, no
-  second implementation) and the diff itself.
-
-Under `Mode: incremental`, `critic-brief.md`'s panel loading (Step 1) and
-*new*-finding evaluation (Step 4) scope to the diff's touched files only. Two
-things never shrink to the diff, by design:
-
-- **Prior-finding re-verification is never diff-scoped.** The critic retains
-  full Read/Grep access and must read each prior finding's actual current
-  `file:line` directly, whether or not that file is in the diff — a persisted
-  finding outside the diff must never read as "fixed" by omission.
+- **Prior-finding re-verification is never diff-scoped.** The critic reads each
+  open finding's actual current location, whether or not that file is in the
+  diff, and marks it `Still:` or `Resolved:`.
 - **The weakened/deleted-tests check (Step 2.5) stays active**, scoped to the
-  diff's touched test files, with continued Read access to `solution.md`'s Test
-  Plan section — it is the acknowledged backstop (per `gates/repair_integrity.py`'s
-  own docstring) for a same-file "balanced swap" a repair round might otherwise
-  sneak past a green gate. Only requirements-coverage and solution-alignment
-  (both whole-artifact judgments already settled at round 1) are skipped on an
-  incremental round.
-
-**Fail-closed fallback.** If harvesting the prior round's findings parses to
-zero despite the round having been entered because the prior round reported
-BLOCKER/MAJOR findings, that is a parser/format mismatch, not a clean round —
-`build-ticket.md` Step 7a reverts to a full-scope, unmarked spawn (identical to
-round 1's) rather than risk an incremental brief with an empty, misleading
-prior-findings section. The fallback reverts file-content scope **and** the
-full Step 2.5 check set together — never a partial mix of full content with
-checks still skipped.
+  diff's touched test files, with Read access to `solution.md`'s Test Plan.
 
 ---
 
@@ -718,7 +753,7 @@ After functional acceptance — the critic's BLOCKER/MAJOR must-fix loop has cle
 
 - **The `craft` subagent** (`agents/craft.md`) is read-only-reasoning, modeled on the critic (asymmetric exposure — no implementer reasoning framing). It emits structured JSON — `reasoning`, `improvements[]` (`{category, location_hint, rationale}`), `polished_implementation`, `polished_tests` — where every improvement falls into exactly one of a bounded nine-value taxonomy (`rename | extract | inline | comment | delete | simplify | error_handling | consistency | restraint`) and cites a specific identifier or line. It never proposes behaviour changes: **behaviour must not change.**
 - **Gate-lock (behaviour preservation).** Before the loop, the pass pins the pre-polish HEAD SHA and the pre-polish test files. Each round: spawn the subagent, apply its output, then (a) re-run `gate_run_on_dir(worktree, "auto", project_root)` — reverting the round on any new failure or 0041 baseline regression — and (b) run the **pinned pre-polish tests** against the polished implementation (the `CRAFT_REQUIRE_TEST_SURVIVAL` anti-cheat guard) — reverting the round if any pinned test fails. This blocks the polisher from weakening a test to pass the gate, which the critic already treats as a BLOCKER. Reuses the existing gate machinery — no new gate runner.
-- **Per-round commits.** Each accepted round is its own commit (`polish: craft round N`), so the lead sees craft changes as a distinct, revertable slice in the Step 6 diff, never entangled with the functional implementation.
+- **Per-round commits.** Each accepted round is its own commit (`polish: craft round N`), so the lead sees craft changes as a distinct, revertable slice in the Step 7c diff, never entangled with the functional implementation.
 - **Config.** `CRAFT_MAX_ITERATIONS` (default 3; `0` disables the pass — worktree returned unchanged) and optional `CRAFT_REQUIRE_TEST_SURVIVAL` (default true) live in `.harness/config.py`, declared alongside `MAX_REPAIR_ATTEMPTS`.
 - **Terminal statuses.** The loop ends with `final_status` = `converged` (subagent returned empty `improvements`), `max_iterations_reached` (hit `CRAFT_MAX_ITERATIONS` still proposing), or `disabled` (`CRAFT_MAX_ITERATIONS == 0`).
 - **Report.** A `CraftPolishReport` (`iterations_run`, `improvements_applied[]`, `improvements_rejected[]`, `final_status`) is written to `.harness/craft/<ticket>.json` — the transient, git-ignored sibling of `.harness/results/` and `.harness/critiques/`. The `craft.*` instrumentation is emitted as deterministic status lines (`started` / `iteration` / `improvement_applied` / `improvement_rejected` / `completed`), not an event bus.

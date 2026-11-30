@@ -28,7 +28,7 @@ LANGUAGE = "auto"
 PROJECT_ROOT = "."
 
 # Maximum repair attempts before escalating
-MAX_REPAIR_ATTEMPTS = 3
+MAX_REPAIR_ATTEMPTS = 3  # gate repair only; reviews are bounded by [review] max_rounds
 
 # Maximum craft-polish iterations after critic acceptance (ticket mode).
 # 0 disables the craft polish pass entirely (worktree returned unchanged,
@@ -40,6 +40,8 @@ CRAFT_MAX_ITERATIONS = 3
 # test-survival guard). Optional; default true.
 CRAFT_REQUIRE_TEST_SURVIVAL = True
 ```
+
+Review rounds are not configured here. The review loop's cap is `[review] max_rounds` in the committed `.harness.toml` (default 6, minimum 2; see "Review Loop" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`), and it needs git 2.40 or newer.
 
 ### 3 — Write `.tickets/NEXT_TICKET`
 
