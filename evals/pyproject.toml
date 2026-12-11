@@ -1,0 +1,12 @@
+[project]
+name = "harness-evals"
+version = "0.1.0"
+description = "Behavioral eval runner for harness revisions"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "docker: needs a running Docker daemon (skipped when unavailable)",
+]

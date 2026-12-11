@@ -1,0 +1,8 @@
+id = "task-01"
+family = "design"
+outputs = [".harness/specs/*.py"]
+timeout_s = 900
+
+[[steps]]
+command = "design.spec"
+args = "add user registration that refuses a second account for an email address that is already registered, whatever its letter case"

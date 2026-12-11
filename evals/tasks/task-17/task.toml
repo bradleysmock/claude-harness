@@ -1,0 +1,8 @@
+id = "task-17"
+family = "design"
+outputs = [".harness/specs/*.py"]
+timeout_s = 900
+
+[[steps]]
+command = "design.spec"
+args = "add pagination to product search results"
