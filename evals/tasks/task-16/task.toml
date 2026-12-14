@@ -1,0 +1,8 @@
+id = "task-16"
+family = "critic"
+outputs = [".tickets/0001-api-limits/requirements-findings.md"]
+timeout_s = 900
+
+[[steps]]
+command = "critic.requirements"
+args = "0001"

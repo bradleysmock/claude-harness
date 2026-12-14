@@ -24,3 +24,6 @@ other/harness-full-mcp/.venv/
 
 # harness-full build artifacts
 other/harness-full/*.egg-info/
+
+# Eval session output — evals/run.py
+evals/results/

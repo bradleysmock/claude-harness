@@ -1,0 +1,12 @@
+# Plugin set for the current layout (FR-4). Tasks name only logical commands;
+# a restructured layout gets its own file mapping the same names to new
+# plugins, and the two revisions remain comparable.
+name = "harness-combined+test-harness"
+plugins = ["harness-combined", "test-harness"]
+
+[commands]
+"design.spec" = "/harness-combined:write-spec"
+"build.generate" = "/harness-combined:build"
+"build.deliver" = "/harness-combined:deliver"
+"critic.requirements" = "/harness-combined:requirements-review"
+"testgen.characterize" = "/test-harness:characterize"

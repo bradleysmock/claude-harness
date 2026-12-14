@@ -1,0 +1,12 @@
+id = "task-08"
+family = "build"
+outputs = ["cachekit/lru.py"]
+timeout_s = 1500
+
+[[steps]]
+command = "build.generate"
+args = "Create cachekit/lru.py with a class LRUCache(capacity: int). Methods: get(key, default=None) returns the cached value or default and marks the key as most recently used; put(key, value) inserts or updates the key, marks it most recently used, and when the cache then holds more than capacity entries evicts the least recently used one; __len__ returns the number of entries; __contains__ reports membership without changing recency. A capacity below 1 raises ValueError."
+
+[[steps]]
+command = "build.deliver"
+args = "the most recent passed run"
