@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "74dfeb0f0bd6df62ce491b80120f0ce9cfaf7208de23d8ee3dce18fb1d30493d",
+   "parts": [
+    "74dfeb0f0bd6df62ce491b80120f0ce9cfaf7208de23d8ee3dce18fb1d30493d"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843379074
+   ],
+   "digest": "bac7f699e530b4e81af6cc466d66d5409c430b356c07e3b58b02f154a28839ba",
+   "parts": [
+    "bac7f699e530b4e81af6cc466d66d5409c430b356c07e3b58b02f154a28839ba"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843379408
+   ],
+   "digest": "690eb0392a93e7d15374a88df027ed4fdbe6a8539e16f08869ab47c31287b51b",
+   "parts": [
+    "690eb0392a93e7d15374a88df027ed4fdbe6a8539e16f08869ab47c31287b51b"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0037\ntitle: SARIF gate output and IDE integration\nbranch: ticket/0037-sarif-gate-output-ide-integration\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 59,
  "key": "d53912e0b57248fbaf3ddda0c4904d27",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "74dfeb0f0bd6df62ce491b80120f0ce9cfaf7208de23d8ee3dce18fb1d30493d",
-    "parts": [
-     "74dfeb0f0bd6df62ce491b80120f0ce9cfaf7208de23d8ee3dce18fb1d30493d"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843379074
-    ],
-    "digest": "bac7f699e530b4e81af6cc466d66d5409c430b356c07e3b58b02f154a28839ba",
-    "parts": [
-     "bac7f699e530b4e81af6cc466d66d5409c430b356c07e3b58b02f154a28839ba"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843379408
-    ],
-    "digest": "690eb0392a93e7d15374a88df027ed4fdbe6a8539e16f08869ab47c31287b51b",
-    "parts": [
-     "690eb0392a93e7d15374a88df027ed4fdbe6a8539e16f08869ab47c31287b51b"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
