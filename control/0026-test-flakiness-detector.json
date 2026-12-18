@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0026\ntitle: Test Flakiness Detector\nbranch: ticket/0026-test-flakiness-detector\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "3b99155111f0424bace1d6d8a06bf428",
+ "obsolete": [],
+ "pending": null
+}
