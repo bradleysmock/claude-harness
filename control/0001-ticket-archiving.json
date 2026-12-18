@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "8260318c3b277cc551293ed86002841d1c43c1dd67ae3498429db86adf84c523",
+   "parts": [
+    "8260318c3b277cc551293ed86002841d1c43c1dd67ae3498429db86adf84c523"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7842949355
+   ],
+   "digest": "2b0801c34e7acf34d3b84a1a8ee0dde796da2231046e01d5eb91ccaf40cbdf78",
+   "parts": [
+    "2b0801c34e7acf34d3b84a1a8ee0dde796da2231046e01d5eb91ccaf40cbdf78"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7842949874
+   ],
+   "digest": "c59d4ecce2c0675c69d1e6803e235296251382d6fa766f0cd574bee183919bdf",
+   "parts": [
+    "c59d4ecce2c0675c69d1e6803e235296251382d6fa766f0cd574bee183919bdf"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "gate-findings.md": "# Gate Findings \u2014 0001-ticket-archiving\n\n## Run date: 2026-06-16\n\n### Results\n\n| Gate       | Passed | Notes |\n|------------|--------|-------|\n| lint       | \u2713      |       |\n| type_check | \u2713      |       |\n| test       | \u2713      | 40 tests passed |\n| security   | \u2717      | B102 in server.py (pre-existing, deferred) |\n\n### Security gate findings\n\n**server.py:81** \u2014 B102 exec_used (pre-existing)\n**server.py:98** \u2014 B102 exec_used (pre-existing)\n\nThese `exec()` calls load harness-authored spec/task files (`*.py` that the model wrote),\nnot user-supplied input. They existed before this ticket and are unrelated to the archiving\nfeature. The fix (`pyproject.toml` bandit skip + `-c pyproject.toml` flag in `gates/python.py`)\nis included in this worktree diff and takes effect after plugin reinstall.\n",
@@ -10,36 +38,5 @@
  "issue": 23,
  "key": "f049f24c0d9a478087980b22635c05c3",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "8260318c3b277cc551293ed86002841d1c43c1dd67ae3498429db86adf84c523",
-    "parts": [
-     "8260318c3b277cc551293ed86002841d1c43c1dd67ae3498429db86adf84c523"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7842949355
-    ],
-    "digest": "2b0801c34e7acf34d3b84a1a8ee0dde796da2231046e01d5eb91ccaf40cbdf78",
-    "parts": [
-     "2b0801c34e7acf34d3b84a1a8ee0dde796da2231046e01d5eb91ccaf40cbdf78"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7842949874
-    ],
-    "digest": "c59d4ecce2c0675c69d1e6803e235296251382d6fa766f0cd574bee183919bdf",
-    "parts": [
-     "c59d4ecce2c0675c69d1e6803e235296251382d6fa766f0cd574bee183919bdf"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
