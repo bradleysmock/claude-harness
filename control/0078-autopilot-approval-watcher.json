@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0078\ntitle: Standalone autopilot watcher on lead approval\ntype: feature\neffort: medium\nmilestone:\nbranch: ticket/0078-autopilot-approval-watcher\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-10\n"
  },
- "issue": null,
+ "issue": 96,
  "key": "971b4beae3e54223ba8a0d87651dd3c5",
  "obsolete": [],
  "pending": null
