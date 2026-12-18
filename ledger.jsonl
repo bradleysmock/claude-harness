@@ -170,3 +170,4 @@
 {"event":"delivered","number":90,"sha":"f98aa766ecad000c752b8a274d1cce76be573635","ts":"2026-11-29T19:12:11+00:00"}
 {"event":"delivered","number":91,"sha":"954d9d21b355d279efe0ba6e7137e712a4dcfe3f","ts":"2026-11-30T16:04:13+00:00"}
 {"event":"abandoned","number":73,"slug":"commit-lint-polish-type-missing","ts":"2026-12-18T00:13:24+00:00"}
+{"event":"claim","number":92,"slug":"test-harness-assess-command","title":"test-harness: standalone assess command and documented discovery output format","owner":"bradleysmock@gmail.com","branch":"ticket/0092-test-harness-assess-command","ts":"2026-12-18T01:40:05+00:00"}
