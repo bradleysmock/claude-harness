@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0015\ntitle: Bisect Helper\nbranch: ticket/0015-bisect-helper\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "883d0e52e13449399f214beac29212f3",
+ "obsolete": [],
+ "pending": null
+}
