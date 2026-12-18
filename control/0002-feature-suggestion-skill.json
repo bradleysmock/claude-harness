@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "2063fc1ad9822a472d8c970bb759eea0cb2833ea342fd152f7493f4cd5b35cf9",
+   "parts": [
+    "2063fc1ad9822a472d8c970bb759eea0cb2833ea342fd152f7493f4cd5b35cf9"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7842959038
+   ],
+   "digest": "f9fef2caa5f5fd0008c6e1729f0e783dd9305f02e295a5eb95d1fb221aebbfbd",
+   "parts": [
+    "f9fef2caa5f5fd0008c6e1729f0e783dd9305f02e295a5eb95d1fb221aebbfbd"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7842959365
+   ],
+   "digest": "061a712fcac755e82ae05b3127d9570066f454d1da72c13bdcce8f196ac2f947",
+   "parts": [
+    "061a712fcac755e82ae05b3127d9570066f454d1da72c13bdcce8f196ac2f947"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0002\ntitle: Feature Suggestion Skill\nbranch: ticket/0002-feature-suggestion-skill\nupdated: 2026-06-20\n\n"
@@ -9,36 +37,5 @@
  "issue": 24,
  "key": "0490b5b724184902a00df5a0d5c25e59",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "2063fc1ad9822a472d8c970bb759eea0cb2833ea342fd152f7493f4cd5b35cf9",
-    "parts": [
-     "2063fc1ad9822a472d8c970bb759eea0cb2833ea342fd152f7493f4cd5b35cf9"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7842959038
-    ],
-    "digest": "f9fef2caa5f5fd0008c6e1729f0e783dd9305f02e295a5eb95d1fb221aebbfbd",
-    "parts": [
-     "f9fef2caa5f5fd0008c6e1729f0e783dd9305f02e295a5eb95d1fb221aebbfbd"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7842959365
-    ],
-    "digest": "061a712fcac755e82ae05b3127d9570066f454d1da72c13bdcce8f196ac2f947",
-    "parts": [
-     "061a712fcac755e82ae05b3127d9570066f454d1da72c13bdcce8f196ac2f947"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
