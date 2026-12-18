@@ -1,7 +1,44 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "critic-findings.md": {
+   "chunks": [
+    7843850258
+   ],
+   "digest": "e0c4726b0b03d840ff580c57e64cf37a554d5f92414a839ce803b4bd3131372d",
+   "parts": [
+    "e0c4726b0b03d840ff580c57e64cf37a554d5f92414a839ce803b4bd3131372d"
+   ]
+  },
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "55f470c44f65c9097d9d2f3833673d14ab0843fd51197e0c152a5580a5601594",
+   "parts": [
+    "55f470c44f65c9097d9d2f3833673d14ab0843fd51197e0c152a5580a5601594"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843850561
+   ],
+   "digest": "e03055d3af44c54c079251b3d79056ae80a4872e907ba103fc54badb82e19434",
+   "parts": [
+    "e03055d3af44c54c079251b3d79056ae80a4872e907ba103fc54badb82e19434"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843850892
+   ],
+   "digest": "4c2d193a670e64e93819a222bbd77ad4d7a33120366040771debc2d3e1506d31",
+   "parts": [
+    "4c2d193a670e64e93819a222bbd77ad4d7a33120366040771debc2d3e1506d31"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "spec-coverage.md": "# Spec Coverage Map\n\n**Ticket**: 0083-clear-type-check-debt-for-coverage-gate\n**Threshold**: 0.5 (Jaccard token overlap)\n\n| Requirement ID | Kind | Requirement Text | Covering Spec(s) |\n|---|---|---|---|\n| FR-1 | FR | `hooks/pre_write_guard.py` and `hooks/pre_ticket_diff.py` must resolve | 0083-clear-type-check-debt-for-coverage-gate-mypy-config |\n| AC-4 | AC | `hooks/pre_write_guard.py` and `hooks/pre_ticket_diff.py` are otherwise | 0083-clear-type-check-debt-for-coverage-gate-mypy-config |\n| FR-2 | FR | `gates/coverage.py`'s `yaml` import must resolve under mypy via an | \u2014 |\n| FR-3 | FR | `tests/test_sarif.py`'s `from sarif import loader` (the third-party | \u2014 |\n| FR-4 | FR | `tests/test_0067_incremental_scope.py` and `tests/test_0062_finding_key.py` | \u2014 |\n| FR-5 | FR | `tests/test_regression_baseline_multilang.py`'s `load_baseline(..., | \u2014 |\n| FR-6 | FR | `tests/test_0078_autopilot_watch_cli.py`'s `outcome = ...[\"last_dispatch_outcome\"]` | \u2014 |\n| FR-7 | FR | `tests/test_0031_pr_comments.py` must narrow `fetch_existing_hashes`'s | \u2014 |\n| FR-8 | FR | `tests/test_0056_ticket_lock.py`'s `importlib.util.spec_from_file_location` | \u2014 |\n| FR-9 | FR | `tests/test_0036_parallel_gate.py`'s `fns = {g: (lambda d, g=g: ...) for | \u2014 |\n| AC-1 | AC | `mypy .` exits 0 with zero errors. | \u2014 |\n| AC-2 | AC | The full test suite passes with no behavior change (same pass/fail set | \u2014 |\n| AC-3 | AC | Exactly one `pyproject.toml` mypy override exists for the `sarif` | \u2014 |\n\n## Uncovered\n\n- FR-2 (FR): `gates/coverage.py`'s `yaml` import must resolve under mypy via an\n- FR-3 (FR): `tests/test_sarif.py`'s `from sarif import loader` (the third-party\n- FR-4 (FR): `tests/test_0067_incremental_scope.py` and `tests/test_0062_finding_key.py`\n- FR-5 (FR): `tests/test_regression_baseline_multilang.py`'s `load_baseline(...,\n- FR-6 (FR): `tests/test_0078_autopilot_watch_cli.py`'s `outcome = ...[\"last_dispatch_outcome\"]`\n- FR-7 (FR): `tests/test_0031_pr_comments.py` must narrow `fetch_existing_hashes`'s\n- FR-8 (FR): `tests/test_0056_ticket_lock.py`'s `importlib.util.spec_from_file_location`\n- FR-9 (FR): `tests/test_0036_parallel_gate.py`'s `fns = {g: (lambda d, g=g: ...) for\n- AC-1 (AC): `mypy .` exits 0 with zero errors.\n- AC-2 (AC): The full test suite passes with no behavior change (same pass/fail set\n- AC-3 (AC): Exactly one `pyproject.toml` mypy override exists for the `sarif`\n",
@@ -10,45 +47,5 @@
  "issue": 101,
  "key": "e4e7015eb7a943a58ddaadb90741b8bd",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "critic-findings.md": {
-    "chunks": [
-     7843850258
-    ],
-    "digest": "e0c4726b0b03d840ff580c57e64cf37a554d5f92414a839ce803b4bd3131372d",
-    "parts": [
-     "e0c4726b0b03d840ff580c57e64cf37a554d5f92414a839ce803b4bd3131372d"
-    ]
-   },
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "55f470c44f65c9097d9d2f3833673d14ab0843fd51197e0c152a5580a5601594",
-    "parts": [
-     "55f470c44f65c9097d9d2f3833673d14ab0843fd51197e0c152a5580a5601594"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843850561
-    ],
-    "digest": "e03055d3af44c54c079251b3d79056ae80a4872e907ba103fc54badb82e19434",
-    "parts": [
-     "e03055d3af44c54c079251b3d79056ae80a4872e907ba103fc54badb82e19434"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843850892
-    ],
-    "digest": "4c2d193a670e64e93819a222bbd77ad4d7a33120366040771debc2d3e1506d31",
-    "parts": [
-     "4c2d193a670e64e93819a222bbd77ad4d7a33120366040771debc2d3e1506d31"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
