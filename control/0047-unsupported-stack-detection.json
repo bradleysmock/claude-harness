@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0047\ntitle: Honest handling of unsupported and mis-detected stacks\nbranch: ticket/0047-unsupported-stack-detection\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "5f38b957d81c4cb99178edcfbd8b824f",
+ "obsolete": [],
+ "pending": null
+}
