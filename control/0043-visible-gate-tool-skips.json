@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0043\ntitle: Missing gate tools must be visible, never silent passes\nbranch: ticket/0043-visible-gate-tool-skips\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "3cd4f2ad99454781a2ea5b3d53553bed",
+ "obsolete": [],
+ "pending": null
+}
