@@ -157,6 +157,12 @@ def _fake_subprocess_success(monkeypatch) -> dict:
         return SimpleNamespace(stdout="", stderr="", returncode=0)
 
     monkeypatch.setattr(gates.subprocess, "run", fake_run)
+    # The directory-mode pytest run uses its own process-group runner (ticket 0095).
+    def fake_group(argv, directory, timeout=60):
+        done = fake_run(argv)
+        return gates.ProcessResult(done.stdout, done.stderr, done.returncode)
+
+    monkeypatch.setattr(pymod, "_exec_dir_group", fake_group)
     return called
 
 

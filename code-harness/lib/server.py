@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mcp.server.fastmcp import FastMCP
 
+import gates.python as python_gates
 from gates import GateTimeoutConfig, run_suite_for, run_suite_on_dir
 from gates.commit_lint import CommitLintConfig
 from gates.commit_lint import run as run_commit_lint
@@ -332,17 +333,43 @@ def _format_polyglot_findings(results: list[LanguageResult], directory: str) -> 
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _config_error_payload(exc: ConfigError, standards_path: str) -> str:
-    """Fail-closed response for a malformed ``[gates]`` override block.
+def _missing_xdist(
+    config: GateTimeoutConfig | None,
+    stacks: list[StackName],
+    overrides_map: dict[str, dict[str, list[str]]],
+    directory: str,
+) -> ConfigError | None:
+    """``test_workers`` asks for pytest-xdist the default Python test command will
+    need; report it before any gate runs when it is not installed (ticket 0095).
+
+    A ``[gates]`` python ``test`` override replaces that command, so it does not
+    need xdist."""
+    if config is None or config.test_workers is None:
+        return None
+    if StackName.PYTHON not in stacks or "test" in overrides_map.get("python", {}):
+        return None
+    if python_gates.xdist_available():
+        return None
+    return ConfigError(
+        f"test_workers = {config.test_workers!r} in {Path(directory) / '.harness.toml'} "
+        "runs the Python test gate with pytest-xdist, which is not installed in the "
+        "gate interpreter. Fix: install pytest-xdist (the plugin's requirements.txt "
+        "lists it), or unset test_workers to run the tests serially."
+    )
+
+
+def _config_error_payload(exc: ConfigError, config_path: str) -> str:
+    """Fail-closed response for a malformed or unsatisfiable harness config: a bad
+    ``[gates]`` override block, or ``test_workers`` without pytest-xdist.
 
     Returns ``passed: false`` with a single ``CONFIG_ERROR`` finding and does
-    **not** fall back to the default gate commands — a misconfigured override must
+    **not** fall back to the default gate commands — a misconfiguration must
     never silently pass as if it were absent.
     """
     finding = GateResult(
         gate="config", passed=False,
         errors=[GateError(
-            message=str(exc), file=standards_path, line=None, column=None,
+            message=str(exc), file=config_path, line=None, column=None,
             code="CONFIG_ERROR", severity="error",
         )],
         duration_ms=0,
@@ -464,6 +491,9 @@ def gate_run_on_dir(
                 return json.dumps(_unsupported_stack_payload(directory), indent=2)
         else:
             stacks = [StackName(language)]
+        missing = _missing_xdist(config, stacks, overrides_map, directory)
+        if missing is not None:
+            return _config_error_payload(missing, str(Path(directory) / ".harness.toml"))
         # Gate every detected stack; a polyglot worktree must not pass by
         # gating only one language (FR-2/FR-4). A single explicit language keeps
         # the original response shape for back-compat with /build (FR-8).

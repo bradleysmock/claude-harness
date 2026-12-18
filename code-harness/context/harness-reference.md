@@ -392,6 +392,15 @@ always the language's declared order, so `gate-findings.md` is unchanged.
 
 ---
 
+### Parallel test gate (`test_workers`, ticket 0095)
+
+`test_workers` in `.harness.toml` (a top-level key, above any table) runs the directory-mode Python test gate across pytest-xdist workers: `"auto"` (one per core) or a positive integer. Unset (the default), the gate runs serially exactly as before. The merge-base baseline runs in the same mode and keeps its own cache (`<sha>-xdist-<n>.json`), so serial and parallel results are never compared. A timed-out or interrupted run kills every worker. No other gate (red gate, coverage, flaky detection, text mode, other languages) is affected.
+
+- **Missing plugin**: with the key set and pytest-xdist not installed in the gate interpreter, `gate_run_on_dir` returns a `CONFIG_ERROR` config payload before any gate runs. Install pytest-xdist (it is in `requirements.txt`; the launcher installs it non-fatally) or unset the key.
+- **Parallel safety**: tests that share state (files, ports, environment, a common git repo) can fail only in parallel; pin a smaller number or unset the key.
+- **Test ids**: when the collected test ids differ between workers (e.g. parametrizing over a `set`), xdist aborts collection, no per-test lines print, and the gate falls back to strict exit-code mode.
+- **Overrides**: a `[gates]` python `test` override replaces the whole command, so `test_workers` is ignored (and no xdist check runs).
+
 ### Data-driven promotion policy (ticket 0074)
 
 `gates/policy.py` centralizes "which gates block delivery, and what happens

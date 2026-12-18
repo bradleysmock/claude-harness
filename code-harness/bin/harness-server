@@ -44,4 +44,14 @@ if [ ! -x "$PY" ] || ! "$PY" -c 'from mcp.server.fastmcp import FastMCP' >/dev/n
   log "bootstrap complete"
 fi
 
+# pytest-xdist (ticket 0095) arrived after many venvs were built, and the probe
+# above checks only the server's own import. Install it here, bounded and
+# non-fatal: an offline machine must still launch promptly, and a missing
+# xdist is reported by the gates only to projects that set `test_workers`.
+if ! "$PY" -c 'import xdist' >/dev/null 2>&1; then
+  if ! "$PY" -m pip install --retries 0 --timeout 10 'pytest-xdist>=3.5' 1>&2; then
+    log "warning: could not install pytest-xdist; projects that set test_workers will get a CONFIG_ERROR until it is installed"
+  fi
+fi
+
 exec "$PY" "$ROOT/lib/server.py" "$@"

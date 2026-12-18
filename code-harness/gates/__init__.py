@@ -36,9 +36,31 @@ _TIMEOUT_FIELDS: dict[str, str] = {
 }
 
 
+#: ``test_workers`` from ``.harness.toml``: a pytest-xdist worker count,
+#: ``"auto"``, or ``None`` (serial).
+TestWorkers = int | Literal["auto"] | None
+
+
+def _parse_test_workers(path: Path, raw: dict[str, Any]) -> TestWorkers:
+    """``test_workers``: absent, the string ``"auto"``, or a positive integer."""
+    if "test_workers" not in raw:
+        return None
+    value = raw["test_workers"]
+    if value == "auto":
+        return "auto"
+    # bool is an int subclass but a distinct TOML type, and a float is not a count.
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    raise ValueError(
+        f'{path}: test_workers must be a positive integer or "auto", got {value!r}'
+    )
+
+
 @dataclass(frozen=True)
 class GateTimeoutConfig:
-    """Per-gate and global wall-clock ceilings loaded from ``.harness.toml``.
+    """Gate run settings loaded from ``.harness.toml``: per-gate and global
+    wall-clock ceilings, and ``test_workers`` (ticket 0095), the pytest-xdist
+    worker count for the directory-mode Python test gate (``None`` = serial).
 
     Fields are ``None`` when unset. Resolution precedence (``timeout_for``):
     per-gate override > ``default_timeout_seconds`` > the caller's hardcoded
@@ -52,6 +74,7 @@ class GateTimeoutConfig:
     typecheck_timeout_seconds: int | None = None
     test_timeout_seconds: int | None = None
     security_timeout_seconds: int | None = None
+    test_workers: TestWorkers = None
 
     def timeout_for(self, gate_type: GateType, default: int) -> int:
         """Resolve the timeout for ``gate_type``: override > global > ``default``."""
@@ -94,7 +117,7 @@ class GateTimeoutConfig:
                     f"{path}: {key} must be a positive integer, got {value!r}"
                 )
             values[key] = truncated
-        return cls(**values)
+        return cls(**values, test_workers=_parse_test_workers(path, raw))
 
     @classmethod
     def from_directory(cls, directory: Path) -> GateTimeoutConfig | None:

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,7 @@ import gates._baseline as _bl
 from gates import (
     GateTimeoutConfig,
     ProcessResult,
+    TestWorkers,
     _timeout_error,
     append_tool_error_if_silent,
     run_dir_gates_scheduled,
@@ -81,6 +84,48 @@ def _exec_dir(command: list[str], directory: str, timeout: int = 60) -> ProcessR
         cwd=directory, timeout=timeout,
     )
     return ProcessResult(p.stdout, p.stderr, p.returncode)
+
+
+def _exec_dir_group(command: list[str], directory: str, timeout: int = 60) -> ProcessResult:
+    """Like ``_exec_dir``, but the command runs in its own process group, and any
+    exit other than normal completion (timeout, cancellation, interrupt) kills
+    the whole group, so pytest-xdist workers never outlive the gate (ticket 0095)."""
+    proc = subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        cwd=directory, start_new_session=True,
+    )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except BaseException:  # timeout, cancellation, interrupt: never leave workers behind
+        _kill_group(proc)
+        raise
+    return ProcessResult(stdout, stderr, proc.returncode)
+
+
+def _kill_group(proc: subprocess.Popen[str]) -> None:
+    """SIGKILL ``proc``'s process group, then reap ``proc``.
+
+    A group that is already gone raises ProcessLookupError; on Darwin a group
+    holding only an exited, unreaped leader raises PermissionError (EPERM).
+    Neither may replace the exception that brought us here."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    # A descendant that left the group can still hold the pipes open, so drain
+    # them only briefly; the killed leader itself is always reapable.
+    try:
+        proc.communicate(timeout=5)
+    except subprocess.TimeoutExpired:
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe is not None:
+                pipe.close()
+        proc.wait()
+
+
+def xdist_available() -> bool:
+    """Whether pytest-xdist is importable by the interpreter the gates run under."""
+    return importlib.util.find_spec("xdist") is not None
 
 
 def _rel(path: str, env: ExecutionEnvironment) -> str:
@@ -530,18 +575,28 @@ _PYTEST_PRESENT = {"PASSED", "FAILED", "ERROR", "XPASS"}
 _PYTEST_FAILING = {"FAILED", "ERROR"}
 
 
-def _run_pytest_collect_dir(directory: str | Path, timeout: int) -> ProcessResult:
+def _pytest_dir_argv(directory: str | Path, workers: TestWorkers) -> list[str]:
+    """The directory-mode pytest command; ``-n <workers>`` only when set (ticket 0095)."""
+    ignored = [f"--ignore={rel}" for rel in worktrees.relative_exclusions(Path(directory))]
+    argv = [
+        sys.executable, "-m", "pytest", "-rA", "-q", "--tb=no",
+        "-p", "no:cacheprovider", *ignored,
+    ]
+    if workers is not None:
+        argv += ["-n", str(workers)]
+    return argv
+
+
+def _run_pytest_collect_dir(
+    directory: str | Path, timeout: int, workers: TestWorkers = None,
+) -> ProcessResult:
     """Run the full pytest suite with the per-test short summary (``-rA``) enabled.
 
     ``-rA`` prints one ``PASSED``/``FAILED``/``ERROR`` line per test regardless of
     ``-q``, giving stable ``path::test`` node IDs without needing the optional
     ``pytest-json-report`` plugin.
     """
-    ignored = [f"--ignore={rel}" for rel in worktrees.relative_exclusions(Path(directory))]
-    return _exec_dir([
-        sys.executable, "-m", "pytest", "-rA", "-q", "--tb=no",
-        "-p", "no:cacheprovider", *ignored,
-    ], str(directory), timeout=timeout)
+    return _exec_dir_group(_pytest_dir_argv(directory, workers), str(directory), timeout=timeout)
 
 
 def _parse_pytest_report(
@@ -579,11 +634,13 @@ def _merge_base_sha(root: Path, base: str) -> str | None:
     return _bl.merge_base_sha(root, base)
 
 
-def _collect_baseline(root: Path, sha: str, timeout: int) -> _bl.SuiteCollection | None:
+def _collect_baseline(
+    root: Path, sha: str, timeout: int, workers: TestWorkers = None,
+) -> _bl.SuiteCollection | None:
     """Run the full pytest suite at ``sha`` in a throwaway detached worktree."""
     def _run(base_root: Path) -> _bl.SuiteCollection | None:
         try:
-            result = _run_pytest_collect_dir(base_root, timeout)
+            result = _run_pytest_collect_dir(base_root, timeout, workers)
         except subprocess.TimeoutExpired:
             return None
         ok, present, failing = _parse_pytest_report(result.output, result.returncode)
@@ -596,12 +653,21 @@ def _collect_baseline(root: Path, sha: str, timeout: int) -> _bl.SuiteCollection
     )
 
 
-def _baseline(directory: Path, base: str = "main", timeout: int = 180) -> _bl.SuiteCollection | None:
-    """Present+failing baseline at the merge base; None → run strict full-suite."""
+def _baseline(
+    directory: Path, base: str = "main", timeout: int = 180, workers: TestWorkers = None,
+) -> _bl.SuiteCollection | None:
+    """Present+failing baseline at the merge base; None → run strict full-suite.
+
+    The baseline runs in the same mode as the current tree, and each mode keeps
+    its own cache, so a serial and a parallel run are never compared (ticket 0095)."""
+    def compute(root: Path, sha: str, limit: int) -> _bl.SuiteCollection | None:
+        return _collect_baseline(root, sha, limit, workers)
+
     return _bl.load_baseline(
         directory, base, timeout,
-        merge_base_fn=_merge_base_sha, compute_fn=_collect_baseline,
+        merge_base_fn=_merge_base_sha, compute_fn=compute,
         read_cache=_bl.read_collection_cache, write_cache=_bl.write_collection_cache,
+        cache_variant="" if workers is None else f"xdist-{workers}",
     )
 
 
@@ -624,8 +690,9 @@ def _test_gate_dir(directory: str, config: GateTimeoutConfig | None = None) -> G
     start = time.monotonic()
     root = Path(directory)
     timeout = config.timeout_for("test", 180) if config else 180
+    workers = config.test_workers if config else None
     try:
-        result = _run_pytest_collect_dir(root, timeout)
+        result = _run_pytest_collect_dir(root, timeout, workers)
     except subprocess.TimeoutExpired:
         return _timeout_error("test", timeout)
     ok, present, failing = _parse_pytest_report(result.output, result.returncode)
@@ -634,7 +701,7 @@ def _test_gate_dir(directory: str, config: GateTimeoutConfig | None = None) -> G
             "test", start, result.returncode, result.output,
             fallback_msg="pytest produced no parseable output",
         )
-    baseline = _baseline(root, timeout=timeout)
+    baseline = _baseline(root, timeout=timeout, workers=workers)
     return _bl.build_delta_result(
         "test", start, present, failing, baseline, removed_error=_removed_error,
     )

@@ -1,6 +1,8 @@
 # Gate timeouts. The test suite, mostly the storage and migration integration
 # tests against real git repositories, runs for about 30 minutes.
 test_timeout_seconds = 3600
+# Run the test gate across pytest-xdist workers (ticket 0095): ~7 min, not ~29.
+test_workers = "auto"
 
 [tickets]
 storage = "github"

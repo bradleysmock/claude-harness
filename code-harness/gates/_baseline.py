@@ -119,8 +119,11 @@ def merge_base_sha(root: Path, base: str) -> str | None:
     return sha if mb.returncode == 0 and sha else None
 
 
-def baseline_cache_path(root: Path, sha: str) -> Path:
-    return Path(root) / BASELINE_SUBDIR / f"{sha}.json"
+def baseline_cache_path(root: Path, sha: str, variant: str = "") -> Path:
+    """The baseline cache file for ``sha``; ``variant`` names a run mode (ticket
+    0095) whose results must never be mixed with the default mode's."""
+    name = f"{sha}-{variant}" if variant else sha
+    return Path(root) / BASELINE_SUBDIR / f"{name}.json"
 
 
 def _write_cache(path: Path, payload: dict[str, object]) -> None:
@@ -175,6 +178,7 @@ def load_baseline(
     compute_fn: Callable[[Path, str, int], T | None],
     read_cache: Callable[[Path], T | None],
     write_cache: Callable[[Path, str, T], None],
+    cache_variant: str = "",
 ) -> T | None:
     """Resolve the merge-base baseline, computing on cache miss.
 
@@ -182,7 +186,8 @@ def load_baseline(
     absent, the merge base is unknown, the SHA's cache is dirty (present but corrupt),
     or the baseline computation itself fails. Otherwise returns the cached-or-computed
     baseline (a ``set[str]`` for the failing-only variant, a :class:`SuiteCollection`
-    for the collection variant), computing at most once per SHA across a repair loop.
+    for the collection variant), computing at most once per SHA (and per
+    ``cache_variant`` run mode) across a repair loop.
 
     ``merge_base_fn`` and ``compute_fn`` are injected (not module globals) so a caller
     can route them through its own monkeypatchable seams.
@@ -192,7 +197,7 @@ def load_baseline(
     sha = merge_base_fn(root, base)
     if not sha:
         return None
-    cache = baseline_cache_path(root, sha)
+    cache = baseline_cache_path(root, sha, cache_variant)
     if cache.exists():
         # A present-but-corrupt cache is a dirty cache → strict fallback (None).
         return read_cache(cache)

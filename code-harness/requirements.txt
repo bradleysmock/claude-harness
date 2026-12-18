@@ -5,6 +5,9 @@ mcp>=1.0,<2.0
 ruff>=0.5
 mypy>=1.10
 pytest>=8.0
+# Parallel directory-mode test gate (ticket 0095), used when `.harness.toml`
+# sets `test_workers`.
+pytest-xdist>=3.5
 bandit>=1.7
 textual>=0.50
 # Coverage gate reads per-language thresholds from `.tickets/_thresholds.yaml`.

@@ -59,8 +59,14 @@ _NEEDS_BASH = pytest.mark.skipif(shutil.which("bash") is None, reason="bash requ
 
 # ── FR-3 / AC-2: the probe target, read straight off the script ───────────────
 
+#: The launcher's separate, non-fatal dependency check (ticket 0095). It never
+#: triggers the bootstrap, so it is not a health-check probe.
+_XDIST_DEPENDENCY_CHECK = "import xdist"
+
+
 def _launcher_probes() -> list[str]:
-    return _PROBE_RE.findall(LAUNCHER.read_text(encoding="utf-8"))
+    probes = _PROBE_RE.findall(LAUNCHER.read_text(encoding="utf-8"))
+    return [probe for probe in probes if probe != _XDIST_DEPENDENCY_CHECK]
 
 
 def test_fr3_health_check_probes_the_submodule_import() -> None:
@@ -176,6 +182,10 @@ def _build_fake_plugin_root(root: Path, *, venv_has_fastmcp: bool) -> Path:
     site_packages = _site_packages(venv)
     pip_log = root / "pip-calls.log"
     _write_mcp_package(site_packages, with_fastmcp=venv_has_fastmcp)
+    # A complete plugin venv also holds pytest-xdist (ticket 0095); without it the
+    # launcher's separate dependency step would call pip in the healthy case too.
+    (site_packages / "xdist").mkdir()
+    (site_packages / "xdist" / "__init__.py").write_text("", encoding="utf-8")
     _write_stub_pip(site_packages, pip_log)
     return pip_log
 

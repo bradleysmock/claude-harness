@@ -25,6 +25,15 @@ def _raise_timeout(cmd, *args, **kwargs):
     raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout", 0))
 
 
+def _patch_timeout(module, monkeypatch):
+    """Python's directory-mode pytest runs through its process-group runner
+    (ticket 0095); every other language's test gate calls subprocess.run."""
+    if module is python:
+        monkeypatch.setattr(python, "_exec_dir_group", _raise_timeout)
+    else:
+        monkeypatch.setattr(module.subprocess, "run", _raise_timeout)
+
+
 # (label, module-under-patch, test-gate callable taking (directory, config))
 _TEST_GATES = [
     ("python", python, python._test_gate_dir),
@@ -38,7 +47,7 @@ _TEST_GATES = [
     "label,module,gate", _TEST_GATES, ids=[c[0] for c in _TEST_GATES]
 )
 def test_test_gate_reports_configured_timeout(label, module, gate, monkeypatch, tmp_path):
-    monkeypatch.setattr(module.subprocess, "run", _raise_timeout)
+    _patch_timeout(module, monkeypatch)
     cfg = GateTimeoutConfig(test_timeout_seconds=5)
     res = gate(str(tmp_path), cfg)
     assert res.gate == "test"
@@ -60,20 +69,25 @@ def test_test_gate_reports_configured_timeout(label, module, gate, monkeypatch, 
 def test_test_gate_none_config_uses_hardcoded_default(
     label, module, gate, hardcoded, monkeypatch, tmp_path
 ):
-    monkeypatch.setattr(module.subprocess, "run", _raise_timeout)
+    _patch_timeout(module, monkeypatch)
     res = gate(str(tmp_path), None)
     assert res.errors[0].message == f"test gate timed out after {hardcoded} s"
 
 
 def test_configured_timeout_is_passed_to_subprocess_run(monkeypatch, tmp_path):
-    """Acceptance: test_timeout_seconds=30 -> subprocess.run(..., timeout=30)."""
+    """Acceptance: test_timeout_seconds=30 -> the pytest run's timeout is 30.
+
+    The name predates ticket 0095 (the run now goes through ``_exec_dir_group``,
+    not ``subprocess.run``); it is kept because the test gate reads a rename as a
+    removed test.
+    """
     captured = {}
 
-    def recording_run(cmd, *args, **kwargs):
-        captured["timeout"] = kwargs.get("timeout")
-        return subprocess.CompletedProcess(cmd, 0, "", "")
+    def recording_run(cmd, directory, timeout=60):
+        captured["timeout"] = timeout
+        return gates.ProcessResult("", "", 0)
 
-    monkeypatch.setattr(python.subprocess, "run", recording_run)
+    monkeypatch.setattr(python, "_exec_dir_group", recording_run)
     res = python._test_gate_dir(str(tmp_path), GateTimeoutConfig(test_timeout_seconds=30))
     assert captured["timeout"] == 30
     assert res.passed is True
