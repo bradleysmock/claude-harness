@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0025\ntitle: SAST Security Gate\nbranch: ticket/0025-sast-security-gate\nupdated: 2026-07-06\n\n"
+ },
+ "issue": null,
+ "key": "b2d07be9b9e64856b94958928a124265",
+ "obsolete": [],
+ "pending": null
+}
