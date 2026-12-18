@@ -38,5 +38,27 @@
  "issue": 110,
  "key": "6dc133137576430996ac5871278563e9",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "requirements.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "133d22199f2c0bd6dac5a24989cf4f7ec5b727fc7ddcb101d01e26ff3f69ad2f",
+    "parts": [
+     "133d22199f2c0bd6dac5a24989cf4f7ec5b727fc7ddcb101d01e26ff3f69ad2f"
+    ]
+   },
+   "solution.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "783f5e3e2506502e2af4ca5dba9171c14d8916ad5f9932d21e8e7f9b834df521",
+    "parts": [
+     "783f5e3e2506502e2af4ca5dba9171c14d8916ad5f9932d21e8e7f9b834df521"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
