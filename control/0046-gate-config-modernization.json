@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "ce5abe8b70c21c0b451ca59e95c3675cd1a37110a33ba6e4abf62a5246713fcd",
+   "parts": [
+    "ce5abe8b70c21c0b451ca59e95c3675cd1a37110a33ba6e4abf62a5246713fcd"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843499788
+   ],
+   "digest": "25f668548002b37d8c67f4285a99f8220e54b8c0680455a1294c5b62c1aa7694",
+   "parts": [
+    "25f668548002b37d8c67f4285a99f8220e54b8c0680455a1294c5b62c1aa7694"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843500125
+   ],
+   "digest": "dedee75c314f8fdc840cfcf81fbbf0fbda4824ea7f4387f71836f1cd201b3d13",
+   "parts": [
+    "dedee75c314f8fdc840cfcf81fbbf0fbda4824ea7f4387f71836f1cd201b3d13"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0046\ntitle: Gate config modernization \u2014 respect project configs, ESLint flat config, current toolchain pins\nbranch: ticket/0046-gate-config-modernization\nupdated: 2026-07-07\n"
@@ -9,36 +37,5 @@
  "issue": 68,
  "key": "068ba5d7ee4241cf8c8d5344b534b0c9",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "ce5abe8b70c21c0b451ca59e95c3675cd1a37110a33ba6e4abf62a5246713fcd",
-    "parts": [
-     "ce5abe8b70c21c0b451ca59e95c3675cd1a37110a33ba6e4abf62a5246713fcd"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843499788
-    ],
-    "digest": "25f668548002b37d8c67f4285a99f8220e54b8c0680455a1294c5b62c1aa7694",
-    "parts": [
-     "25f668548002b37d8c67f4285a99f8220e54b8c0680455a1294c5b62c1aa7694"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843500125
-    ],
-    "digest": "dedee75c314f8fdc840cfcf81fbbf0fbda4824ea7f4387f71836f1cd201b3d13",
-    "parts": [
-     "dedee75c314f8fdc840cfcf81fbbf0fbda4824ea7f4387f71836f1cd201b3d13"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
