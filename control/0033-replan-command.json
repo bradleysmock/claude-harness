@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "9f1f9caa17fd8f6d54be6f22ab5036779c0d73e275af1e1fef8f7c6540eba24b",
+   "parts": [
+    "9f1f9caa17fd8f6d54be6f22ab5036779c0d73e275af1e1fef8f7c6540eba24b"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843327832
+   ],
+   "digest": "531b71b7099777af70759dd90cd2d770ba5213eb18d907335e921fe9c6c28d89",
+   "parts": [
+    "531b71b7099777af70759dd90cd2d770ba5213eb18d907335e921fe9c6c28d89"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843328260
+   ],
+   "digest": "620256e8246d720b2942951d4faa33bcfdcd9f8057133d13400abe6d7d405d13",
+   "parts": [
+    "620256e8246d720b2942951d4faa33bcfdcd9f8057133d13400abe6d7d405d13"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0033\ntitle: Replan command\nbranch: ticket/0033-replan-command\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 55,
  "key": "f13eb78c79074964a5f176048a94ca14",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "9f1f9caa17fd8f6d54be6f22ab5036779c0d73e275af1e1fef8f7c6540eba24b",
-    "parts": [
-     "9f1f9caa17fd8f6d54be6f22ab5036779c0d73e275af1e1fef8f7c6540eba24b"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843327832
-    ],
-    "digest": "531b71b7099777af70759dd90cd2d770ba5213eb18d907335e921fe9c6c28d89",
-    "parts": [
-     "531b71b7099777af70759dd90cd2d770ba5213eb18d907335e921fe9c6c28d89"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843328260
-    ],
-    "digest": "620256e8246d720b2942951d4faa33bcfdcd9f8057133d13400abe6d7d405d13",
-    "parts": [
-     "620256e8246d720b2942951d4faa33bcfdcd9f8057133d13400abe6d7d405d13"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
