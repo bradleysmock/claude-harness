@@ -1,3 +1,9 @@
 # Gate timeouts. The test suite, mostly the storage and migration integration
 # tests against real git repositories, runs for about 30 minutes.
 test_timeout_seconds = 3600
+
+[tickets]
+storage = "github"
+epoch = "8f445dacbf594eb29062f4975a051f8d"
+host = "github.com"
+repo = "bradleysmock/claude-harness"
