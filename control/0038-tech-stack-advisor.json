@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0038\ntitle: Tech Stack Advisor\nbranch: ticket/0038-tech-stack-advisor\nupdated: 2026-06-22\n"
+ },
+ "issue": null,
+ "key": "5775d8d700ea485ea5139eb2155456c3",
+ "obsolete": [],
+ "pending": null
+}
