@@ -1,5 +1,8 @@
 {
- "approval": null,
+ "approval": {
+  "at": "2026-12-18",
+  "digest": "defeefee025faa786ee47a6cd6162acd5994406248da3a9cf55ac2503ee475d6"
+ },
  "closed": null,
  "docs": {
   "problem.md": {
