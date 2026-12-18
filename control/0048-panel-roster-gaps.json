@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0048\ntitle: Panel roster gaps and stale activation headers\nbranch: ticket/0048-panel-roster-gaps\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "22a5275467b34111a57a6193547e449b",
+ "obsolete": [],
+ "pending": null
+}
