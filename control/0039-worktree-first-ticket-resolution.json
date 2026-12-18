@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0039\ntitle: Worktree-first ticket resolution and branch-only commit fixes\nbranch: ticket/0039-worktree-first-ticket-resolution\nupdated: 2026-07-05\n"
  },
- "issue": null,
+ "issue": 61,
  "key": "2fee811113ab416a84ba97fd3207976c",
  "obsolete": [],
  "pending": null
