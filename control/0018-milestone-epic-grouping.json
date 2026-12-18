@@ -9,5 +9,36 @@
  "issue": 40,
  "key": "222f70df1d474bcb8a8111d58631bd22",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "problem.md": {
+    "chunks": [
+     0
+    ],
+    "digest": "7a040a0f865781f432361029befc6299bcd8c774a1aa348d739bfc2512b75ad3",
+    "parts": [
+     "7a040a0f865781f432361029befc6299bcd8c774a1aa348d739bfc2512b75ad3"
+    ]
+   },
+   "requirements.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "c1410dc865e49b5f89979c64f42e688e755bb96d85d1c35cb29878f8a75d2ee4",
+    "parts": [
+     "c1410dc865e49b5f89979c64f42e688e755bb96d85d1c35cb29878f8a75d2ee4"
+    ]
+   },
+   "solution.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "78a5b72f8eb1e59a73ae14c2e105dbd005ad8a89e36e1bda05fb513c49a0864d",
+    "parts": [
+     "78a5b72f8eb1e59a73ae14c2e105dbd005ad8a89e36e1bda05fb513c49a0864d"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
