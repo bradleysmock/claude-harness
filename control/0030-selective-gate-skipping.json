@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "c2053e40baa45f557ef6a3ec803eb72178eeb73b4f385280be53b1db8f6ae394",
+   "parts": [
+    "c2053e40baa45f557ef6a3ec803eb72178eeb73b4f385280be53b1db8f6ae394"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843285427
+   ],
+   "digest": "873f091030d8d043938f064e08c7dda8f4403614a1f15a312cf247ac7bc1cf4d",
+   "parts": [
+    "873f091030d8d043938f064e08c7dda8f4403614a1f15a312cf247ac7bc1cf4d"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843285949
+   ],
+   "digest": "cd3058eba091d131186a99c2ed583a615953caece134cf7f92e536078b0d8c86",
+   "parts": [
+    "cd3058eba091d131186a99c2ed583a615953caece134cf7f92e536078b0d8c86"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0030\ntitle: Selective Gate Skipping\nbranch: ticket/0030-selective-gate-skipping\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 52,
  "key": "5e49720039b54fa894f4c5629ac037a8",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "c2053e40baa45f557ef6a3ec803eb72178eeb73b4f385280be53b1db8f6ae394",
-    "parts": [
-     "c2053e40baa45f557ef6a3ec803eb72178eeb73b4f385280be53b1db8f6ae394"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843285427
-    ],
-    "digest": "873f091030d8d043938f064e08c7dda8f4403614a1f15a312cf247ac7bc1cf4d",
-    "parts": [
-     "873f091030d8d043938f064e08c7dda8f4403614a1f15a312cf247ac7bc1cf4d"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843285949
-    ],
-    "digest": "cd3058eba091d131186a99c2ed583a615953caece134cf7f92e536078b0d8c86",
-    "parts": [
-     "cd3058eba091d131186a99c2ed583a615953caece134cf7f92e536078b0d8c86"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
