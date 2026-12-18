@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0011\ntitle: Coverage Enforcement Gate\nbranch: ticket/0011-coverage-enforcement-gate\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 33,
  "key": "77c4350533864122826ce70209bb0920",
  "obsolete": [],
  "pending": null
