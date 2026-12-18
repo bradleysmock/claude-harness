@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "1bbccd69dc219d25eceaf982c78aec4e2bd691f7ad04832841efcf65aacb2237",
+   "parts": [
+    "1bbccd69dc219d25eceaf982c78aec4e2bd691f7ad04832841efcf65aacb2237"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843040609
+   ],
+   "digest": "3e0453e73dce4c7a7c99373b4dbec318252132d53b427ce587e27c237ab38e75",
+   "parts": [
+    "3e0453e73dce4c7a7c99373b4dbec318252132d53b427ce587e27c237ab38e75"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843041037
+   ],
+   "digest": "746e954e43ce1210b3820ba633048f121cce0959c44941aa39d8aae619edd60d",
+   "parts": [
+    "746e954e43ce1210b3820ba633048f121cce0959c44941aa39d8aae619edd60d"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0010\ntitle: Changelog generator\nbranch: ticket/0010-changelog-generator\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 32,
  "key": "ceca376d6290497ab17e00ca5d5c428a",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "1bbccd69dc219d25eceaf982c78aec4e2bd691f7ad04832841efcf65aacb2237",
-    "parts": [
-     "1bbccd69dc219d25eceaf982c78aec4e2bd691f7ad04832841efcf65aacb2237"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843040609
-    ],
-    "digest": "3e0453e73dce4c7a7c99373b4dbec318252132d53b427ce587e27c237ab38e75",
-    "parts": [
-     "3e0453e73dce4c7a7c99373b4dbec318252132d53b427ce587e27c237ab38e75"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843041037
-    ],
-    "digest": "746e954e43ce1210b3820ba633048f121cce0959c44941aa39d8aae619edd60d",
-    "parts": [
-     "746e954e43ce1210b3820ba633048f121cce0959c44941aa39d8aae619edd60d"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
