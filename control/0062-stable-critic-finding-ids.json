@@ -1,0 +1,15 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "spec-coverage.md": "# Spec Coverage Map\n\n**Ticket**: 0062-stable-critic-finding-ids\n**Threshold**: 0.5 (Jaccard token overlap)\n\n| Requirement ID | Kind | Requirement Text | Covering Spec(s) |\n|---|---|---|---|\n| FR-1 | FR | The system must expose `finding_key(f) -> (file, line, severity, code)`, | \u2014 |\n| FR-2 | FR | The system must provide `reconcile(prev, curr) -> ReconciliationResult` | \u2014 |\n| FR-3 | FR | `reconcile` must take only pre-built `Finding` lists \u2014 no parsing or | \u2014 |\n| FR-4 | FR | Step 7 (round 1) and Step 7a (each repair round) must call `reconcile` | \u2014 |\n| FR-5 | FR | Every round's findings appended to `critic-findings.md` \u2014 round 1 onward | \u2014 |\n| FR-6 | FR | `reconcile` must filter both `prev` and `curr` to BLOCKER/MAJOR before | \u2014 |\n| FR-7 | FR | `reconcile` must count key occurrences per round (multiset semantics), so | \u2014 |\n| AC-1 | AC | Round-1/round-2 lists differing by one fixed + one new BLOCKER reconcile to | \u2014 |\n| AC-2 | AC | `critic-findings.md` every round's section, starting at round 1, includes | \u2014 |\n| AC-3 | AC | Existing ticket-0031 dedup tests pass unchanged. | \u2014 |\n\n## Uncovered\n\n- FR-1 (FR): The system must expose `finding_key(f) -> (file, line, severity, code)`,\n- FR-2 (FR): The system must provide `reconcile(prev, curr) -> ReconciliationResult`\n- FR-3 (FR): `reconcile` must take only pre-built `Finding` lists \u2014 no parsing or\n- FR-4 (FR): Step 7 (round 1) and Step 7a (each repair round) must call `reconcile`\n- FR-5 (FR): Every round's findings appended to `critic-findings.md` \u2014 round 1 onward\n- FR-6 (FR): `reconcile` must filter both `prev` and `curr` to BLOCKER/MAJOR before\n- FR-7 (FR): `reconcile` must count key occurrences per round (multiset semantics), so\n- AC-1 (AC): Round-1/round-2 lists differing by one fixed + one new BLOCKER reconcile to\n- AC-2 (AC): `critic-findings.md` every round's section, starting at round 1, includes\n- AC-3 (AC): Existing ticket-0031 dedup tests pass unchanged.\n",
+  "status.md": "status: done\nticket: 0062\ntitle: Stable critic finding IDs: emit file:line:severity:code keys so repair loop reconciles findings across rounds\ntype: generic\neffort: medium\nmilestone:\ndepends-on: 0058\nbranch: ticket/0062-stable-critic-finding-ids\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-20\n"
+ },
+ "issue": null,
+ "key": "6ea89a7451ad470a8233aacdbd41dcc6",
+ "obsolete": [],
+ "pending": null
+}
