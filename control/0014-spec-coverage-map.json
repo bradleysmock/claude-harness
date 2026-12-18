@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0014\ntitle: Spec Coverage Map\nbranch: ticket/0014-spec-coverage-map\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 36,
  "key": "d55f12a137354159b768e796f961bb36",
  "obsolete": [],
  "pending": null
