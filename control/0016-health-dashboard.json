@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "f089972f44e2860831f44540f47fd8ea29b7fa3f70270882ad062d6bc8d78348",
+   "parts": [
+    "f089972f44e2860831f44540f47fd8ea29b7fa3f70270882ad062d6bc8d78348"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843105617
+   ],
+   "digest": "1800e7ff467eb3df1875b56caede4f90c4c7e4646622770f7ff21390771ace6b",
+   "parts": [
+    "1800e7ff467eb3df1875b56caede4f90c4c7e4646622770f7ff21390771ace6b"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843106024
+   ],
+   "digest": "1ae198f19eafc5c1bf08c48f1498a3e65a72b8732e9bf5414aaa2233e57babd5",
+   "parts": [
+    "1ae198f19eafc5c1bf08c48f1498a3e65a72b8732e9bf5414aaa2233e57babd5"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "gate-findings.md": "# Gate Findings \u2014 0016-health-dashboard\n\n## Run date: 2026-07-06\n\n### Results\n\n| Gate       | Passed | Notes |\n|------------|--------|-------|\n| lint       | \u2717      | 2 pre-existing I001 (skills/usage-report/analyze.py, tests/test_ticket_commit_guard.py) \u2014 baseline, not in this diff |\n| type_check | \u2717      | 1 pre-existing error in tests/test_ticket_commit_guard.py [arg-type] \u2014 baseline, not in this diff |\n| test       | \u2713      | full suite passes; 26 new tests in tests/test_health.py + tests/test_0016_health_docs.py |\n| security   | \u2713      | bandit clean |\n\n### Notes\n\nThe lint and type_check gates are **red at baseline** on `main` (pre-existing debt in\n`skills/usage-report/analyze.py` and `tests/test_ticket_commit_guard.py`). Ticket 0016\nadds `health.py`, its tests, and the `health` skill/command; none of those files appear\nin any gate failure. Per the repo's standing bar, the change introduces **no new gate\nfailures**. The pre-existing debt is out of scope for this ticket.\n",
@@ -10,36 +38,5 @@
  "issue": 38,
  "key": "77f9aef3825746e3992495de2ae974ee",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "f089972f44e2860831f44540f47fd8ea29b7fa3f70270882ad062d6bc8d78348",
-    "parts": [
-     "f089972f44e2860831f44540f47fd8ea29b7fa3f70270882ad062d6bc8d78348"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843105617
-    ],
-    "digest": "1800e7ff467eb3df1875b56caede4f90c4c7e4646622770f7ff21390771ace6b",
-    "parts": [
-     "1800e7ff467eb3df1875b56caede4f90c4c7e4646622770f7ff21390771ace6b"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843106024
-    ],
-    "digest": "1ae198f19eafc5c1bf08c48f1498a3e65a72b8732e9bf5414aaa2233e57babd5",
-    "parts": [
-     "1ae198f19eafc5c1bf08c48f1498a3e65a72b8732e9bf5414aaa2233e57babd5"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
