@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "f33177bfe365af701c9a2d18bbd2dcfc5843328ff11e3901ac1a523d16eba0a1",
+   "parts": [
+    "f33177bfe365af701c9a2d18bbd2dcfc5843328ff11e3901ac1a523d16eba0a1"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843222620
+   ],
+   "digest": "55aaa9132acd48c42518fda2c8977a3f946819dba9e3cc15950beccb8390b8b2",
+   "parts": [
+    "55aaa9132acd48c42518fda2c8977a3f946819dba9e3cc15950beccb8390b8b2"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843223038
+   ],
+   "digest": "d79fea1d0beb49b8a7cb01923842fa44c1ade535c9eeb7f247186c022d4aa181",
+   "parts": [
+    "d79fea1d0beb49b8a7cb01923842fa44c1ade535c9eeb7f247186c022d4aa181"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0025\ntitle: SAST Security Gate\nbranch: ticket/0025-sast-security-gate\nupdated: 2026-07-06\n\n"
@@ -9,36 +37,5 @@
  "issue": 47,
  "key": "b2d07be9b9e64856b94958928a124265",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "f33177bfe365af701c9a2d18bbd2dcfc5843328ff11e3901ac1a523d16eba0a1",
-    "parts": [
-     "f33177bfe365af701c9a2d18bbd2dcfc5843328ff11e3901ac1a523d16eba0a1"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843222620
-    ],
-    "digest": "55aaa9132acd48c42518fda2c8977a3f946819dba9e3cc15950beccb8390b8b2",
-    "parts": [
-     "55aaa9132acd48c42518fda2c8977a3f946819dba9e3cc15950beccb8390b8b2"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843223038
-    ],
-    "digest": "d79fea1d0beb49b8a7cb01923842fa44c1ade535c9eeb7f247186c022d4aa181",
-    "parts": [
-     "d79fea1d0beb49b8a7cb01923842fa44c1ade535c9eeb7f247186c022d4aa181"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
