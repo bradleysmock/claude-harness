@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0050\ntitle: Testability rubric for score-spec (WARN tier)\nbranch: ticket/0050-score-spec-testability-rubric\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 72,
  "key": "bafc66afdd154dcd803122fd6f76ae46",
  "obsolete": [],
  "pending": null
