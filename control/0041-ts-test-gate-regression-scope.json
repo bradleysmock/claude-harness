@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "8661d5f2fcfaa1e131cf3a6f4ebd69928ff6fc06f1ba05714eb8af96e50e2ef2",
+   "parts": [
+    "8661d5f2fcfaa1e131cf3a6f4ebd69928ff6fc06f1ba05714eb8af96e50e2ef2"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843433115
+   ],
+   "digest": "65149db3102dc972bf25660f318286ca3060a6596184f3722ba67704166ea90d",
+   "parts": [
+    "65149db3102dc972bf25660f318286ca3060a6596184f3722ba67704166ea90d"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843433620
+   ],
+   "digest": "b813d1cd593647aa8741b6f0584e6625dcbb9c570ae4730aa922f3435d48869f",
+   "parts": [
+    "b813d1cd593647aa8741b6f0584e6625dcbb9c570ae4730aa922f3435d48869f"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
@@ -10,36 +38,5 @@
  "issue": 63,
  "key": "b816b902a83e4eb5a3fd8239e529a796",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "8661d5f2fcfaa1e131cf3a6f4ebd69928ff6fc06f1ba05714eb8af96e50e2ef2",
-    "parts": [
-     "8661d5f2fcfaa1e131cf3a6f4ebd69928ff6fc06f1ba05714eb8af96e50e2ef2"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843433115
-    ],
-    "digest": "65149db3102dc972bf25660f318286ca3060a6596184f3722ba67704166ea90d",
-    "parts": [
-     "65149db3102dc972bf25660f318286ca3060a6596184f3722ba67704166ea90d"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843433620
-    ],
-    "digest": "b813d1cd593647aa8741b6f0584e6625dcbb9c570ae4730aa922f3435d48869f",
-    "parts": [
-     "b813d1cd593647aa8741b6f0584e6625dcbb9c570ae4730aa922f3435d48869f"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
