@@ -179,3 +179,4 @@
 {"event":"delivered","number":1,"ts":"2026-12-18T14:14:21+00:00"}
 {"event":"delivered","number":62,"ts":"2026-12-18T14:14:21+00:00"}
 {"event":"migration-marker","state":"set","owner":"bradleysmock@gmail.com:be925e9b","to":"github","run":"8f445dacbf594eb29062f4975a051f8d","kind":"switch","ts":"2026-12-18T14:14:54+00:00","from":"committed","from_epoch":"0","host":"github.com","repo":"bradleysmock/claude-harness"}
+{"event":"epoch","epoch":"8f445dacbf594eb29062f4975a051f8d"}
