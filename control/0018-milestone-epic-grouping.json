@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0018\ntitle: Milestone and Epic Grouping\nbranch: ticket/0018-milestone-epic-grouping\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "222f70df1d474bcb8a8111d58631bd22",
+ "obsolete": [],
+ "pending": null
+}
