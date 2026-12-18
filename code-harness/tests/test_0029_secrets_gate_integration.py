@@ -20,7 +20,10 @@ from lib.models import GateError, GateResult
 
 # Assembled from fragments so the AWS-key literal never appears in source.
 _AKIA = "AKIA"
-_FAKE_KEY = _AKIA + "EXAMPLEKEY1234ABCD"
+# AKIA + 16 chars of [A-Z2-7], no stopword: gitleaks 8.30 reports it as
+# aws-access-token (an "EXAMPLE" key is deliberately ignored; ticket 0096 FR-4).
+_FAKE_KEY = _AKIA + "QZ7RT4WJ" + "2LXM5VNB"
+_AWS_RULE = "aws-access-token"
 _LANGUAGES = ["python", "typescript", "go", "rust"]
 
 
@@ -96,7 +99,7 @@ def test_planted_key_blocked_gitleaks(tmp_path):
     _git(tmp_path, "commit", "-qm", "add config")
     result = secrets.run_secrets_gate(tmp_path)
     assert not result.passed
-    assert any(e.file == "config.py" for e in result.errors)
+    assert any(e.file == "config.py" and e.code == _AWS_RULE for e in result.errors)
 
 
 @pytest.mark.skipif(not _HAS_GITLEAKS, reason="gitleaks not installed")
@@ -136,3 +139,41 @@ def test_untracked_file_not_flagged_trufflehog(tmp_path, monkeypatch):
     (tmp_path / "untracked.py").write_text(f'AWS_KEY = "{_FAKE_KEY}"\n', encoding="utf-8")
     result = secrets.run_secrets_gate(tmp_path)
     assert result.passed  # untracked file excluded from the git ls-files list (FR-7)
+
+
+# ── ticket 0096: only HEAD's history is scanned ───────────────────────────────
+
+def _commit(root: Path, name: str, text: str, msg: str) -> None:
+    (root / name).write_text(text, encoding="utf-8")
+    _git(root, "add", name)
+    _git(root, "commit", "-qm", msg)
+
+
+@pytest.mark.skipif(not _HAS_GITLEAKS, reason="gitleaks not installed")
+def test_secret_on_another_branch_is_not_scanned(tmp_path):
+    _init_repo(tmp_path)
+    _commit(tmp_path, "keep.py", "x = 1\n", "init")
+    _git(tmp_path, "switch", "-q", "-c", "other")
+    _commit(tmp_path, "config.py", f'AWS_KEY = "{_FAKE_KEY}"\n', "secret elsewhere")
+    _git(tmp_path, "switch", "-q", "-")
+    result = secrets.run_secrets_gate(tmp_path)
+    assert result.passed and result.errors == []  # FR-2
+
+
+@pytest.mark.skipif(not _HAS_GITLEAKS, reason="gitleaks not installed")
+def test_secret_removed_later_in_head_history_still_blocks(tmp_path):
+    _init_repo(tmp_path)
+    _commit(tmp_path, "config.py", f'AWS_KEY = "{_FAKE_KEY}"\n', "add secret")
+    _commit(tmp_path, "config.py", "AWS_KEY = None\n", "remove secret")
+    result = secrets.run_secrets_gate(tmp_path)
+    assert not result.passed  # FR-3
+    assert any(e.file == "config.py" and e.code == _AWS_RULE for e in result.errors)
+
+
+@pytest.mark.skipif(not _HAS_GITLEAKS, reason="gitleaks not installed")
+def test_repo_without_commits_does_not_pass(tmp_path):
+    _init_repo(tmp_path)
+    (tmp_path / "config.py").write_text(f'AWS_KEY = "{_FAKE_KEY}"\n', encoding="utf-8")
+    result = secrets.run_secrets_gate(tmp_path)
+    assert not result.passed  # FR-5: unborn HEAD fails closed
+    assert any(e.code == "TOOL_ERROR" for e in result.errors)

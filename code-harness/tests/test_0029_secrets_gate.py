@@ -9,6 +9,7 @@ argument it is handed.
 from __future__ import annotations
 
 import json
+import subprocess
 import types
 from pathlib import Path
 
@@ -42,7 +43,8 @@ class _Recorder:
 
     def __init__(self, *, gitleaks_report="[]", gitleaks_rc=0,
                  version="trufflehog 3.63.0", th_stdout="", th_rc=0,
-                 tracked=("a.py",), ls_files_rc=0):
+                 tracked=("a.py",), ls_files_rc=0, rev_parse_rc=0,
+                 rev_parse_exc: BaseException | None = None):
         self.gitleaks_report = gitleaks_report
         self.gitleaks_rc = gitleaks_rc
         self.version = version
@@ -50,6 +52,8 @@ class _Recorder:
         self.th_rc = th_rc
         self.tracked = list(tracked)
         self.ls_files_rc = ls_files_rc
+        self.rev_parse_rc = rev_parse_rc
+        self.rev_parse_exc = rev_parse_exc
         self.calls: list[list[str]] = []
 
     def __call__(self, cmd, *args, **kwargs):
@@ -59,6 +63,10 @@ class _Recorder:
             idx = cmd.index("--report-path")
             Path(cmd[idx + 1]).write_text(self.gitleaks_report, encoding="utf-8")
             return _proc(self.gitleaks_rc)
+        if cmd[0] == "git" and cmd[1] == "rev-parse":  # HEAD precheck (0096 FR-5)
+            if self.rev_parse_exc is not None:
+                raise self.rev_parse_exc
+            return _proc(self.rev_parse_rc, stderr="" if self.rev_parse_rc == 0 else "bad HEAD")
         if cmd[0] == "git" and cmd[1] == "ls-files":
             if self.ls_files_rc != 0:
                 return _proc(self.ls_files_rc, stderr="not a git repository")
@@ -119,7 +127,7 @@ def test_gitleaks_finding_blocks_with_file_and_line(tmp_path, monkeypatch):
          "StartLine": 7, "EndLine": 7, "Match": "SHOULD-BE-DISCARDED",
          "Secret": "REDACTED", "Context": "line content"},
     ])
-    rec = _Recorder(gitleaks_report=report, gitleaks_rc=1)
+    rec = _Recorder(gitleaks_report=report, gitleaks_rc=3)
     monkeypatch.setattr(secrets.subprocess, "run", rec)
     result = secrets.run_secrets_gate(tmp_path)
     assert not result.passed and len(result.errors) == 1
@@ -142,10 +150,14 @@ def test_gitleaks_path_outside_worktree_is_dropped(tmp_path, monkeypatch):
     report = json.dumps([
         {"RuleID": "generic", "File": "../../../etc/passwd", "StartLine": 1},
     ])
-    rec = _Recorder(gitleaks_report=report, gitleaks_rc=1)
+    rec = _Recorder(gitleaks_report=report, gitleaks_rc=3)
     monkeypatch.setattr(secrets.subprocess, "run", rec)
     result = secrets.run_secrets_gate(tmp_path)
-    assert result.passed and result.errors == []  # escaping path discarded (NFR-3)
+    # The escaping path is never surfaced as a finding (NFR-3) ...
+    assert not any(e.file and "passwd" in e.file for e in result.errors)
+    # ... but gitleaks reported a leak, so the gate fails closed (0096 FR-6).
+    assert not result.passed
+    assert [e.code for e in result.errors] == ["TOOL_ERROR"]
 
 
 def test_gitleaks_crash_fails_closed(tmp_path, monkeypatch):
@@ -274,3 +286,89 @@ def test_all_subprocess_calls_use_list_argv(tmp_path, monkeypatch):
     secrets.run_secrets_gate(tmp_path)
     # _Recorder asserts list-ness on every call; confirm at least one ran.
     assert rec.calls and all(isinstance(c, list) for c in rec.calls)
+
+
+# ── ticket 0096: HEAD-only scope, HEAD precheck, distinct leak exit code ──────
+
+def _gitleaks_gate(tmp_path, monkeypatch, **kw):
+    monkeypatch.setattr(secrets.shutil, "which", _which("gitleaks"))
+    rec = _Recorder(**kw)
+    monkeypatch.setattr(secrets.subprocess, "run", rec)
+    return secrets.run_secrets_gate(tmp_path), rec
+
+
+def _gitleaks_argv(rec: _Recorder) -> list[str]:
+    return next(c for c in rec.calls if c[0] == "gitleaks")
+
+
+def test_gitleaks_scans_head_history_only(tmp_path, monkeypatch):
+    _, rec = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="[]")
+    assert "--log-opts=HEAD" in _gitleaks_argv(rec)  # FR-1
+
+
+def test_gitleaks_reports_leaks_with_exit_code_3(tmp_path, monkeypatch):
+    _, rec = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="[]")
+    argv = _gitleaks_argv(rec)
+    i = argv.index("--exit-code")
+    assert argv[i + 1] == "3"  # FR-6
+
+
+def test_head_is_verified_before_gitleaks_runs(tmp_path, monkeypatch):
+    _, rec = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="[]")
+    rev = [i for i, c in enumerate(rec.calls) if c[:2] == ["git", "rev-parse"]]
+    leaks = [i for i, c in enumerate(rec.calls) if c[0] == "gitleaks"]
+    assert rev and leaks and rev[0] < leaks[0]
+    assert rec.calls[rev[0]][2:] == ["--verify", "HEAD"]
+
+
+def test_unreadable_head_fails_closed_without_running_gitleaks(tmp_path, monkeypatch):
+    result, rec = _gitleaks_gate(tmp_path, monkeypatch, rev_parse_rc=128)
+    assert not result.passed  # FR-5
+    assert [e.code for e in result.errors] == ["TOOL_ERROR"]
+    assert not rec.ran("gitleaks")
+
+
+def test_missing_git_for_head_check_fails_closed(tmp_path, monkeypatch):
+    result, rec = _gitleaks_gate(tmp_path, monkeypatch,
+                                 rev_parse_exc=FileNotFoundError("git"))
+    assert not result.passed and [e.code for e in result.errors] == ["TOOL_ERROR"]
+    assert not rec.ran("gitleaks")
+
+
+def test_head_check_timeout_fails_closed(tmp_path, monkeypatch):
+    exc = subprocess.TimeoutExpired(["git", "rev-parse"], 30)
+    result, rec = _gitleaks_gate(tmp_path, monkeypatch, rev_parse_exc=exc)
+    assert not result.passed and [e.code for e in result.errors] == ["TOOL_ERROR"]
+    assert not rec.ran("gitleaks")
+
+
+def test_exit_1_with_empty_report_fails_closed(tmp_path, monkeypatch):
+    # gitleaks exits 1 on fatal errors too; with exit code 3 for leaks, 1 is a fault.
+    result, _ = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="", gitleaks_rc=1)
+    assert not result.passed  # FR-6
+    assert [e.code for e in result.errors] == ["TOOL_ERROR"]
+
+
+def test_exit_3_with_empty_report_fails_closed(tmp_path, monkeypatch):
+    result, _ = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="", gitleaks_rc=3)
+    assert not result.passed
+    assert [e.code for e in result.errors] == ["TOOL_ERROR"]
+
+
+def test_exit_3_with_malformed_report_fails_closed(tmp_path, monkeypatch):
+    result, _ = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="{not json",
+                               gitleaks_rc=3)
+    assert not result.passed
+    assert [e.code for e in result.errors] == ["TOOL_ERROR"]
+
+
+def test_exit_0_is_clean(tmp_path, monkeypatch):
+    result, _ = _gitleaks_gate(tmp_path, monkeypatch, gitleaks_report="[]", gitleaks_rc=0)
+    assert result.passed and result.errors == []
+
+
+def test_docstrings_state_the_head_scope():
+    for doc in (secrets.__doc__ or "", secrets._run_gitleaks.__doc__ or ""):
+        assert "HEAD" in doc  # FR-7
+        assert "repository" in doc
+    assert "tracked files" not in (secrets._run_gitleaks.__doc__ or "")

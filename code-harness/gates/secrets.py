@@ -1,14 +1,18 @@
 """Secrets/credential gate (ticket 0029).
 
-Wraps gitleaks (preferred) with a trufflehog fallback to scan a git worktree's
-*tracked* files for credentials. Scanner JSON is treated as untrusted: only the
-structural fields RuleID/File/StartLine/EndLine are read; Match, Context and every
-line-content field are discarded before any :class:`models.GateError` or
-``gate-findings.md`` entry is built (FR-3, FR-4). File paths are validated by
+Wraps gitleaks (preferred) with a trufflehog fallback to scan a git worktree for
+credentials. gitleaks scans every path in the repository's history reachable from
+``HEAD`` (in a nested layout, sibling packages too), never other branches, and fails
+closed when ``HEAD`` cannot be read (ticket 0096). trufflehog v3 scans the tracked
+files of the working tree; the legacy v2 fallback still walks every branch. Scanner
+JSON is treated as untrusted: only the structural fields
+RuleID/File/StartLine/EndLine are read; Match, Context and every line-content field
+are discarded before any :class:`models.GateError` or ``gate-findings.md`` entry is
+built (FR-3, FR-4). File paths are validated by
 ``Path.resolve().relative_to(worktree_root)`` and dropped when they escape the
 worktree (NFR-3). The gate is fail-closed: when no scanner is installed it fails
-unless ``HARNESS_ALLOW_MISSING_SECRETS_SCANNER=1`` (FR-6). All subprocess calls
-pass argument lists — never a shell string (NFR-4).
+unless ``HARNESS_ALLOW_MISSING_SECRETS_SCANNER=1`` (FR-6). All subprocess calls pass
+argument lists — never a shell string (NFR-4).
 """
 
 from __future__ import annotations
@@ -34,6 +38,9 @@ _SECTION_HEADER = "# Secrets — gate-findings"
 _OPT_OUT_ENV = "HARNESS_ALLOW_MISSING_SECRETS_SCANNER"
 #: Wall-clock ceiling — the gate must complete in < 30 s for a typical worktree (NFR-1).
 _TIMEOUT_S = 30
+#: gitleaks exit code for "leaks found". Distinct from 1, which gitleaks also uses
+#: for fatal errors, so a crash is never read as a scan result (ticket 0096 FR-6).
+_LEAKS_EXIT = 3
 #: Fixed mask appended after the first 4 chars of a match (NFR-2); fixed length so
 #: it never leaks the credential's true length.
 _MASK = "****"
@@ -135,13 +142,37 @@ def _parse_gitleaks_json(stdout: str, worktree_root: Path) -> list[GateError]:
     return errors
 
 
-def _run_gitleaks(directory: Path) -> tuple[list[GateError], list[str]]:
-    """Run ``gitleaks detect --source . --redact`` over ``directory`` (FR-7).
+def _head_error(directory: Path) -> GateError | None:
+    """Return a TOOL_ERROR unless ``HEAD`` resolves in ``directory`` (ticket 0096 FR-5).
 
-    gitleaks' native git integration limits the scan to tracked files, and
-    ``--redact`` removes the raw secret from the JSON report. The JSON report is
-    written to a temp file and parsed. A scanner crash (exit code outside 0/1) or a
-    timeout fails the gate closed with an error-severity entry.
+    gitleaks 8.30 reports an unreadable rev (unborn ``HEAD``, corrupt ref, not a
+    git repository) as a clean scan with exit 0, so the gate checks first.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--verify", "HEAD"], cwd=str(directory),
+            capture_output=True, text=True, timeout=_TIMEOUT_S, check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return _tool_error(f"git rev-parse HEAD timed out after {_TIMEOUT_S}s")
+    except OSError as exc:
+        return _tool_error(f"git could not be executed: {exc}")
+    if proc.returncode != 0:
+        detail = (proc.stderr or "").strip()[:200]
+        return _tool_error(f"HEAD does not resolve, nothing to scan: {detail}")
+    return None
+
+
+def _run_gitleaks(directory: Path) -> tuple[list[GateError], list[str]]:
+    """Run ``gitleaks detect --log-opts=HEAD --redact`` over ``directory``.
+
+    The scan covers every path in the repository's history reachable from
+    ``HEAD``, not only the gated sub-directory, and never other branches
+    (ticket 0096). ``--redact`` removes the raw secret from the JSON report, which
+    is written to a temp file and parsed. The gate fails closed with a TOOL_ERROR
+    when ``HEAD`` does not resolve, on a timeout, on any exit code other than 0
+    (clean) or ``_LEAKS_EXIT`` (leaks), and when gitleaks reports leaks but no
+    finding survives parsing.
 
     Precondition (solution.md-mandated command): ``gitleaks detect`` scans git
     *commit history*, so ``directory`` must be a worktree whose content is
@@ -149,17 +180,21 @@ def _run_gitleaks(directory: Path) -> tuple[list[GateError], list[str]]:
     so the code under delivery is scanned; a caller that gates uncommitted/staged
     content would need a ``gitleaks protect --staged`` pass (out of scope here).
     """
+    head_error = _head_error(directory)
+    if head_error is not None:
+        return ([head_error], [])
     with tempfile.NamedTemporaryFile("r", suffix=".json", delete=False) as tmp:
         report_path = tmp.name
     try:
         cmd = [
             "gitleaks", "detect",
             "--source", str(directory),
+            "--log-opts=HEAD",
             "--redact",
             "--report-format", "json",
             "--report-path", report_path,
             "--no-banner",
-            "--exit-code", "1",
+            "--exit-code", str(_LEAKS_EXIT),
         ]
         try:
             proc = subprocess.run(
@@ -171,8 +206,9 @@ def _run_gitleaks(directory: Path) -> tuple[list[GateError], list[str]]:
         except OSError as exc:  # binary vanished between detection and exec
             return ([_tool_error(f"gitleaks could not be executed: {exc}")], [])
 
-        # gitleaks: 0 = no leaks, 1 = leaks found; anything else is a real fault.
-        if proc.returncode not in (0, 1):
+        if proc.returncode == 0:
+            return ([], [])
+        if proc.returncode != _LEAKS_EXIT:  # includes 1: gitleaks' fatal-error code
             detail = (proc.stderr or proc.stdout or "").strip()[:200]
             return ([_tool_error(f"gitleaks exited {proc.returncode}: {detail}")], [])
 
@@ -180,7 +216,11 @@ def _run_gitleaks(directory: Path) -> tuple[list[GateError], list[str]]:
             stdout = Path(report_path).read_text(encoding="utf-8")
         except OSError:
             stdout = ""
-        return (_parse_gitleaks_json(stdout, directory), [])
+        findings = _parse_gitleaks_json(stdout, directory)
+        if not findings:
+            return ([_tool_error(
+                "gitleaks reported leaks but no finding survived parsing")], [])
+        return (findings, [])
     finally:
         try:
             os.unlink(report_path)
