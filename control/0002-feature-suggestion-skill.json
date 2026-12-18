@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0002\ntitle: Feature Suggestion Skill\nbranch: ticket/0002-feature-suggestion-skill\nupdated: 2026-06-20\n\n"
+ },
+ "issue": null,
+ "key": "0490b5b724184902a00df5a0d5c25e59",
+ "obsolete": [],
+ "pending": null
+}
