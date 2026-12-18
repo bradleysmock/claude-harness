@@ -1,0 +1,15 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
+  "status.md": "status: done\nticket: 0063\ntitle: Command-file token diet: move helper internals to docstrings; dedupe the critic-round persistence block\ntype: refactor (inferred)\neffort: small\nmilestone:\nbranch: ticket/0063-command-file-token-diet\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-20\n"
+ },
+ "issue": null,
+ "key": "135500aa592f40448a5dae737112a143",
+ "obsolete": [],
+ "pending": null
+}
