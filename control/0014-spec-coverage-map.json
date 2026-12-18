@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0014\ntitle: Spec Coverage Map\nbranch: ticket/0014-spec-coverage-map\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "d55f12a137354159b768e796f961bb36",
+ "obsolete": [],
+ "pending": null
+}
