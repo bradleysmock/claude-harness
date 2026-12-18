@@ -1,7 +1,44 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "critic-findings.md": {
+   "chunks": [
+    7843711608
+   ],
+   "digest": "fe53b4ab3499df5178cea7f5158cb279dae175f9de331c930d4531a19c967766",
+   "parts": [
+    "fe53b4ab3499df5178cea7f5158cb279dae175f9de331c930d4531a19c967766"
+   ]
+  },
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "c64e662ac5e3c5079d630ab8797d6568ba69a6a6763c5003d7e977574cf60881",
+   "parts": [
+    "c64e662ac5e3c5079d630ab8797d6568ba69a6a6763c5003d7e977574cf60881"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843711922
+   ],
+   "digest": "59c3bf55cad1b6717125432a794be2dd77ed646c46dff179d73a3ae443c3a17a",
+   "parts": [
+    "59c3bf55cad1b6717125432a794be2dd77ed646c46dff179d73a3ae443c3a17a"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843712205
+   ],
+   "digest": "655ce88b49d55df4ba4e103e7fe02630761dd2abe4d0df75b829982e5fb4fd62",
+   "parts": [
+    "655ce88b49d55df4ba4e103e7fe02630761dd2abe4d0df75b829982e5fb4fd62"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0068\ntitle: Slim deliver-ticket.md: move merge/archive/learnings mechanics behind ticket.py, mirroring the claim path\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0068-slim-deliver-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-20\n"
@@ -9,45 +46,5 @@
  "issue": 87,
  "key": "838efa7fd3c441698d3ed31dddad2371",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "critic-findings.md": {
-    "chunks": [
-     7843711608
-    ],
-    "digest": "fe53b4ab3499df5178cea7f5158cb279dae175f9de331c930d4531a19c967766",
-    "parts": [
-     "fe53b4ab3499df5178cea7f5158cb279dae175f9de331c930d4531a19c967766"
-    ]
-   },
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "c64e662ac5e3c5079d630ab8797d6568ba69a6a6763c5003d7e977574cf60881",
-    "parts": [
-     "c64e662ac5e3c5079d630ab8797d6568ba69a6a6763c5003d7e977574cf60881"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843711922
-    ],
-    "digest": "59c3bf55cad1b6717125432a794be2dd77ed646c46dff179d73a3ae443c3a17a",
-    "parts": [
-     "59c3bf55cad1b6717125432a794be2dd77ed646c46dff179d73a3ae443c3a17a"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843712205
-    ],
-    "digest": "655ce88b49d55df4ba4e103e7fe02630761dd2abe4d0df75b829982e5fb4fd62",
-    "parts": [
-     "655ce88b49d55df4ba4e103e7fe02630761dd2abe4d0df75b829982e5fb4fd62"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
