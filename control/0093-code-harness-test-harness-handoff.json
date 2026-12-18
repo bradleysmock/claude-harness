@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"0c37f0c036827c363bc396e9c6f789d8c97f8b141c70332198234dcf589ffca9\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"09712facee3e7a26\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0093\ntitle: Hand off untested code to test-harness and respect its frozen characterization net\nbranch: ticket/0093-code-harness-test-harness-handoff\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: medium\ndepends-on: 0092\n"
  },
  "issue": 111,
