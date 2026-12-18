@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0009\ntitle: Gate timeout configuration\nbranch: ticket/0009-gate-timeout-config\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 31,
  "key": "11c026ab9abd4257a3996b460957254b",
  "obsolete": [],
  "pending": null
