@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0044\ntitle: Fix the critic agent's round-cap contract\nbranch: ticket/0044-critic-round-cap-contract\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 66,
  "key": "5796c241fcbd4b6a98d7dcfb5db46ba6",
  "obsolete": [],
  "pending": null
