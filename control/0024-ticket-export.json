@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0024\ntitle: Ticket export (JSON/CSV)\nbranch: ticket/0024-ticket-export\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "fc5f4919809f40688df0dde8d79302ce",
+ "obsolete": [],
+ "pending": null
+}
