@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: claimed\nticket: 0092\ntitle: test-harness: standalone assess command and documented discovery output format\nbranch: ticket/0092-test-harness-assess-command\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-17\ntype: generic\neffort: medium\n"
  },
- "issue": null,
+ "issue": 110,
  "key": "6dc133137576430996ac5871278563e9",
  "obsolete": [],
  "pending": null
