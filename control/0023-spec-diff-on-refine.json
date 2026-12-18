@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0023\ntitle: Spec diff on refine\nbranch: ticket/0023-spec-diff-on-refine\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 45,
  "key": "d84d617a881a460ca165235b9fdd8fa3",
  "obsolete": [],
  "pending": null
