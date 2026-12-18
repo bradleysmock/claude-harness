@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0020\ntitle: Rollback Skill\nbranch: ticket/0020-rollback-skill\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 42,
  "key": "7a82228cf7274ecdbe59541f932d7f48",
  "obsolete": [],
  "pending": null
