@@ -1,7 +1,17 @@
 {
  "approval": null,
  "closed": "cancelled",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "438dea0d7fa37a570af6698b3df17e1f4368668e4a7623ad708b58c8194d9b62",
+   "parts": [
+    "438dea0d7fa37a570af6698b3df17e1f4368668e4a7623ad708b58c8194d9b62"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: claimed\nticket: 0093\ntitle: Hand off untested code to test-harness and respect its frozen characterization net\nbranch: ticket/0093-code-harness-test-harness-handoff\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-17\ntype: generic\neffort: medium\n"
@@ -9,18 +19,5 @@
  "issue": 111,
  "key": "c0aff2194e7c4c6c824d70769535a5c6",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "438dea0d7fa37a570af6698b3df17e1f4368668e4a7623ad708b58c8194d9b62",
-    "parts": [
-     "438dea0d7fa37a570af6698b3df17e1f4368668e4a7623ad708b58c8194d9b62"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
