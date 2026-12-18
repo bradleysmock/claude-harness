@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0080\ntitle: Set .tickets/.active on the normal /build resume path\ntype: bug\neffort: small\nmilestone:\nbranch: ticket/0080-active-sentinel-not-set-on-build-resume\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-10\n"
  },
- "issue": null,
+ "issue": 98,
  "key": "5d36d977f48d43248da1431028f0126c",
  "obsolete": [],
  "pending": null
