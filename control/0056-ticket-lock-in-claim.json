@@ -1,0 +1,16 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
+  "spec-coverage.md": "# Spec Coverage Map\n\n**Ticket**: 0056-ticket-lock-in-claim\n**Threshold**: 0.5 (Jaccard token overlap)\n\n| Requirement ID | Kind | Requirement Text | Covering Spec(s) |\n|---|---|---|---|\n| FR-7 | FR | `commands/problem.md` Phase 1 must consist of the single `ticket.py claim` | 0056-ticket-lock-in-claim-problem-doc |\n| FR-1 | FR | `ticket.py` `claim()` must acquire `.tickets/.ticket.lock` itself via | \u2014 |\n| FR-2 | FR | A lock must count as stale when its epoch is over 60s old, its pid is dead | \u2014 |\n| FR-3 | FR | Stealing must be verified: `os.rename` the lock to | \u2014 |\n| FR-4 | FR | Live locks must retry up to 5 times with a 2-second sleep; a total-iteration | \u2014 |\n| FR-5 | FR | Release must run in a `finally` on every `claim()` exit path, never raise | \u2014 |\n| FR-6 | FR | Each acquisition loop entry must self-heal orphaned `.ticket.lock.stale-*` | \u2014 |\n| FR-8 | FR | The lock path and `pid:epoch` format must remain unchanged \u2014 | \u2014 |\n| AC-1 | AC | Two interleaved acquisitions never both hold the lock, incl. the | \u2014 |\n| AC-2 | AC | Live lock \u21d2 non-zero exit naming the holder pid; stale lock \u21d2 stolen, proceeds. | \u2014 |\n| AC-3 | AC | After success or raise no self-owned lock remains; exceptions propagate unmasked. | \u2014 |\n| AC-4 | AC | `commands/problem.md` Phase 1 has no `.ticket.lock` Bash; existing tests pass. | \u2014 |\n\n## Uncovered\n\n- FR-1 (FR): `ticket.py` `claim()` must acquire `.tickets/.ticket.lock` itself via\n- FR-2 (FR): A lock must count as stale when its epoch is over 60s old, its pid is dead\n- FR-3 (FR): Stealing must be verified: `os.rename` the lock to\n- FR-4 (FR): Live locks must retry up to 5 times with a 2-second sleep; a total-iteration\n- FR-5 (FR): Release must run in a `finally` on every `claim()` exit path, never raise\n- FR-6 (FR): Each acquisition loop entry must self-heal orphaned `.ticket.lock.stale-*`\n- FR-8 (FR): The lock path and `pid:epoch` format must remain unchanged \u2014\n- AC-1 (AC): Two interleaved acquisitions never both hold the lock, incl. the\n- AC-2 (AC): Live lock \u21d2 non-zero exit naming the holder pid; stale lock \u21d2 stolen, proceeds.\n- AC-3 (AC): After success or raise no self-owned lock remains; exceptions propagate unmasked.\n- AC-4 (AC): `commands/problem.md` Phase 1 has no `.ticket.lock` Bash; existing tests pass.\n",
+  "status.md": "status: done\nticket: 0056\ntitle: Move ticket lock into ticket.py claim (atomic acquire/release)\ntype: generic\neffort: small\nmilestone:\nbranch: ticket/0056-ticket-lock-in-claim\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-19\n"
+ },
+ "issue": null,
+ "key": "efa0d74e51ec44a385d54c8369976179",
+ "obsolete": [],
+ "pending": null
+}
