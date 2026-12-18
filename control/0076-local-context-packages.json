@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0076\ntitle: Local context packages\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0076-local-context-packages\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-08\n"
  },
- "issue": null,
+ "issue": 94,
  "key": "9035aaccb2964c28828301ba4301e297",
  "obsolete": [],
  "pending": null
