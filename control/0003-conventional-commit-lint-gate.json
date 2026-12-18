@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0003\ntitle: Conventional-commit lint gate\nbranch: ticket/0003-conventional-commit-lint-gate\nupdated: 2026-07-05\n"
  },
- "issue": null,
+ "issue": 25,
  "key": "642da97cb77e4de98363dee969a4ecb3",
  "obsolete": [],
  "pending": null
