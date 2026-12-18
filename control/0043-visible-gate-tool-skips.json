@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "97feb46523ef0920fb1b5753257ccc990c1e5e287743c34a7658eee24b1b815c",
+   "parts": [
+    "97feb46523ef0920fb1b5753257ccc990c1e5e287743c34a7658eee24b1b815c"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843461285
+   ],
+   "digest": "eaf89a22ec6ed383000a85ac755b81f317e382c24e4fc02c63f78db58556fd27",
+   "parts": [
+    "eaf89a22ec6ed383000a85ac755b81f317e382c24e4fc02c63f78db58556fd27"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843461721
+   ],
+   "digest": "560236d9bb1cb51daa89fb02dd7b461a4f5daba6d4e1b011a39ed5764dc34ff8",
+   "parts": [
+    "560236d9bb1cb51daa89fb02dd7b461a4f5daba6d4e1b011a39ed5764dc34ff8"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0043\ntitle: Missing gate tools must be visible, never silent passes\nbranch: ticket/0043-visible-gate-tool-skips\nupdated: 2026-07-07\n"
@@ -9,36 +37,5 @@
  "issue": 65,
  "key": "3cd4f2ad99454781a2ea5b3d53553bed",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "97feb46523ef0920fb1b5753257ccc990c1e5e287743c34a7658eee24b1b815c",
-    "parts": [
-     "97feb46523ef0920fb1b5753257ccc990c1e5e287743c34a7658eee24b1b815c"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843461285
-    ],
-    "digest": "eaf89a22ec6ed383000a85ac755b81f317e382c24e4fc02c63f78db58556fd27",
-    "parts": [
-     "eaf89a22ec6ed383000a85ac755b81f317e382c24e4fc02c63f78db58556fd27"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843461721
-    ],
-    "digest": "560236d9bb1cb51daa89fb02dd7b461a4f5daba6d4e1b011a39ed5764dc34ff8",
-    "parts": [
-     "560236d9bb1cb51daa89fb02dd7b461a4f5daba6d4e1b011a39ed5764dc34ff8"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
