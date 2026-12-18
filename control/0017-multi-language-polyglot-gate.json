@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0017\ntitle: Multi-language polyglot gate\nbranch: ticket/0017-multi-language-polyglot-gate\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 39,
  "key": "a2a2fb773f4d4be299cd09f132892833",
  "obsolete": [],
  "pending": null
