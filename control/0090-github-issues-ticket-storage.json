@@ -1,0 +1,15 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
+  "status.md": "status: done\nticket: 0090\ntitle: GitHub Issues ticket storage and its migrations\ntype: feature (inferred)\neffort: large\nmilestone:\nbranch: ticket/0090-github-issues-ticket-storage\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\ndepends-on: 0089\nupdated: 2026-11-29\n"
+ },
+ "issue": null,
+ "key": "413d9194fca44bcab9afdffbba0004f6",
+ "obsolete": [],
+ "pending": null
+}
