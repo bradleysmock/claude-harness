@@ -1,7 +1,10 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "code-harness",
-  "displayName": "Harness Combined",
+  "displayName": "Code Harness",
+  "author": {
+    "name": "Bradley Smock"
+  },
   "version": "1.13.1",
   "description": "Unified Claude Code harness: structured gate pipeline + SDLC workflow. No API key required.",
   "license": "MIT",

@@ -7,51 +7,25 @@
   },
   "plugins": [
     {
-      "name": "claude-harness",
-      "source": "./other/claude-plugin",
-      "description": "Structured two-checkpoint SDLC harness: slash commands, polyglot validation hooks, expert review panels, and a working agreement.",
-      "version": "1.0.0",
-      "author": {
-        "name": "Bradley Smock"
-      },
-      "license": "MIT",
-      "keywords": ["sdlc", "tdd", "hooks", "polyglot"],
-      "category": "development"
-    },
-    {
-      "name": "harness",
-      "source": "./other/harness-full-mcp",
-      "description": "MCP server wrapping the harness-full LLM coding harness: spec generation, polyglot gates, failure memory, and multi-spec task orchestration.",
-      "version": "1.0.0",
-      "author": {
-        "name": "Bradley Smock"
-      },
-      "license": "MIT",
-      "keywords": ["harness", "codegen", "tdd", "mcp", "sdlc"],
-      "category": "development"
-    },
-    {
       "name": "code-harness",
       "source": "./code-harness",
-      "description": "Unified Claude Code harness: polyglot gate pipeline (lint/type-check/tests/security with diff-based repair loop and BM25 failure memory) + two-checkpoint SDLC workflow (problem → design critic → spec → build → post-build critic → deliver). Twenty-nine expert review panels covering languages, frontend frameworks, security (identity + cryptography), data/ML engineering, and operations. No API key required.",
-      "version": "1.12.0",
+      "description": "Code harness: polyglot gate pipeline (lint/type-check/tests/security with diff-based repair loop and BM25 failure memory) + two-checkpoint SDLC workflow (problem → design critic → spec → build → post-build critic → deliver). Twenty-nine expert review panels covering languages, frontend frameworks, security (identity + cryptography), data/ML engineering, and operations. No API key required.",
+      "version": "1.13.1",
       "author": {
         "name": "Bradley Smock"
       },
       "license": "MIT",
-      "keywords": ["sdlc", "gates", "ticket", "spec", "harness", "no-api-key", "review-panels", "tdd", "mcp"],
-      "category": "development"
-    },
-    {
-      "name": "harness-no-api-key",
-      "source": "./other/harness-no-api-key",
-      "description": "Harness without an API key: Claude Code is the orchestrator, Python provides gates, memory, and DAG tools via MCP. Requires only a Claude Code subscription.",
-      "version": "1.0.0",
-      "author": {
-        "name": "Bradley Smock"
-      },
-      "license": "MIT",
-      "keywords": ["harness", "codegen", "tdd", "mcp", "sdlc", "no-api-key"],
+      "keywords": [
+        "sdlc",
+        "gates",
+        "ticket",
+        "spec",
+        "harness",
+        "no-api-key",
+        "review-panels",
+        "tdd",
+        "mcp"
+      ],
       "category": "development"
     },
     {
@@ -63,7 +37,14 @@
         "name": "Bradley Smock"
       },
       "license": "MIT",
-      "keywords": ["testing", "mutation-testing", "characterization", "oracle", "devsecops", "test-retrofit"],
+      "keywords": [
+        "testing",
+        "mutation-testing",
+        "characterization",
+        "oracle",
+        "devsecops",
+        "test-retrofit"
+      ],
       "category": "development"
     }
   ]
