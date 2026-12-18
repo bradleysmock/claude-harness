@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0025\ntitle: SAST Security Gate\nbranch: ticket/0025-sast-security-gate\nupdated: 2026-07-06\n\n"
  },
- "issue": null,
+ "issue": 47,
  "key": "b2d07be9b9e64856b94958928a124265",
  "obsolete": [],
  "pending": null
