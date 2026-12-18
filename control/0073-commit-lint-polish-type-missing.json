@@ -1,7 +1,17 @@
 {
  "approval": null,
  "closed": "abandoned",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "56d91a495c7773943c9dac89729b456aeb54951956a5f43902202b10fb3a936d",
+   "parts": [
+    "56d91a495c7773943c9dac89729b456aeb54951956a5f43902202b10fb3a936d"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: problem\nticket: 0073\ntitle: Craft-polish commits use a 'polish:' prefix that commit_lint's default allowed types don't recognize\nbranch: ticket/0073-commit-lint-polish-type-missing\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-20\n"
@@ -9,18 +19,5 @@
  "issue": 112,
  "key": "ed136cf016674195ba5a458a7d58c9ac",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "56d91a495c7773943c9dac89729b456aeb54951956a5f43902202b10fb3a936d",
-    "parts": [
-     "56d91a495c7773943c9dac89729b456aeb54951956a5f43902202b10fb3a936d"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
