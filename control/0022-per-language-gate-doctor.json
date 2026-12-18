@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0022\ntitle: Per-language gate /doctor\nbranch: ticket/0022-per-language-gate-doctor\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "da889ecdb1a34038af3050b427c5a074",
+ "obsolete": [],
+ "pending": null
+}
