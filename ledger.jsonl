@@ -187,3 +187,4 @@
 {"event":"claim","number":95,"slug":"parallel-test-gate","title":"Run the directory-mode test gate in parallel with pytest-xdist","owner":"bradleysmock@gmail.com","branch":"ticket/0095-parallel-test-gate","ts":"2026-12-18T15:23:31+00:00"}
 {"event":"claim","number":96,"slug":"secrets-gate-head-only","title":"Secrets gate scans only the history under delivery, not every branch","owner":"bradleysmock@gmail.com","branch":"ticket/0096-secrets-gate-head-only","ts":"2026-12-18T16:22:59+00:00"}
 {"event":"delivered","number":96,"sha":"caf0bbdbfff5927a1e5dd4252bc67e06ea091857","ts":"2026-12-18T17:33:43+00:00"}
+{"event":"delivered","number":95,"sha":"a6a36863a76a07efa1c65d5abbe5e1dfeed249bf","ts":"2026-12-18T17:58:50+00:00"}
