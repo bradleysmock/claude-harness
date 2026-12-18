@@ -1,7 +1,44 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "critic-findings.md": {
+   "chunks": [
+    7843860503
+   ],
+   "digest": "c962fb128629d5a9c0b453edd15735081d6461ebe45e67ca0cfe45894b59de12",
+   "parts": [
+    "c962fb128629d5a9c0b453edd15735081d6461ebe45e67ca0cfe45894b59de12"
+   ]
+  },
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "5950ba95dcaa9b6ae9d5ffa605008754294a565017955d21d110d2a2c277ad69",
+   "parts": [
+    "5950ba95dcaa9b6ae9d5ffa605008754294a565017955d21d110d2a2c277ad69"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843860769
+   ],
+   "digest": "4e1d897124b26bf97114fac0003181c8f7c3490a73bb44e72b080e10f1a742d3",
+   "parts": [
+    "4e1d897124b26bf97114fac0003181c8f7c3490a73bb44e72b080e10f1a742d3"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843861098
+   ],
+   "digest": "0dd306a23cd2fecd295ec31704d550c68cbb0aa2627eccc266d5c388c2744e30",
+   "parts": [
+    "0dd306a23cd2fecd295ec31704d550c68cbb0aa2627eccc266d5c388c2744e30"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
@@ -12,45 +49,5 @@
  "issue": 102,
  "key": "f59ee7f17b2f482b9f0f661615af7483",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "critic-findings.md": {
-    "chunks": [
-     7843860503
-    ],
-    "digest": "c962fb128629d5a9c0b453edd15735081d6461ebe45e67ca0cfe45894b59de12",
-    "parts": [
-     "c962fb128629d5a9c0b453edd15735081d6461ebe45e67ca0cfe45894b59de12"
-    ]
-   },
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "5950ba95dcaa9b6ae9d5ffa605008754294a565017955d21d110d2a2c277ad69",
-    "parts": [
-     "5950ba95dcaa9b6ae9d5ffa605008754294a565017955d21d110d2a2c277ad69"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843860769
-    ],
-    "digest": "4e1d897124b26bf97114fac0003181c8f7c3490a73bb44e72b080e10f1a742d3",
-    "parts": [
-     "4e1d897124b26bf97114fac0003181c8f7c3490a73bb44e72b080e10f1a742d3"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843861098
-    ],
-    "digest": "0dd306a23cd2fecd295ec31704d550c68cbb0aa2627eccc266d5c388c2744e30",
-    "parts": [
-     "0dd306a23cd2fecd295ec31704d550c68cbb0aa2627eccc266d5c388c2744e30"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
