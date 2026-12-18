@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "f3a31bd3a346a75b14ec42a5a500d53a5944529302c1d95ee0b33d599e809f4f",
+   "parts": [
+    "f3a31bd3a346a75b14ec42a5a500d53a5944529302c1d95ee0b33d599e809f4f"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843156537
+   ],
+   "digest": "fa526cba232e1e97ad0b35b2e2c4e24e85773e01f23320355c0ee82f5a12c090",
+   "parts": [
+    "fa526cba232e1e97ad0b35b2e2c4e24e85773e01f23320355c0ee82f5a12c090"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843157019
+   ],
+   "digest": "a44631ea826d0fd5dff75a95539907719dcb171c785a0c6deff9cfc863690d38",
+   "parts": [
+    "a44631ea826d0fd5dff75a95539907719dcb171c785a0c6deff9cfc863690d38"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0020\ntitle: Rollback Skill\nbranch: ticket/0020-rollback-skill\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 42,
  "key": "7a82228cf7274ecdbe59541f932d7f48",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "f3a31bd3a346a75b14ec42a5a500d53a5944529302c1d95ee0b33d599e809f4f",
-    "parts": [
-     "f3a31bd3a346a75b14ec42a5a500d53a5944529302c1d95ee0b33d599e809f4f"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843156537
-    ],
-    "digest": "fa526cba232e1e97ad0b35b2e2c4e24e85773e01f23320355c0ee82f5a12c090",
-    "parts": [
-     "fa526cba232e1e97ad0b35b2e2c4e24e85773e01f23320355c0ee82f5a12c090"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843157019
-    ],
-    "digest": "a44631ea826d0fd5dff75a95539907719dcb171c785a0c6deff9cfc863690d38",
-    "parts": [
-     "a44631ea826d0fd5dff75a95539907719dcb171c785a0c6deff9cfc863690d38"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
