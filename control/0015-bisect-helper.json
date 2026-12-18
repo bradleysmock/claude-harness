@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0015\ntitle: Bisect Helper\nbranch: ticket/0015-bisect-helper\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 37,
  "key": "883d0e52e13449399f214beac29212f3",
  "obsolete": [],
  "pending": null
