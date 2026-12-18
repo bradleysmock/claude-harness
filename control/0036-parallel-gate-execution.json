@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0036\ntitle: Parallel gate execution\nbranch: ticket/0036-parallel-gate-execution\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 58,
  "key": "1fa04411a5564db9b9c07c99d2ff25f2",
  "obsolete": [],
  "pending": null
