@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0027\ntitle: Ticket template customization\nbranch: ticket/0027-ticket-template-customization\nupdated: 2026-07-06\n\n"
+ },
+ "issue": null,
+ "key": "ad0c8b488fac4dda8f43dd88a7accee6",
+ "obsolete": [],
+ "pending": null
+}
