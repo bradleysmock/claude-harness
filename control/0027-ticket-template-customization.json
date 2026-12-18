@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0027\ntitle: Ticket template customization\nbranch: ticket/0027-ticket-template-customization\nupdated: 2026-07-06\n\n"
  },
- "issue": null,
+ "issue": 49,
  "key": "ad0c8b488fac4dda8f43dd88a7accee6",
  "obsolete": [],
  "pending": null
