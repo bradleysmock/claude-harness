@@ -1,7 +1,44 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "critic-findings.md": {
+   "chunks": [
+    7843679119
+   ],
+   "digest": "1980301899965bf158b2f7633f0059ad140599cc7bfd46f7ab0a63545745c02a",
+   "parts": [
+    "1980301899965bf158b2f7633f0059ad140599cc7bfd46f7ab0a63545745c02a"
+   ]
+  },
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "aaeeaa62ac1423ad84bb5fcc0e4e3ab8b6cd4d2890a9377d3b280141e4c80728",
+   "parts": [
+    "aaeeaa62ac1423ad84bb5fcc0e4e3ab8b6cd4d2890a9377d3b280141e4c80728"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843679506
+   ],
+   "digest": "7a8cfcb1d847ae8cb28838aab556f26f2d705fc0f62f429cd9c4c71c9e7e601c",
+   "parts": [
+    "7a8cfcb1d847ae8cb28838aab556f26f2d705fc0f62f429cd9c4c71c9e7e601c"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843679795
+   ],
+   "digest": "39a4ececf1d4a617ba02ebf2669e9729cb863c240f52a0c2e70b6d22a56b45f9",
+   "parts": [
+    "39a4ececf1d4a617ba02ebf2669e9729cb863c240f52a0c2e70b6d22a56b45f9"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "spec-coverage.md": "# Spec Coverage Map\n\n**Ticket**: 0065-tdd-order-build-step4\n**Threshold**: 0.5 (Jaccard token overlap)\n\n| Requirement ID | Kind | Requirement Text | Covering Spec(s) |\n|---|---|---|---|\n| AC-1 | AC | The helper reports `red` against a test with no implementation, `blocking` | 0065-tdd-order-build-step4-red-gate |\n| FR-1 | FR | Step 4 must write a spec's test file before any implementation is generated. | \u2014 |\n| FR-2 | FR | The flow must run a deterministic red-gate check against only the newly | \u2014 |\n| FR-3 | FR | The check must classify its result as `red` (genuine failure attributable to | \u2014 |\n| FR-4 | FR | `blocking` must revise and rewrite the test up to `MAX_REPAIR_ATTEMPTS` | \u2014 |\n| FR-5 | FR | `tool_error` must not consume a retry attempt; it escalates immediately on | \u2014 |\n| FR-6 | FR | On budget exhaustion (FR-4) or a `tool_error` (FR-5), the flow must skip | \u2014 |\n| FR-7 | FR | After `red` is confirmed, implementation must be generated and written | \u2014 |\n| FR-8 | FR | Step 4e (`gate_run_on_dir`, full-suite, its repair loop and | \u2014 |\n| FR-9 | FR | The classification in FR-3/FR-5 must be a deterministic Python component, | \u2014 |\n| FR-10 | FR | The check must support Python, TypeScript, Go, and Rust, scoped to the new | \u2014 |\n| AC-2 | AC | A new test sharing a file with an unrelated pre-existing failure is still | \u2014 |\n| AC-3 | AC | `build-ticket.md` Step 4 instructs writing tests, gating red, writing | \u2014 |\n| AC-4 | AC | Step 4e's gate, repair loop, and `MAX_REPAIR_ATTEMPTS` are unchanged. | \u2014 |\n\n## Uncovered\n\n- FR-1 (FR): Step 4 must write a spec's test file before any implementation is generated.\n- FR-2 (FR): The flow must run a deterministic red-gate check against only the newly\n- FR-3 (FR): The check must classify its result as `red` (genuine failure attributable to\n- FR-4 (FR): `blocking` must revise and rewrite the test up to `MAX_REPAIR_ATTEMPTS`\n- FR-5 (FR): `tool_error` must not consume a retry attempt; it escalates immediately on\n- FR-6 (FR): On budget exhaustion (FR-4) or a `tool_error` (FR-5), the flow must skip\n- FR-7 (FR): After `red` is confirmed, implementation must be generated and written\n- FR-8 (FR): Step 4e (`gate_run_on_dir`, full-suite, its repair loop and\n- FR-9 (FR): The classification in FR-3/FR-5 must be a deterministic Python component,\n- FR-10 (FR): The check must support Python, TypeScript, Go, and Rust, scoped to the new\n- AC-2 (AC): A new test sharing a file with an unrelated pre-existing failure is still\n- AC-3 (AC): `build-ticket.md` Step 4 instructs writing tests, gating red, writing\n- AC-4 (AC): Step 4e's gate, repair loop, and `MAX_REPAIR_ATTEMPTS` are unchanged.\n",
@@ -10,45 +47,5 @@
  "issue": 84,
  "key": "45ad9511aba840d98ecf8859f9af051c",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "critic-findings.md": {
-    "chunks": [
-     7843679119
-    ],
-    "digest": "1980301899965bf158b2f7633f0059ad140599cc7bfd46f7ab0a63545745c02a",
-    "parts": [
-     "1980301899965bf158b2f7633f0059ad140599cc7bfd46f7ab0a63545745c02a"
-    ]
-   },
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "aaeeaa62ac1423ad84bb5fcc0e4e3ab8b6cd4d2890a9377d3b280141e4c80728",
-    "parts": [
-     "aaeeaa62ac1423ad84bb5fcc0e4e3ab8b6cd4d2890a9377d3b280141e4c80728"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843679506
-    ],
-    "digest": "7a8cfcb1d847ae8cb28838aab556f26f2d705fc0f62f429cd9c4c71c9e7e601c",
-    "parts": [
-     "7a8cfcb1d847ae8cb28838aab556f26f2d705fc0f62f429cd9c4c71c9e7e601c"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843679795
-    ],
-    "digest": "39a4ececf1d4a617ba02ebf2669e9729cb863c240f52a0c2e70b6d22a56b45f9",
-    "parts": [
-     "39a4ececf1d4a617ba02ebf2669e9729cb863c240f52a0c2e70b6d22a56b45f9"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
