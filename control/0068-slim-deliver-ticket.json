@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0068\ntitle: Slim deliver-ticket.md: move merge/archive/learnings mechanics behind ticket.py, mirroring the claim path\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0068-slim-deliver-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-20\n"
+ },
+ "issue": null,
+ "key": "838efa7fd3c441698d3ed31dddad2371",
+ "obsolete": [],
+ "pending": null
+}
