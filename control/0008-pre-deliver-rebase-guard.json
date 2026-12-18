@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0008\ntitle: Pre-deliver rebase guard\nbranch: ticket/0008-pre-deliver-rebase-guard\nupdated: 2026-07-05\n"
+ },
+ "issue": null,
+ "key": "e7920c5b0f2f4a0aa52dc95d3f16d3eb",
+ "obsolete": [],
+ "pending": null
+}
