@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0045\ntitle: Make /problem Phase 6 actually run the spec score check\nbranch: ticket/0045-problem-phase6-score-spec\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 67,
  "key": "99cf25c22f7d4c17a87a71e57d60fb64",
  "obsolete": [],
  "pending": null
