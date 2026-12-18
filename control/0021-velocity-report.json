@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0021\ntitle: Ticket velocity report\nbranch: ticket/0021-velocity-report\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 43,
  "key": "b534880e1e954d568d28c4d62060d1a3",
  "obsolete": [],
  "pending": null
