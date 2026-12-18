@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0090\ntitle: GitHub Issues ticket storage and its migrations\ntype: feature (inferred)\neffort: large\nmilestone:\nbranch: ticket/0090-github-issues-ticket-storage\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\ndepends-on: 0089\nupdated: 2026-11-29\n"
  },
- "issue": null,
+ "issue": 108,
  "key": "413d9194fca44bcab9afdffbba0004f6",
  "obsolete": [],
  "pending": null
