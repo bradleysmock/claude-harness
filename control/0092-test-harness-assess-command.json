@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"d9c785ce7c1cbcb7177318bcb369d8ec1dfda3d6432bb476344a04c0efef8448\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"e59622579e84533b\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0092\ntitle: test-harness: standalone assess command and documented discovery output format\nbranch: ticket/0092-test-harness-assess-command\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: medium\n"
  },
  "issue": 110,
