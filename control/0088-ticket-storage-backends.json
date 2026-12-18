@@ -11,5 +11,54 @@
  "issue": 106,
  "key": "18f5e007e2ae41989b1ccb03f054d6a9",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "critic-findings.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "3a46055f1d9abb17b4f9f5765953ee2b01b6c06a1cd8d4ea0cf10effcb8a0f85",
+    "parts": [
+     "3a46055f1d9abb17b4f9f5765953ee2b01b6c06a1cd8d4ea0cf10effcb8a0f85"
+    ]
+   },
+   "problem.md": {
+    "chunks": [
+     0
+    ],
+    "digest": "dcddf4fea7f9a691f205bb42429cceffe3a899ed4f00ce5130709d92a3651d78",
+    "parts": [
+     "dcddf4fea7f9a691f205bb42429cceffe3a899ed4f00ce5130709d92a3651d78"
+    ]
+   },
+   "requirements.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "fa65fd28636e9cf62435b4a50c1f053006aad2cd6eecce74a61a5ced1c127d85",
+    "parts": [
+     "fa65fd28636e9cf62435b4a50c1f053006aad2cd6eecce74a61a5ced1c127d85"
+    ]
+   },
+   "rewritten-tests.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "76afa5a3bccf0693e3bb0628de2a5b16a0a4f1337fbbe4089ef5e87685b92b9d",
+    "parts": [
+     "76afa5a3bccf0693e3bb0628de2a5b16a0a4f1337fbbe4089ef5e87685b92b9d"
+    ]
+   },
+   "solution.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "27927666af3426b08deb0ecb59aa5efb18b94c41812b2e2f5934c319e3021ce3",
+    "parts": [
+     "27927666af3426b08deb0ecb59aa5efb18b94c41812b2e2f5934c319e3021ce3"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
