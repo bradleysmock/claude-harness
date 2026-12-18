@@ -9,5 +9,18 @@
  "issue": 110,
  "key": "6dc133137576430996ac5871278563e9",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "problem.md": {
+    "chunks": [
+     0
+    ],
+    "digest": "0d0eddc70bbcacb5510bbdad7f49f13903f02a1011e3237c16e7a1ef6a673812",
+    "parts": [
+     "0d0eddc70bbcacb5510bbdad7f49f13903f02a1011e3237c16e7a1ef6a673812"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
