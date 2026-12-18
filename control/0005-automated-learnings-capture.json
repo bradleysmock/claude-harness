@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0005\ntitle: Automated Learnings Capture\nbranch: ticket/0005-automated-learnings-capture\nupdated: 2026-07-05\n"
  },
- "issue": null,
+ "issue": 27,
  "key": "abb1ac69e4294bca8c09d755a24d2ed4",
  "obsolete": [],
  "pending": null
