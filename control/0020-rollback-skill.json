@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0020\ntitle: Rollback Skill\nbranch: ticket/0020-rollback-skill\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "7a82228cf7274ecdbe59541f932d7f48",
+ "obsolete": [],
+ "pending": null
+}
