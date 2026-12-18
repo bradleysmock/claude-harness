@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0031\ntitle: Inline PR Comment Posting\nbranch: ticket/0031-inline-pr-comments\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 53,
  "key": "9dc8b8e13e9a40ba85d00796849c82e9",
  "obsolete": [],
  "pending": null
