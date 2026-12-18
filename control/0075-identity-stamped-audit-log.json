@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "33fe727cddd27ea10ec729bbdd42d235fb1aabc814bb13dc7e1c6947ea247816",
+   "parts": [
+    "33fe727cddd27ea10ec729bbdd42d235fb1aabc814bb13dc7e1c6947ea247816"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843770673
+   ],
+   "digest": "caa334c5f37e1e76670090ee358dbb2337f4e1957883e391f5f6992440be6275",
+   "parts": [
+    "caa334c5f37e1e76670090ee358dbb2337f4e1957883e391f5f6992440be6275"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843770982
+   ],
+   "digest": "49a591421cfbfc155839ae46d878cb9153d9d5d36bf24e083f7e34d94061b65b",
+   "parts": [
+    "49a591421cfbfc155839ae46d878cb9153d9d5d36bf24e083f7e34d94061b65b"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0075\ntitle: Identity-stamped audit log\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0075-identity-stamped-audit-log\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-08\n"
@@ -9,36 +37,5 @@
  "issue": 93,
  "key": "22f84ba3607c43928f57d0126d334799",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "33fe727cddd27ea10ec729bbdd42d235fb1aabc814bb13dc7e1c6947ea247816",
-    "parts": [
-     "33fe727cddd27ea10ec729bbdd42d235fb1aabc814bb13dc7e1c6947ea247816"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843770673
-    ],
-    "digest": "caa334c5f37e1e76670090ee358dbb2337f4e1957883e391f5f6992440be6275",
-    "parts": [
-     "caa334c5f37e1e76670090ee358dbb2337f4e1957883e391f5f6992440be6275"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843770982
-    ],
-    "digest": "49a591421cfbfc155839ae46d878cb9153d9d5d36bf24e083f7e34d94061b65b",
-    "parts": [
-     "49a591421cfbfc155839ae46d878cb9153d9d5d36bf24e083f7e34d94061b65b"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
