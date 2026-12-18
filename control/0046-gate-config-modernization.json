@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0046\ntitle: Gate config modernization \u2014 respect project configs, ESLint flat config, current toolchain pins\nbranch: ticket/0046-gate-config-modernization\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 68,
  "key": "068ba5d7ee4241cf8c8d5344b534b0c9",
  "obsolete": [],
  "pending": null
