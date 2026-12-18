@@ -12,5 +12,45 @@
  "issue": 89,
  "key": "7b9ed9692ff64e0b9ebbd886d59f41a1",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "critic-findings.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "ef0291e7a5c5d325a8ef7c94291a52d2ea3b9bff7859cb5dd92924c12783510a",
+    "parts": [
+     "ef0291e7a5c5d325a8ef7c94291a52d2ea3b9bff7859cb5dd92924c12783510a"
+    ]
+   },
+   "problem.md": {
+    "chunks": [
+     0
+    ],
+    "digest": "f3634b6b62cf8d5adbe5130ed2c39394fbc31aa766b93d9654ae7bbd73fe5496",
+    "parts": [
+     "f3634b6b62cf8d5adbe5130ed2c39394fbc31aa766b93d9654ae7bbd73fe5496"
+    ]
+   },
+   "requirements.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "52cf7dc4e6a8affaf10b098335236868a022dd0e50c1fe774db4785e343524e3",
+    "parts": [
+     "52cf7dc4e6a8affaf10b098335236868a022dd0e50c1fe774db4785e343524e3"
+    ]
+   },
+   "solution.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "ccb50d5f3d61e2e9c10ea071c9a0f72d5e84196c1a22970d9a40197b5a4b89a0",
+    "parts": [
+     "ccb50d5f3d61e2e9c10ea071c9a0f72d5e84196c1a22970d9a40197b5a4b89a0"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
