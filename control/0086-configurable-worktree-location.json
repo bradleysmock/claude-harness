@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0086\ntitle: Configurable worktree location with collision-free default\ntype: feature (inferred)\neffort: medium\nmilestone: \nbranch: ticket/0086-configurable-worktree-location\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id: \nupdated: 2026-11-28\napproved-at: 2026-11-28\napproved-commit: 89135c0f37fedc911a21f8bad6f34214e2ef2c7f\n"
+ },
+ "issue": null,
+ "key": "f7023631b28247a4b00a05d3b9fe2238",
+ "obsolete": [],
+ "pending": null
+}
