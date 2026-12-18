@@ -171,3 +171,4 @@
 {"event":"delivered","number":91,"sha":"954d9d21b355d279efe0ba6e7137e712a4dcfe3f","ts":"2026-11-30T16:04:13+00:00"}
 {"event":"abandoned","number":73,"slug":"commit-lint-polish-type-missing","ts":"2026-12-18T00:13:24+00:00"}
 {"event":"claim","number":92,"slug":"test-harness-assess-command","title":"test-harness: standalone assess command and documented discovery output format","owner":"bradleysmock@gmail.com","branch":"ticket/0092-test-harness-assess-command","ts":"2026-12-18T01:40:05+00:00"}
+{"event":"claim","number":93,"slug":"code-harness-test-harness-handoff","title":"Hand off untested code to test-harness and respect its frozen characterization net","owner":"bradleysmock@gmail.com","branch":"ticket/0093-code-harness-test-harness-handoff","ts":"2026-12-18T01:40:13+00:00"}
