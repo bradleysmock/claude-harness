@@ -1,0 +1,14 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "status.md": "status: done\nticket: 0051\ntitle: Checkpoint invalidation on spec edits and post-rebase re-gating\nbranch: ticket/0051-checkpoint-invalidation-rebase-regate\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "2c7e146bb6d04dd2b07f1df0d7185136",
+ "obsolete": [],
+ "pending": null
+}
