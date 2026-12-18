@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "5bd8ceb78f5c6c92dcecf67a33deb8206b43b5977a5311938f0eb16b690c2039",
+   "parts": [
+    "5bd8ceb78f5c6c92dcecf67a33deb8206b43b5977a5311938f0eb16b690c2039"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843570510
+   ],
+   "digest": "e6a96032158a937cfeb6b0c44ab7d3ff61597d46ebe30cc57f7457128fd2546f",
+   "parts": [
+    "e6a96032158a937cfeb6b0c44ab7d3ff61597d46ebe30cc57f7457128fd2546f"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843570845
+   ],
+   "digest": "79740e16b4ba4e623f3fb8ed6fe12ed6e56c6b6b265422bf566e3926490f5da7",
+   "parts": [
+    "79740e16b4ba4e623f3fb8ed6fe12ed6e56c6b6b265422bf566e3926490f5da7"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0052\ntitle: Align hook gates with MCP gates; record resolutions in failure memory\nbranch: ticket/0052-hook-gate-alignment-memory-resolution\nupdated: 2026-07-07\n"
@@ -9,36 +37,5 @@
  "issue": 74,
  "key": "8fe8559c4ddf4521af989775ae794299",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "5bd8ceb78f5c6c92dcecf67a33deb8206b43b5977a5311938f0eb16b690c2039",
-    "parts": [
-     "5bd8ceb78f5c6c92dcecf67a33deb8206b43b5977a5311938f0eb16b690c2039"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843570510
-    ],
-    "digest": "e6a96032158a937cfeb6b0c44ab7d3ff61597d46ebe30cc57f7457128fd2546f",
-    "parts": [
-     "e6a96032158a937cfeb6b0c44ab7d3ff61597d46ebe30cc57f7457128fd2546f"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843570845
-    ],
-    "digest": "79740e16b4ba4e623f3fb8ed6fe12ed6e56c6b6b265422bf566e3926490f5da7",
-    "parts": [
-     "79740e16b4ba4e623f3fb8ed6fe12ed6e56c6b6b265422bf566e3926490f5da7"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
