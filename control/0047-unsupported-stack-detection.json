@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0047\ntitle: Honest handling of unsupported and mis-detected stacks\nbranch: ticket/0047-unsupported-stack-detection\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 69,
  "key": "5f38b957d81c4cb99178edcfbd8b824f",
  "obsolete": [],
  "pending": null
