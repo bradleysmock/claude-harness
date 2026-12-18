@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0057\ntitle: Panel-detect script: deterministic trigger table in context/panels/triggers.md\ntype: refactor (inferred)\neffort: medium\nmilestone:\nbranch: ticket/0057-panel-detect-triggers\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-19\n"
  },
- "issue": null,
+ "issue": 79,
  "key": "ec1dd5082b1248cab3189bd115b4700b",
  "obsolete": [],
  "pending": null
