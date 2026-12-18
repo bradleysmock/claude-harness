@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0005\ntitle: Automated Learnings Capture\nbranch: ticket/0005-automated-learnings-capture\nupdated: 2026-07-05\n"
+ },
+ "issue": null,
+ "key": "abb1ac69e4294bca8c09d755a24d2ed4",
+ "obsolete": [],
+ "pending": null
+}
