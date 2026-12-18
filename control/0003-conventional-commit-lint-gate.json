@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "a9ffdf5a5ec8103b20a795a41517e1ccd3a7cf6bcf2c6ada061febf1b46cee3c",
+   "parts": [
+    "a9ffdf5a5ec8103b20a795a41517e1ccd3a7cf6bcf2c6ada061febf1b46cee3c"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7842968724
+   ],
+   "digest": "e8e55c4adb5fbefaff0ce365239ad8328b23179ee78529ba25d7c51de9eb21a2",
+   "parts": [
+    "e8e55c4adb5fbefaff0ce365239ad8328b23179ee78529ba25d7c51de9eb21a2"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7842969061
+   ],
+   "digest": "fb69037f3f0e5ee64e72c940011fabb9a3def93eeede1c53add61b73653a107e",
+   "parts": [
+    "fb69037f3f0e5ee64e72c940011fabb9a3def93eeede1c53add61b73653a107e"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0003\ntitle: Conventional-commit lint gate\nbranch: ticket/0003-conventional-commit-lint-gate\nupdated: 2026-07-05\n"
@@ -9,36 +37,5 @@
  "issue": 25,
  "key": "642da97cb77e4de98363dee969a4ecb3",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "a9ffdf5a5ec8103b20a795a41517e1ccd3a7cf6bcf2c6ada061febf1b46cee3c",
-    "parts": [
-     "a9ffdf5a5ec8103b20a795a41517e1ccd3a7cf6bcf2c6ada061febf1b46cee3c"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7842968724
-    ],
-    "digest": "e8e55c4adb5fbefaff0ce365239ad8328b23179ee78529ba25d7c51de9eb21a2",
-    "parts": [
-     "e8e55c4adb5fbefaff0ce365239ad8328b23179ee78529ba25d7c51de9eb21a2"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7842969061
-    ],
-    "digest": "fb69037f3f0e5ee64e72c940011fabb9a3def93eeede1c53add61b73653a107e",
-    "parts": [
-     "fb69037f3f0e5ee64e72c940011fabb9a3def93eeede1c53add61b73653a107e"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
