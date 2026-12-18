@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0050\ntitle: Testability rubric for score-spec (WARN tier)\nbranch: ticket/0050-score-spec-testability-rubric\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "bafc66afdd154dcd803122fd6f76ae46",
+ "obsolete": [],
+ "pending": null
+}
