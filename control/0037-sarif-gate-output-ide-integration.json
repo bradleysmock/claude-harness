@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0037\ntitle: SARIF gate output and IDE integration\nbranch: ticket/0037-sarif-gate-output-ide-integration\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "d53912e0b57248fbaf3ddda0c4904d27",
+ "obsolete": [],
+ "pending": null
+}
