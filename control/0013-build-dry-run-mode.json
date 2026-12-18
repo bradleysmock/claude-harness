@@ -7,7 +7,7 @@
   "gate-findings.md": "# Gate Findings \u2014 0013-build-dry-run-mode\n\n**Worktree**: .worktrees/0013-build-dry-run-mode\n**Language detected**: python\n\n## lint\n\n**Status**: FAIL (pre-existing baseline only \u2014 no findings in this ticket's files)\n\n- `skills/usage-report/analyze.py:16` [`I001`]: Import block is un-sorted or un-formatted \u2014 **pre-existing**, outside 0013 scope.\n- `tests/test_ticket_commit_guard.py:2` [`I001`]: Import block is un-sorted or un-formatted \u2014 **pre-existing**, outside 0013 scope.\n\n`dry_run.py` and `tests/test_dry_run.py` produce **no** lint findings.\n\n## type_check\n\n**Status**: FAIL (pre-existing baseline only \u2014 no findings in this ticket's files)\n\n- `tests/test_ticket_commit_guard.py:9` [`arg-type`]: `module_from_spec` given `ModuleSpec | None` \u2014 **pre-existing**, outside 0013 scope.\n\n`dry_run.py` and `tests/test_dry_run.py` produce **no** type findings.\n\n## test\n\n**Status**: PASS\n\n`tests/test_dry_run.py` (all cases) green alongside the full suite.\n\n## security\n\n**Status**: PASS\n\nclean\n\n---\n\n**Note**: The two failing gates report findings exclusively in files unrelated to ticket\n0013 (`skills/usage-report/analyze.py`, `tests/test_ticket_commit_guard.py`), which are\nalready failing on `main`. Fixing them is out of scope for this ticket and left as\nseparate baseline-debt cleanup. Ticket 0013's added files gate clean.\n",
   "status.md": "status: done\nticket: 0013\ntitle: Build --dry-run mode\nbranch: ticket/0013-build-dry-run-mode\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 35,
  "key": "58e7e38294bb47f192dcc2c3fe818531",
  "obsolete": [],
  "pending": null
