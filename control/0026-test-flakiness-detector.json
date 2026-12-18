@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0026\ntitle: Test Flakiness Detector\nbranch: ticket/0026-test-flakiness-detector\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 48,
  "key": "3b99155111f0424bace1d6d8a06bf428",
  "obsolete": [],
  "pending": null
