@@ -1,0 +1,15 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "spec-coverage.md": "# Spec Coverage Map\n\n**Ticket**: 0055-refine-touched-flag-persist\n**Threshold**: 0.5 (Jaccard token overlap)\n\n| Requirement ID | Kind | Requirement Text | Covering Spec(s) |\n|---|---|---|---|\n| FR-1 | FR | `context/spec-remediation.md` S2 must write a marker file `refine-touched.md` | \u2014 |\n| FR-2 | FR | `context/flows/autopilot-ticket.md` Step S must describe the mark as the | \u2014 |\n| FR-3 | FR | `context/flows/autopilot-ticket.md` Step B must decide the carve-out by | \u2014 |\n| FR-4 | FR | `context/flows/deliver-ticket.md` must resolve the marker from the branch's | \u2014 |\n| FR-5 | FR | `ticket.py` `_fold_archive` must delete `refine-touched.md` from the archived | \u2014 |\n| FR-6 | FR | `ticket.py` `deliver_squash_batch` must probe every member **before the first | \u2014 |\n| FR-7 | FR | `context/flows/autopilot-batch.md` must exclude marker-carrying members at | \u2014 |\n| FR-8 | FR | The marker filename must be the single literal `refine-touched.md` everywhere. | \u2014 |\n| AC-1 | AC | `deliver_squash` over a ticket dir with the marker \u2192 `completed/` dir without | \u2014 |\n| AC-2 | AC | `deliver_squash_batch` with a marker member in any position \u2192 raises before the | \u2014 |\n| AC-3 | AC | All four docs contain the literal `refine-touched.md`; Step B / deliver / batch | \u2014 |\n\n## Uncovered\n\n- FR-1 (FR): `context/spec-remediation.md` S2 must write a marker file `refine-touched.md`\n- FR-2 (FR): `context/flows/autopilot-ticket.md` Step S must describe the mark as the\n- FR-3 (FR): `context/flows/autopilot-ticket.md` Step B must decide the carve-out by\n- FR-4 (FR): `context/flows/deliver-ticket.md` must resolve the marker from the branch's\n- FR-5 (FR): `ticket.py` `_fold_archive` must delete `refine-touched.md` from the archived\n- FR-6 (FR): `ticket.py` `deliver_squash_batch` must probe every member **before the first\n- FR-7 (FR): `context/flows/autopilot-batch.md` must exclude marker-carrying members at\n- FR-8 (FR): The marker filename must be the single literal `refine-touched.md` everywhere.\n- AC-1 (AC): `deliver_squash` over a ticket dir with the marker \u2192 `completed/` dir without\n- AC-2 (AC): `deliver_squash_batch` with a marker member in any position \u2192 raises before the\n- AC-3 (AC): All four docs contain the literal `refine-touched.md`; Step B / deliver / batch\n",
+  "status.md": "status: done\nticket: 0055\ntitle: Persist refine-touched flag to disk (Step S writes, Step B checks, deliver clears)\ntype: generic\neffort: small\nmilestone:\nbranch: ticket/0055-refine-touched-flag-persist\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-19\n"
+ },
+ "issue": null,
+ "key": "fe4aa48d4f774e26bf000f3b3c0b790c",
+ "obsolete": [],
+ "pending": null
+}
