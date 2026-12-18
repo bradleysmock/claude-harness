@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0049\ntitle: Move /critique output out of cwd into .harness/critiques/\nbranch: ticket/0049-critique-output-location\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "d761bc6c9a85418083235a2ce3afce7a",
+ "obsolete": [],
+ "pending": null
+}
