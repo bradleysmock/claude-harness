@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0095\ntitle: Run the directory-mode test gate in parallel with pytest-xdist\nbranch: ticket/0095-parallel-test-gate\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: small\n"
+  "status.md": "status: solution\nticket: 0095\ntitle: Run the directory-mode test gate in parallel with pytest-xdist\nbranch: ticket/0095-parallel-test-gate\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: small\n"
  },
  "issue": 114,
  "key": "a6cc71608cbc40b6933d65684ee63411",
