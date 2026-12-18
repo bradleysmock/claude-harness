@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0007\ntitle: Ticket List Command\nbranch: ticket/0007-ticket-list-command\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "f2db1f9e396142e4984c036ebcf76214",
+ "obsolete": [],
+ "pending": null
+}
