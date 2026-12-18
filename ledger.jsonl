@@ -183,3 +183,4 @@
 {"event":"migration-marker","state":"cleared"}
 {"event":"reopened","number":92,"slug":"test-harness-assess-command","ts":"2026-12-18T14:51:47+00:00"}
 {"event":"reopened","number":93,"slug":"code-harness-test-harness-handoff","ts":"2026-12-18T14:52:08+00:00"}
+{"event":"claim","number":94,"slug":"weland-phase1-scaffold","title":"Welandes Smi\u00f0\u00f0an phase 1: scaffold the plugin with copied gates, memory, worktrees and panels","owner":"bradleysmock@gmail.com","branch":"ticket/0094-weland-phase1-scaffold","ts":"2026-12-18T14:52:18+00:00"}
