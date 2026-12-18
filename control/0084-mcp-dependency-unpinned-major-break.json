@@ -1,0 +1,16 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
+  "spec-coverage.md": "# Spec Coverage Map\n\n**Ticket**: 0084-mcp-dependency-unpinned-major-break\n**Threshold**: 0.5 (Jaccard token overlap)\n\n| Requirement ID | Kind | Requirement Text | Covering Spec(s) |\n|---|---|---|---|\n| FR-1 | FR | `requirements.txt`'s `mcp` line must exclude the 2.x release line that | 0084-mcp-dependency-unpinned-major-break-requirements-pin |\n| FR-2 | FR | A fresh bootstrap of `bin/harness-server` (no existing `.venv`, or a | 0084-mcp-dependency-unpinned-major-break-health-check |\n| FR-3 | FR | `bin/harness-server`'s health check (line 31) must probe the exact import | 0084-mcp-dependency-unpinned-major-break-health-check |\n| FR-4 | FR | Every other line in `requirements.txt` must remain unchanged. | 0084-mcp-dependency-unpinned-major-break-requirements-pin |\n| AC-1 | AC | `requirements.txt`'s `mcp` line reads `mcp>=1.0,<2.0`; the rest of the file | 0084-mcp-dependency-unpinned-major-break-requirements-pin |\n| AC-2 | AC | `bin/harness-server`'s health check imports `mcp.server.fastmcp.FastMCP` | 0084-mcp-dependency-unpinned-major-break-health-check |\n| AC-3 | AC | A fresh `bin/harness-server` launch against a deleted `.venv` starts the | 0084-mcp-dependency-unpinned-major-break-health-check |\n| AC-4 | AC | A `.venv` pre-seeded with `mcp` 2.x is detected as broken and reinstalled | 0084-mcp-dependency-unpinned-major-break-health-check |\n\n## Uncovered\n\nNone.\n",
+  "status.md": "status: done\nticket: 0084\ntitle: Pin mcp dependency below 2.0 to prevent server crash on fresh venv install\ntype: bug\neffort: small\nmilestone:\nbranch: ticket/0084-mcp-dependency-unpinned-major-break\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-17\napproved-at: 2026-09-17\napproved-commit: 4952652a77ab8814034f523ca56d689291f95c68\n"
+ },
+ "issue": null,
+ "key": "f59ee7f17b2f482b9f0f661615af7483",
+ "obsolete": [],
+ "pending": null
+}
