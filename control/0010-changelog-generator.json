@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0010\ntitle: Changelog generator\nbranch: ticket/0010-changelog-generator\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "ceca376d6290497ab17e00ca5d5c428a",
+ "obsolete": [],
+ "pending": null
+}
