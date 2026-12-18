@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0004\ntitle: Stale ticket detector\nbranch: ticket/0004-stale-ticket-detector\nupdated: 2026-07-05\n"
  },
- "issue": null,
+ "issue": 26,
  "key": "df80638d046745b5a2b1ac7f09384d43",
  "obsolete": [],
  "pending": null
