@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0079\ntitle: Commit-lint polish type + tomli/mypy gate fix\ntype: bug\neffort: small\nmilestone:\nbranch: ticket/0079-commit-lint-polish-type-and-tomli-mypy-gate\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-10\n"
  },
- "issue": null,
+ "issue": 97,
  "key": "e4ad781098d94e20bcb09a4e0a3c0795",
  "obsolete": [],
  "pending": null
