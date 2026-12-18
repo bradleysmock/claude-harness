@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "9b943930884688ef3988fd48f320a464bdf850b22fbcfc93acbc56af7b70ebb6",
+   "parts": [
+    "9b943930884688ef3988fd48f320a464bdf850b22fbcfc93acbc56af7b70ebb6"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843789362
+   ],
+   "digest": "0ed08f87a42f37952a8896d7c9b696741e470349a44a0ba487e51e878f6ec512",
+   "parts": [
+    "0ed08f87a42f37952a8896d7c9b696741e470349a44a0ba487e51e878f6ec512"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843789735
+   ],
+   "digest": "3226c4566b88d3c6daa352c7029aa25d19d3338a68fca17c4015f4f633273d36",
+   "parts": [
+    "3226c4566b88d3c6daa352c7029aa25d19d3338a68fca17c4015f4f633273d36"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0077\ntitle: Pluggable external gates (SARIF-in)\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0077-pluggable-external-gates\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-08\n"
@@ -9,36 +37,5 @@
  "issue": 95,
  "key": "8f6f7509fc3f4b339c486fbd4844d099",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "9b943930884688ef3988fd48f320a464bdf850b22fbcfc93acbc56af7b70ebb6",
-    "parts": [
-     "9b943930884688ef3988fd48f320a464bdf850b22fbcfc93acbc56af7b70ebb6"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843789362
-    ],
-    "digest": "0ed08f87a42f37952a8896d7c9b696741e470349a44a0ba487e51e878f6ec512",
-    "parts": [
-     "0ed08f87a42f37952a8896d7c9b696741e470349a44a0ba487e51e878f6ec512"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843789735
-    ],
-    "digest": "3226c4566b88d3c6daa352c7029aa25d19d3338a68fca17c4015f4f633273d36",
-    "parts": [
-     "3226c4566b88d3c6daa352c7029aa25d19d3338a68fca17c4015f4f633273d36"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
