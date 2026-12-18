@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0077\ntitle: Pluggable external gates (SARIF-in)\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0077-pluggable-external-gates\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-08\n"
+ },
+ "issue": null,
+ "key": "8f6f7509fc3f4b339c486fbd4844d099",
+ "obsolete": [],
+ "pending": null
+}
