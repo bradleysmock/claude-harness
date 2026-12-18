@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0024\ntitle: Ticket export (JSON/CSV)\nbranch: ticket/0024-ticket-export\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 46,
  "key": "fc5f4919809f40688df0dde8d79302ce",
  "obsolete": [],
  "pending": null
