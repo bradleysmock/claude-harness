@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "9928e0265362799393b9ee3a7117b4295cdc2939a26bbfd15e80a561e36e6668",
+   "parts": [
+    "9928e0265362799393b9ee3a7117b4295cdc2939a26bbfd15e80a561e36e6668"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843209265
+   ],
+   "digest": "51a16669323385ff28c6407654421e66d95e1b00419afbefdb1f7aef8b77ad80",
+   "parts": [
+    "51a16669323385ff28c6407654421e66d95e1b00419afbefdb1f7aef8b77ad80"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843209715
+   ],
+   "digest": "b0c17747de27f3cebf31cd0d534e5a6e4b3a9248d601f5e2da3115a2e16f09b6",
+   "parts": [
+    "b0c17747de27f3cebf31cd0d534e5a6e4b3a9248d601f5e2da3115a2e16f09b6"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0024\ntitle: Ticket export (JSON/CSV)\nbranch: ticket/0024-ticket-export\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 46,
  "key": "fc5f4919809f40688df0dde8d79302ce",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "9928e0265362799393b9ee3a7117b4295cdc2939a26bbfd15e80a561e36e6668",
-    "parts": [
-     "9928e0265362799393b9ee3a7117b4295cdc2939a26bbfd15e80a561e36e6668"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843209265
-    ],
-    "digest": "51a16669323385ff28c6407654421e66d95e1b00419afbefdb1f7aef8b77ad80",
-    "parts": [
-     "51a16669323385ff28c6407654421e66d95e1b00419afbefdb1f7aef8b77ad80"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843209715
-    ],
-    "digest": "b0c17747de27f3cebf31cd0d534e5a6e4b3a9248d601f5e2da3115a2e16f09b6",
-    "parts": [
-     "b0c17747de27f3cebf31cd0d534e5a6e4b3a9248d601f5e2da3115a2e16f09b6"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
