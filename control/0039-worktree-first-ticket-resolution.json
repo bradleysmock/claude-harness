@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "b8b8b9c4e7339181a42e9397e583a99c434e952eb55f0207e486640133ccfd73",
+   "parts": [
+    "b8b8b9c4e7339181a42e9397e583a99c434e952eb55f0207e486640133ccfd73"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843405773
+   ],
+   "digest": "bb762ce00fdd8d6b7c4d9bf2a21cbaf3dcd77159fd14ed450e6d76cb841f9c69",
+   "parts": [
+    "bb762ce00fdd8d6b7c4d9bf2a21cbaf3dcd77159fd14ed450e6d76cb841f9c69"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843406358
+   ],
+   "digest": "e48fc64080c6f0261a060c65522ed63b237a7342badf1bfbe1ab9ffb804c2b1a",
+   "parts": [
+    "e48fc64080c6f0261a060c65522ed63b237a7342badf1bfbe1ab9ffb804c2b1a"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0039\ntitle: Worktree-first ticket resolution and branch-only commit fixes\nbranch: ticket/0039-worktree-first-ticket-resolution\nupdated: 2026-07-05\n"
@@ -9,36 +37,5 @@
  "issue": 61,
  "key": "2fee811113ab416a84ba97fd3207976c",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "b8b8b9c4e7339181a42e9397e583a99c434e952eb55f0207e486640133ccfd73",
-    "parts": [
-     "b8b8b9c4e7339181a42e9397e583a99c434e952eb55f0207e486640133ccfd73"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843405773
-    ],
-    "digest": "bb762ce00fdd8d6b7c4d9bf2a21cbaf3dcd77159fd14ed450e6d76cb841f9c69",
-    "parts": [
-     "bb762ce00fdd8d6b7c4d9bf2a21cbaf3dcd77159fd14ed450e6d76cb841f9c69"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843406358
-    ],
-    "digest": "e48fc64080c6f0261a060c65522ed63b237a7342badf1bfbe1ab9ffb804c2b1a",
-    "parts": [
-     "e48fc64080c6f0261a060c65522ed63b237a7342badf1bfbe1ab9ffb804c2b1a"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
