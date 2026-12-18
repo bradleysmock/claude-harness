@@ -1,0 +1,15 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
+  "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
+  "status.md": "status: done\nticket: 0078\ntitle: Standalone autopilot watcher on lead approval\ntype: feature\neffort: medium\nmilestone:\nbranch: ticket/0078-autopilot-approval-watcher\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-10\n"
+ },
+ "issue": null,
+ "key": "971b4beae3e54223ba8a0d87651dd3c5",
+ "obsolete": [],
+ "pending": null
+}
