@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0034\ntitle: Requirements integrity review skill\nbranch: ticket/0034-requirements-integrity-review-skill\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 56,
  "key": "c1ab4129ab3a4d4683aeef8c695a8c41",
  "obsolete": [],
  "pending": null
