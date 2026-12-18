@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "ba560906f8624beebb622558ea7dfa0bc213255ca3b7cbca3e9ab2901cd903d9",
+   "parts": [
+    "ba560906f8624beebb622558ea7dfa0bc213255ca3b7cbca3e9ab2901cd903d9"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7844866526
+   ],
+   "digest": "30ddf8371459bd5e4587934c30d98e383295b9d974710eb983b7b4eb626883bd",
+   "parts": [
+    "30ddf8371459bd5e4587934c30d98e383295b9d974710eb983b7b4eb626883bd"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7844867240
+   ],
+   "digest": "71e72e988005867d383cb8c3b88e96a3ba4522f56d8dcfedf533d3fe633dc19f",
+   "parts": [
+    "71e72e988005867d383cb8c3b88e96a3ba4522f56d8dcfedf533d3fe633dc19f"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0095\ntitle: Run the directory-mode test gate in parallel with pytest-xdist\nbranch: ticket/0095-parallel-test-gate\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: small\n"
@@ -9,36 +37,5 @@
  "issue": 114,
  "key": "a6cc71608cbc40b6933d65684ee63411",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "ba560906f8624beebb622558ea7dfa0bc213255ca3b7cbca3e9ab2901cd903d9",
-    "parts": [
-     "ba560906f8624beebb622558ea7dfa0bc213255ca3b7cbca3e9ab2901cd903d9"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7844866526
-    ],
-    "digest": "30ddf8371459bd5e4587934c30d98e383295b9d974710eb983b7b4eb626883bd",
-    "parts": [
-     "30ddf8371459bd5e4587934c30d98e383295b9d974710eb983b7b4eb626883bd"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7844867240
-    ],
-    "digest": "71e72e988005867d383cb8c3b88e96a3ba4522f56d8dcfedf533d3fe633dc19f",
-    "parts": [
-     "71e72e988005867d383cb8c3b88e96a3ba4522f56d8dcfedf533d3fe633dc19f"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
