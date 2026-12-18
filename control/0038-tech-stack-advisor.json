@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "94a7e8c2bb762324e586777bd01e71df07538932894cfb4184602be84ca9b26a",
+   "parts": [
+    "94a7e8c2bb762324e586777bd01e71df07538932894cfb4184602be84ca9b26a"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843390932
+   ],
+   "digest": "fe4f488145159ea3631253eb2d9a96c614a3a89b194d9bcf344324298ed5631b",
+   "parts": [
+    "fe4f488145159ea3631253eb2d9a96c614a3a89b194d9bcf344324298ed5631b"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843391376
+   ],
+   "digest": "f6d22380fab77f19e0647feeef53d70a5ed412a4987bb39ac96603df7b5c5a91",
+   "parts": [
+    "f6d22380fab77f19e0647feeef53d70a5ed412a4987bb39ac96603df7b5c5a91"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0038\ntitle: Tech Stack Advisor\nbranch: ticket/0038-tech-stack-advisor\nupdated: 2026-06-22\n"
@@ -9,36 +37,5 @@
  "issue": 60,
  "key": "5775d8d700ea485ea5139eb2155456c3",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "94a7e8c2bb762324e586777bd01e71df07538932894cfb4184602be84ca9b26a",
-    "parts": [
-     "94a7e8c2bb762324e586777bd01e71df07538932894cfb4184602be84ca9b26a"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843390932
-    ],
-    "digest": "fe4f488145159ea3631253eb2d9a96c614a3a89b194d9bcf344324298ed5631b",
-    "parts": [
-     "fe4f488145159ea3631253eb2d9a96c614a3a89b194d9bcf344324298ed5631b"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843391376
-    ],
-    "digest": "f6d22380fab77f19e0647feeef53d70a5ed412a4987bb39ac96603df7b5c5a91",
-    "parts": [
-     "f6d22380fab77f19e0647feeef53d70a5ed412a4987bb39ac96603df7b5c5a91"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
