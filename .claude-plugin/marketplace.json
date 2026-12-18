@@ -31,8 +31,8 @@
       "category": "development"
     },
     {
-      "name": "harness-combined",
-      "source": "./harness-combined",
+      "name": "code-harness",
+      "source": "./code-harness",
       "description": "Unified Claude Code harness: polyglot gate pipeline (lint/type-check/tests/security with diff-based repair loop and BM25 failure memory) + two-checkpoint SDLC workflow (problem → design critic → spec → build → post-build critic → deliver). Twenty-nine expert review panels covering languages, frontend frameworks, security (identity + cryptography), data/ML engineering, and operations. No API key required.",
       "version": "1.12.0",
       "author": {
