@@ -7,7 +7,7 @@
   "gate-findings.json": "{\n  \"coverage\": {\n    \"delta\": null,\n    \"passed\": true,\n    \"pct\": 0.0,\n    \"status\": \"skipped\",\n    \"threshold\": null,\n    \"warnings\": []\n  }\n}",
   "status.md": "status: done\nticket: 0042\ntitle: Persist critic findings and escalation diagnoses; record failures to memory\nbranch: ticket/0042-persist-critic-findings-memory\nupdated: 2026-07-07\n"
  },
- "issue": null,
+ "issue": 64,
  "key": "6ffb3d52b0d547899353f1d9aaf43da0",
  "obsolete": [],
  "pending": null
