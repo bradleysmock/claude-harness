@@ -1,7 +1,17 @@
 {
  "approval": null,
  "closed": "cancelled",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "0d0eddc70bbcacb5510bbdad7f49f13903f02a1011e3237c16e7a1ef6a673812",
+   "parts": [
+    "0d0eddc70bbcacb5510bbdad7f49f13903f02a1011e3237c16e7a1ef6a673812"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: claimed\nticket: 0092\ntitle: test-harness: standalone assess command and documented discovery output format\nbranch: ticket/0092-test-harness-assess-command\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-17\ntype: generic\neffort: medium\n"
@@ -9,18 +19,5 @@
  "issue": 110,
  "key": "6dc133137576430996ac5871278563e9",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "0d0eddc70bbcacb5510bbdad7f49f13903f02a1011e3237c16e7a1ef6a673812",
-    "parts": [
-     "0d0eddc70bbcacb5510bbdad7f49f13903f02a1011e3237c16e7a1ef6a673812"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
