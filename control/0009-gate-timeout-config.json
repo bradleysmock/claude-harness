@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0009\ntitle: Gate timeout configuration\nbranch: ticket/0009-gate-timeout-config\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "11c026ab9abd4257a3996b460957254b",
+ "obsolete": [],
+ "pending": null
+}
