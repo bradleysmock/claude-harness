@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0004\ntitle: Stale ticket detector\nbranch: ticket/0004-stale-ticket-detector\nupdated: 2026-07-05\n"
+ },
+ "issue": null,
+ "key": "df80638d046745b5a2b1ac7f09384d43",
+ "obsolete": [],
+ "pending": null
+}
