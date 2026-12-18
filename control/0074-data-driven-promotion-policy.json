@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0074\ntitle: Data-driven promotion policy\ntype: generic\neffort: medium\nmilestone:\nbranch: ticket/0074-data-driven-promotion-policy\nowner: bradleysmock@navapbc.com\nsource: local\nexternal_id:\nupdated: 2026-09-08\n"
+ },
+ "issue": null,
+ "key": "e1c2aeac24f0418c85b5c766e481ed12",
+ "obsolete": [],
+ "pending": null
+}
