@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "fc5efc196ad513c3db6bddedd2abaa47f71b6d72959aa8f28ae27c591d3532e3",
+   "parts": [
+    "fc5efc196ad513c3db6bddedd2abaa47f71b6d72959aa8f28ae27c591d3532e3"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843196454
+   ],
+   "digest": "7e497529ae95484e94438e41524e8954fa2d2c963c3d5299f301b64c60bba3dc",
+   "parts": [
+    "7e497529ae95484e94438e41524e8954fa2d2c963c3d5299f301b64c60bba3dc"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843196897
+   ],
+   "digest": "a778223a34e3a6ed83d1deacde1746c4962245453fa2b440736c81ecf27d9a9b",
+   "parts": [
+    "a778223a34e3a6ed83d1deacde1746c4962245453fa2b440736c81ecf27d9a9b"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0023\ntitle: Spec diff on refine\nbranch: ticket/0023-spec-diff-on-refine\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 45,
  "key": "d84d617a881a460ca165235b9fdd8fa3",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "fc5efc196ad513c3db6bddedd2abaa47f71b6d72959aa8f28ae27c591d3532e3",
-    "parts": [
-     "fc5efc196ad513c3db6bddedd2abaa47f71b6d72959aa8f28ae27c591d3532e3"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843196454
-    ],
-    "digest": "7e497529ae95484e94438e41524e8954fa2d2c963c3d5299f301b64c60bba3dc",
-    "parts": [
-     "7e497529ae95484e94438e41524e8954fa2d2c963c3d5299f301b64c60bba3dc"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843196897
-    ],
-    "digest": "a778223a34e3a6ed83d1deacde1746c4962245453fa2b440736c81ecf27d9a9b",
-    "parts": [
-     "a778223a34e3a6ed83d1deacde1746c4962245453fa2b440736c81ecf27d9a9b"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
