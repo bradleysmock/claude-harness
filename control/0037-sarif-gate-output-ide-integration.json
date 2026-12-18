@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0037\ntitle: SARIF gate output and IDE integration\nbranch: ticket/0037-sarif-gate-output-ide-integration\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 59,
  "key": "d53912e0b57248fbaf3ddda0c4904d27",
  "obsolete": [],
  "pending": null
