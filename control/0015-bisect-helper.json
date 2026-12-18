@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "dcecbb7510782696006187c8f46b87c006cc16c8de371ae850e05e33700333d5",
+   "parts": [
+    "dcecbb7510782696006187c8f46b87c006cc16c8de371ae850e05e33700333d5"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843093761
+   ],
+   "digest": "8d1f2c9f74f4d9213e262ecd375ca7506e6cee3c01fac3cdad4e91d613b23b1e",
+   "parts": [
+    "8d1f2c9f74f4d9213e262ecd375ca7506e6cee3c01fac3cdad4e91d613b23b1e"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843094166
+   ],
+   "digest": "a1f935e8f6cb2069b0c6bec261e4b163d5ef2917548d111ca7415108e1c3bf99",
+   "parts": [
+    "a1f935e8f6cb2069b0c6bec261e4b163d5ef2917548d111ca7415108e1c3bf99"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0015\ntitle: Bisect Helper\nbranch: ticket/0015-bisect-helper\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 37,
  "key": "883d0e52e13449399f214beac29212f3",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "dcecbb7510782696006187c8f46b87c006cc16c8de371ae850e05e33700333d5",
-    "parts": [
-     "dcecbb7510782696006187c8f46b87c006cc16c8de371ae850e05e33700333d5"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843093761
-    ],
-    "digest": "8d1f2c9f74f4d9213e262ecd375ca7506e6cee3c01fac3cdad4e91d613b23b1e",
-    "parts": [
-     "8d1f2c9f74f4d9213e262ecd375ca7506e6cee3c01fac3cdad4e91d613b23b1e"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843094166
-    ],
-    "digest": "a1f935e8f6cb2069b0c6bec261e4b163d5ef2917548d111ca7415108e1c3bf99",
-    "parts": [
-     "a1f935e8f6cb2069b0c6bec261e4b163d5ef2917548d111ca7415108e1c3bf99"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
