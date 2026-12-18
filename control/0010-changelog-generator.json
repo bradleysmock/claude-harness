@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0010\ntitle: Changelog generator\nbranch: ticket/0010-changelog-generator\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 32,
  "key": "ceca376d6290497ab17e00ca5d5c428a",
  "obsolete": [],
  "pending": null
