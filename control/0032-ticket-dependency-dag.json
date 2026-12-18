@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0032\ntitle: Ticket dependency field and DAG visualization\nbranch: ticket/0032-ticket-dependency-dag\nupdated: 2026-07-06\n\n"
+ },
+ "issue": null,
+ "key": "16e41c20f4c44a159508a8f49e1e8455",
+ "obsolete": [],
+ "pending": null
+}
