@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0054\ntitle: Score-spec Python validator: mechanical checks 1-6\ntype: generic\neffort: small\nmilestone:\nbranch: ticket/0054-score-spec-validator\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-07-19\n"
  },
- "issue": null,
+ "issue": 76,
  "key": "2beffd6bc53a4bea980d7e301c4259ad",
  "obsolete": [],
  "pending": null
