@@ -8,7 +8,7 @@
   "gate-findings.md": "## Coverage\n\n- Status: skipped\n- Coverage: 0.0% (\u0394 vs base: n/a)\n- Threshold: n/a\n- Passed: True\n",
   "status.md": "status: done\nticket: 0028\ntitle: GitHub PR auto-creation\nbranch: ticket/0028-github-pr-auto-creation\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 50,
  "key": "652c997d65a140f2b626faa6fa7d0c6d",
  "obsolete": [],
  "pending": null
