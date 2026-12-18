@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0035\ntitle: Sprint Planning Command\nbranch: ticket/0035-sprint-planning-command\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 57,
  "key": "f0f93c3ab668474e91056382127416cd",
  "obsolete": [],
  "pending": null
