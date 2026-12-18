@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0021\ntitle: Ticket velocity report\nbranch: ticket/0021-velocity-report\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "b534880e1e954d568d28c4d62060d1a3",
+ "obsolete": [],
+ "pending": null
+}
