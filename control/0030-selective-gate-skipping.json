@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0030\ntitle: Selective Gate Skipping\nbranch: ticket/0030-selective-gate-skipping\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 52,
  "key": "5e49720039b54fa894f4c5629ac037a8",
  "obsolete": [],
  "pending": null
