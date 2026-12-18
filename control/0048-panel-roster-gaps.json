@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "bdcc11f68779dd5354ff2769c38e7c14d5ee9873b80d2e202807a61ccfce2b93",
+   "parts": [
+    "bdcc11f68779dd5354ff2769c38e7c14d5ee9873b80d2e202807a61ccfce2b93"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843525808
+   ],
+   "digest": "fccc5789726cba4000795cfd1833a62153e028874ebf52bc54182be4d43cea66",
+   "parts": [
+    "fccc5789726cba4000795cfd1833a62153e028874ebf52bc54182be4d43cea66"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843526194
+   ],
+   "digest": "f0af744d50e357c2e051b9c9eaa0f73ec4d24cfbfa7cc0b5d6331b1d15305339",
+   "parts": [
+    "f0af744d50e357c2e051b9c9eaa0f73ec4d24cfbfa7cc0b5d6331b1d15305339"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0048\ntitle: Panel roster gaps and stale activation headers\nbranch: ticket/0048-panel-roster-gaps\nupdated: 2026-07-07\n"
@@ -9,36 +37,5 @@
  "issue": 70,
  "key": "22a5275467b34111a57a6193547e449b",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "bdcc11f68779dd5354ff2769c38e7c14d5ee9873b80d2e202807a61ccfce2b93",
-    "parts": [
-     "bdcc11f68779dd5354ff2769c38e7c14d5ee9873b80d2e202807a61ccfce2b93"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843525808
-    ],
-    "digest": "fccc5789726cba4000795cfd1833a62153e028874ebf52bc54182be4d43cea66",
-    "parts": [
-     "fccc5789726cba4000795cfd1833a62153e028874ebf52bc54182be4d43cea66"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843526194
-    ],
-    "digest": "f0af744d50e357c2e051b9c9eaa0f73ec4d24cfbfa7cc0b5d6331b1d15305339",
-    "parts": [
-     "f0af744d50e357c2e051b9c9eaa0f73ec4d24cfbfa7cc0b5d6331b1d15305339"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
