@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0033\ntitle: Replan command\nbranch: ticket/0033-replan-command\nupdated: 2026-07-06\n"
  },
- "issue": null,
+ "issue": 55,
  "key": "f13eb78c79074964a5f176048a94ca14",
  "obsolete": [],
  "pending": null
