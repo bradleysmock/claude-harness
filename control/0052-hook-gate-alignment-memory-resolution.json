@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0052\ntitle: Align hook gates with MCP gates; record resolutions in failure memory\nbranch: ticket/0052-hook-gate-alignment-memory-resolution\nupdated: 2026-07-07\n"
+ },
+ "issue": null,
+ "key": "8fe8559c4ddf4521af989775ae794299",
+ "obsolete": [],
+ "pending": null
+}
