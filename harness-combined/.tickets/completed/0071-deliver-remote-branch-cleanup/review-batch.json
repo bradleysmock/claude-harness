@@ -1,0 +1,97 @@
+{
+ "loops": {
+  "batch": {
+   "events": [
+    {
+     "blocking": true,
+     "clean": false,
+     "findings": [
+      {
+       "header": "**MAJOR** \u00b7 Core / Dimension 8 / McGraw (fail closed) \u00b7 `gates/python.py:172`",
+       "id": "F1",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "0072 FR-8 says the parser never raises on any `str`, but `_find_bandit_report` catches only `(json.JSONDecodeError, RecursionError)`. On Python 3.11+, `raw_decode` raises a plain `ValueError` (\"Exceeds the limit (4300 digits) for integer string conversion\") on an over-long integer literal, which escapes both security gates. Fix: catch `(ValueError, RecursionError)` and add `'{\"a\": ' + \"1\" * 5000 + \"}\"` to the `test_parser_never_raises` sweep."
+      },
+      {
+       "header": "**MAJOR** \u00b7 Core / Dimension 7 / Test Quality \u00b7 `tests/test_0071_remote_branch_cleanup.py:332`",
+       "id": "F2",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "Three Test Plan scenarios are missing: FR-7 upstream-only remote (the test monkeypatches `ticket.git` instead of a real repo whose only remote is `upstream`); FR-7 ledger assertion in the veto test; FR-6 batch with no remote. Fix: add the real upstream-only fixture, a ledger `delivered` assertion in the veto test, and a batch no-remote test with the `gitio.push` spy."
+      }
+     ],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [],
+     "returned": [],
+     "snapshot": {
+      "base": "b99f350d9b1f0092aa6bfb32b9c9d027ef9d962d",
+      "commit": "bd4cfd0cd4eedc0005af32cdd0c81a2d26ea4643",
+      "design": "53a449c82dc755ca3c7cbae03d360218d2e6aaddb295c508823504202c663bc6",
+      "members": [
+       "0071-deliver-remote-branch-cleanup",
+       "0072-bandit-json-progress-bar-parse-bug"
+      ],
+      "tree": "f5123fe64a61150dd829c121fe8675d402c1b893869c0e392eacddbc13494858"
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": false,
+     "clean": false,
+     "findings": [],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [
+      "F1",
+      "F2"
+     ],
+     "returned": [],
+     "snapshot": {
+      "base": "b99f350d9b1f0092aa6bfb32b9c9d027ef9d962d",
+      "commit": "f8f14e008cc121de6c987a0da5b753ca866aa396",
+      "design": "53a449c82dc755ca3c7cbae03d360218d2e6aaddb295c508823504202c663bc6",
+      "members": [
+       "0071-deliver-remote-branch-cleanup",
+       "0072-bandit-json-progress-bar-parse-bug"
+      ],
+      "tree": "26772dfe257ce6fd6da73fa78e467b7281ed019deef2d2526142d1859ce6eef8"
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": false,
+     "clean": true,
+     "findings": [],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [],
+     "returned": [],
+     "snapshot": {
+      "base": "b99f350d9b1f0092aa6bfb32b9c9d027ef9d962d",
+      "commit": "583c517b295afab5ca4d2f45f0c506210c8179dc",
+      "design": "53a449c82dc755ca3c7cbae03d360218d2e6aaddb295c508823504202c663bc6",
+      "members": [
+       "0071-deliver-remote-branch-cleanup",
+       "0072-bandit-json-progress-bar-parse-bug"
+      ],
+      "tree": "348702d1d89594ed1455e7e4edd0915f0b873b6031404c9cf67173e8423ec4f3"
+     },
+     "still": [],
+     "type": "round"
+    }
+   ],
+   "pending": null
+  }
+ },
+ "version": 1
+}

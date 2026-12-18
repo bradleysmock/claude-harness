@@ -1,0 +1,126 @@
+{
+ "loops": {
+  "design": {
+   "events": [
+    {
+     "blocking": true,
+     "clean": false,
+     "findings": [
+      {
+       "header": "**MAJOR** \u00b7 Core / Dimension 8 / McGraw \u00b7 `harness-combined/.tickets/0071-deliver-remote-branch-cleanup/solution.md:8`",
+       "id": "F1",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "The remote delete is unconditional: `gitio.push(repo, \"origin\", \"--delete\", branch)` removes `origin/<branch>` whatever its tip. The remote ticket branch can hold commits the local squash never included (the `--pr` path where a reviewer pushes fixups, or another clone/autopilot pushing the same `ticket/*` branch); delivery would silently destroy the only copy. Fix: capture the local tip before the local `branch -D` and delete with a lease `--force-with-lease=<branch>:<sha>`; a lease mismatch is a reported non-fatal failure. Add a test where origin's branch is ahead of the local tip and survives delivery. This contradicts the \"No behaviour change\" claim at solution.md:16."
+      },
+      {
+       "header": "**MAJOR** \u00b7 Core / Requirements coverage \u00b7 `harness-combined/.tickets/0071-deliver-remote-branch-cleanup/requirements.md:12`",
+       "id": "F2",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "problem.md says a failed remote delete \"is reported, not fatal\"; FR-5 keeps only \"not fatal\" and solution.md accepts a silent failure. Fix: add an FR that the delete outcome is surfaced (branches whose remote delete failed are returned/emitted), with \"remote ref does not exist\" treated as benign. Add a test."
+      },
+      {
+       "header": "**MAJOR** \u00b7 Core / Dimension 7 / Test Quality \u00b7 `harness-combined/.tickets/0071-deliver-remote-branch-cleanup/requirements.md:19`",
+       "id": "F3",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "NFR-3 says the three rejected-push tests pass \"without modification\" while the test plan extends them with an origin assertion; their fixtures also never push the ticket branch, so the assertion cannot pass as-is. Fix: keep those tests untouched as the regression guard and put the FR-3 check in new tests whose fixture pushes the branch first."
+      }
+     ],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "9133618555b7b225abab5af2c5f3bc7f0fc364c9bdcb04e1d5442e6276419a54",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": true,
+     "clean": false,
+     "findings": [
+      {
+       "header": "**MAJOR** \u00b7 Core / Requirements coverage \u00b7 `harness-combined/.tickets/0071-deliver-remote-branch-cleanup/solution.md:15`",
+       "id": "F4",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "`_cleanup_delivered` runs `rev-parse --verify <branch>` before local cleanup, but the design never says what happens when the local branch does not exist. That is reachable: `test_batch_delivers_one_commit_per_member` and `test_batch_integration_repairs_fold_into_last_member` (tests/test_batch_delivery.py:79,150) deliver batches without creating member branches, and a retried delivery after partial cleanup does too. With `gitio.git()`'s default `check=True` it raises after `main` is pushed, breaking FR-7, skipping remaining cleanup, and turning green tests red. Fix: a missing local branch means no remote delete; warn if origin still has the branch. State that every git call in both helpers uses `check=False`. Add batch tests: members on origin but not local, and neither."
+      }
+     ],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [
+      "F1",
+      "F2",
+      "F3"
+     ],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "ee675b4d30d23de6f16367e3daeea02b2802f5e10742c5314c2522978eff86ec",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": false,
+     "clean": false,
+     "findings": [],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [
+      "F4"
+     ],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "0980e66e1f907ca11f6f28b79a86c021f328cd63ab82c96b88d7a82a9865b109",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": false,
+     "clean": false,
+     "findings": [],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "8a469b781e0f121bb2d1bd6af3eea446631d882884cfe68475b7ca8613d7f366",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    }
+   ],
+   "pending": null
+  }
+ },
+ "version": 1
+}

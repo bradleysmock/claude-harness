@@ -487,8 +487,8 @@ def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, 
 
 
 def _remove_worktree_and_branch(repo: Path, branch: str) -> None:
-    """Shared cleanup tail for `deliver_publish()` and `deliver_squash_batch()`:
-    force-remove the worktree, then force-delete the branch. `-D` (not `-d`)
+    """Local cleanup shared by `_cleanup_delivered()` and the cancel/abandon
+    helper: force-remove the worktree, then force-delete the branch. `-D` (not `-d`)
     because a squash leaves the branch without merge ancestry, so git never
     considers it "fully merged". A missing worktree is pruned, never an error."""
     path = worktrees.find(repo, branch)
@@ -497,6 +497,70 @@ def _remove_worktree_and_branch(repo: Path, branch: str) -> None:
     else:
         git(repo, "worktree", "remove", "--force", str(path), check=False)
     git(repo, "branch", "-D", branch, check=False)
+
+
+#: The manual follow-up every kept-branch warning ends with.
+_MANUAL_REMOTE_DELETE = "remove it by hand with `git push origin --delete {}` once checked"
+
+
+def _delete_delivered_remote(repo: Path, branch: str, local_tip: str | None) -> str | None:
+    """Delete `origin/<branch>` if origin holds no commits outside `local_tip`.
+
+    Returns a warning for every outcome that leaves a branch behind on origin,
+    `None` when it was deleted or there was nothing to delete. Never raises:
+    by the time delivery cleans up, `main` is already published. The delete is
+    leased to the SHA the containment check inspected, so a branch that moves
+    in between is kept rather than lost."""
+    if not gitio.has_remote(repo):
+        return None
+    ref = f"refs/heads/{branch}"
+    listed = git(repo, "ls-remote", "origin", ref, check=False)
+    if listed.returncode != 0:
+        return f"could not read origin/{branch} ({listed.stderr.strip()}); left it in place"
+    remote = None
+    for line in listed.stdout.splitlines():
+        sha, _, name = line.partition("\t")
+        if name == ref:
+            remote = sha.strip()
+    if remote is None:
+        return None
+    manual = _MANUAL_REMOTE_DELETE.format(branch)
+    if local_tip is None:
+        return f"kept origin/{branch} at {remote}: no local branch to compare it with; {manual}"
+    known = git(repo, "cat-file", "-e", f"{remote}^{{commit}}", check=False).returncode == 0
+    contained = known and git(
+        repo, "merge-base", "--is-ancestor", remote, local_tip, check=False
+    ).returncode == 0
+    if not contained:
+        return (
+            f"kept origin/{branch}: its tip {remote} has commits outside the delivered "
+            f"{local_tip}; {manual}"
+        )
+    lease = f"--force-with-lease={ref}:{remote}"
+    try:
+        pushed = gitio.push(repo, "origin", lease, "--delete", branch)
+    except gitio.PushVetoed as exc:
+        return f"kept origin/{branch} at {remote}: {exc}; {manual}"
+    if pushed.returncode != 0:
+        return (
+            f"kept origin/{branch} at {remote} (local {local_tip}): "
+            f"{pushed.stderr.strip()}; {manual}"
+        )
+    return None
+
+
+def _cleanup_delivered(repo: Path, branch: str) -> None:
+    """Delivery's cleanup tail: the local worktree and branch, then the branch on
+    origin when that is provably safe (`_delete_delivered_remote`). Cancel and
+    abandon use `_remove_branch_and_worktree`, whose remote delete is
+    unconditional: they discard by intent, delivery only what `main` now holds."""
+    # The full ref, never the short name: git resolves a same-named tag first.
+    resolved = git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False)
+    local_tip = resolved.stdout.strip() if resolved.returncode == 0 else None
+    _remove_worktree_and_branch(repo, branch)
+    problem = _delete_delivered_remote(repo, branch, local_tip)
+    if problem:
+        print(f"warning: {problem}", file=sys.stderr)
 
 
 def deliver_publish(repo: Path, slug: str, branch: str) -> None:
@@ -522,7 +586,7 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
         sha = git(repo, "rev-parse", "HEAD").stdout.strip()
         _append_lifecycle(repo, "delivered", number, {"sha": sha})
     _backend(repo).close_finalize(repo, slug, "delivered")
-    _remove_worktree_and_branch(repo, branch)
+    _cleanup_delivered(repo, branch)
 
 
 def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
@@ -676,9 +740,9 @@ def deliver_squash_batch(
             _append_lifecycle(repo, "delivered", number, {"sha": head_sha})
         backend.close_finalize(repo, member["slug"], "delivered")
 
-    _remove_worktree_and_branch(repo, batch_branch)
+    _cleanup_delivered(repo, batch_branch)
     for member in members:
-        _remove_worktree_and_branch(repo, f"ticket/{member['slug']}")
+        _cleanup_delivered(repo, f"ticket/{member['slug']}")
     return subjects
 
 
