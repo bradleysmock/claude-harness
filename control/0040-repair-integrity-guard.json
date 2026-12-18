@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0040\ntitle: Repair-integrity guard against gate gaming\nbranch: ticket/0040-repair-integrity-guard\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "18d0743386be45df93a2b2774666ae5c",
+ "obsolete": [],
+ "pending": null
+}
