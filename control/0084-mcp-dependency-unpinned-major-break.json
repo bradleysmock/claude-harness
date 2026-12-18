@@ -16,7 +16,7 @@
   "docs": {
    "critic-findings.md": {
     "chunks": [
-     null
+     7843860503
     ],
     "digest": "c962fb128629d5a9c0b453edd15735081d6461ebe45e67ca0cfe45894b59de12",
     "parts": [
@@ -34,7 +34,7 @@
    },
    "requirements.md": {
     "chunks": [
-     null
+     7843860769
     ],
     "digest": "4e1d897124b26bf97114fac0003181c8f7c3490a73bb44e72b080e10f1a742d3",
     "parts": [
@@ -43,7 +43,7 @@
    },
    "solution.md": {
     "chunks": [
-     null
+     7843861098
     ],
     "digest": "0dd306a23cd2fecd295ec31704d550c68cbb0aa2627eccc266d5c388c2744e30",
     "parts": [
