@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0017\ntitle: Multi-language polyglot gate\nbranch: ticket/0017-multi-language-polyglot-gate\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "a2a2fb773f4d4be299cd09f132892833",
+ "obsolete": [],
+ "pending": null
+}
