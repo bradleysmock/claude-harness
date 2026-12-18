@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "dd36afbd7cb6822876a1f3861a2e0c15ee1e1c7a902b934a87f027d93d8a6d78",
+   "parts": [
+    "dd36afbd7cb6822876a1f3861a2e0c15ee1e1c7a902b934a87f027d93d8a6d78"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843117122
+   ],
+   "digest": "dfa1e4a958287f52e1ef512e2b306277b9304b14308b0faea6598d6ddb39375d",
+   "parts": [
+    "dfa1e4a958287f52e1ef512e2b306277b9304b14308b0faea6598d6ddb39375d"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843117497
+   ],
+   "digest": "385025590370a340654c3660a99f181891b3037f6e8ddfb0df320108334d57b1",
+   "parts": [
+    "385025590370a340654c3660a99f181891b3037f6e8ddfb0df320108334d57b1"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: done\nticket: 0017\ntitle: Multi-language polyglot gate\nbranch: ticket/0017-multi-language-polyglot-gate\nupdated: 2026-07-06\n"
@@ -9,36 +37,5 @@
  "issue": 39,
  "key": "a2a2fb773f4d4be299cd09f132892833",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "dd36afbd7cb6822876a1f3861a2e0c15ee1e1c7a902b934a87f027d93d8a6d78",
-    "parts": [
-     "dd36afbd7cb6822876a1f3861a2e0c15ee1e1c7a902b934a87f027d93d8a6d78"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843117122
-    ],
-    "digest": "dfa1e4a958287f52e1ef512e2b306277b9304b14308b0faea6598d6ddb39375d",
-    "parts": [
-     "dfa1e4a958287f52e1ef512e2b306277b9304b14308b0faea6598d6ddb39375d"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843117497
-    ],
-    "digest": "385025590370a340654c3660a99f181891b3037f6e8ddfb0df320108334d57b1",
-    "parts": [
-     "385025590370a340654c3660a99f181891b3037f6e8ddfb0df320108334d57b1"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
