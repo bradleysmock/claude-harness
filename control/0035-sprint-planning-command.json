@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0035\ntitle: Sprint Planning Command\nbranch: ticket/0035-sprint-planning-command\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "f0f93c3ab668474e91056382127416cd",
+ "obsolete": [],
+ "pending": null
+}
