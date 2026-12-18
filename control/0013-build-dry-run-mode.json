@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": "completed",
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "bfd49ad094a1b59cbd747908801d2d070912eb5cddda1a55573af90e7f3a3052",
+   "parts": [
+    "bfd49ad094a1b59cbd747908801d2d070912eb5cddda1a55573af90e7f3a3052"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7843071202
+   ],
+   "digest": "bf9e1804d7c00e4e6e1eb342d9bc3196093f8240ca7bf8c60ac3e7e23c87e379",
+   "parts": [
+    "bf9e1804d7c00e4e6e1eb342d9bc3196093f8240ca7bf8c60ac3e7e23c87e379"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7843071586
+   ],
+   "digest": "5eb2325bcb552c04f391fc37cabfc0bd5e99697b9b78d3b56c49801c27bec56d",
+   "parts": [
+    "5eb2325bcb552c04f391fc37cabfc0bd5e99697b9b78d3b56c49801c27bec56d"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "gate-findings.md": "# Gate Findings \u2014 0013-build-dry-run-mode\n\n**Worktree**: .worktrees/0013-build-dry-run-mode\n**Language detected**: python\n\n## lint\n\n**Status**: FAIL (pre-existing baseline only \u2014 no findings in this ticket's files)\n\n- `skills/usage-report/analyze.py:16` [`I001`]: Import block is un-sorted or un-formatted \u2014 **pre-existing**, outside 0013 scope.\n- `tests/test_ticket_commit_guard.py:2` [`I001`]: Import block is un-sorted or un-formatted \u2014 **pre-existing**, outside 0013 scope.\n\n`dry_run.py` and `tests/test_dry_run.py` produce **no** lint findings.\n\n## type_check\n\n**Status**: FAIL (pre-existing baseline only \u2014 no findings in this ticket's files)\n\n- `tests/test_ticket_commit_guard.py:9` [`arg-type`]: `module_from_spec` given `ModuleSpec | None` \u2014 **pre-existing**, outside 0013 scope.\n\n`dry_run.py` and `tests/test_dry_run.py` produce **no** type findings.\n\n## test\n\n**Status**: PASS\n\n`tests/test_dry_run.py` (all cases) green alongside the full suite.\n\n## security\n\n**Status**: PASS\n\nclean\n\n---\n\n**Note**: The two failing gates report findings exclusively in files unrelated to ticket\n0013 (`skills/usage-report/analyze.py`, `tests/test_ticket_commit_guard.py`), which are\nalready failing on `main`. Fixing them is out of scope for this ticket and left as\nseparate baseline-debt cleanup. Ticket 0013's added files gate clean.\n",
@@ -10,36 +38,5 @@
  "issue": 35,
  "key": "58e7e38294bb47f192dcc2c3fe818531",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "bfd49ad094a1b59cbd747908801d2d070912eb5cddda1a55573af90e7f3a3052",
-    "parts": [
-     "bfd49ad094a1b59cbd747908801d2d070912eb5cddda1a55573af90e7f3a3052"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7843071202
-    ],
-    "digest": "bf9e1804d7c00e4e6e1eb342d9bc3196093f8240ca7bf8c60ac3e7e23c87e379",
-    "parts": [
-     "bf9e1804d7c00e4e6e1eb342d9bc3196093f8240ca7bf8c60ac3e7e23c87e379"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7843071586
-    ],
-    "digest": "5eb2325bcb552c04f391fc37cabfc0bd5e99697b9b78d3b56c49801c27bec56d",
-    "parts": [
-     "5eb2325bcb552c04f391fc37cabfc0bd5e99697b9b78d3b56c49801c27bec56d"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
