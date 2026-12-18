@@ -1,0 +1,6 @@
+# Written by the code-harness gate when it runs on this directory.
+/gate-findings.md
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

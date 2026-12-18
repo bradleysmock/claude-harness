@@ -9,8 +9,13 @@ Full rationale: [`docs/DESIGN.md`](docs/DESIGN.md).
 Three ideas drive the design:
 
 - **Generator / Verifier separation.** The model that writes a test is the worst judge of it — the blind spot that produced a weak test reproduces in the self-critique. So tests are written by the `generator` agent and gated by a separate `verifier` agent that **cannot edit code** (`disallowedTools: Write, Edit`). That's no-self-grading enforced at the tool layer, not requested in a prompt.
-- **The oracle problem is the real problem.** Correctness assertions must come from a source independent of the code under test. The oracle commands mine that independence from git/bug history, schemas, consumers, and standards, and a Phase 4 assertion is only valid if it cites an oracle whose `independence ≠ low`.
+- **The oracle problem is the real problem.** Correctness assertions must come from a source independent of the code under test. The oracle commands mine that independence from git/bug history, schemas, consumers, and standards, and a Phase 4 assertion is only valid if it cites an oracle whose `independence ≠ low` and whose status is not `superseded`.
 - **Mutation score, not coverage, is the binding gate.** Coverage proves a line ran; mutation testing proves a fault in it would be caught.
+
+## Requirements
+
+- Python 3.10 or later
+- PyYAML (`pip install pyyaml`), used by `scripts/validate_artifact.py` and `scripts/assess_report.py`
 
 ## Install
 
@@ -43,10 +48,11 @@ claude plugin validate ./.claude-plugin/marketplace.json   # optional schema che
 
 ## Workflow (commands are namespaced `/test-harness:`)
 
-Run a single module end-to-end with `/test-harness:run-module <path>`, or step through:
+Assess a path without writing tests with `/test-harness:assess <path>` (seam map, risk ranking, oracle mining, elicitation where weak, and an assessment report). Run a single module end-to-end with `/test-harness:run-module <path>`, which starts with `assess`, or step through:
 
 | Command | Phase | Gate owner |
 |---|---|---|
+| `assess` | Discovery only: P0 + P2 + oracle mining → `.test-harness/assessments/` | V → human |
 | `seam-map` | P0 · classify deps, seam types, refactor cost | V → human |
 | `infra` | P1 · harness + smoke + mutation engine | X |
 | `risk-rank` | P2 · churn × blast-radius × defects → waves | V |
@@ -76,7 +82,10 @@ Run a single module end-to-end with `/test-harness:run-module <path>`, or step t
 | `harvest-bugfix.sh` | mine bug-fix + revert commits as high-independence oracles |
 | `refactor-probe.sh` | Q4 Tier-1 behavior-preserving probe (warn-only) |
 
-Runtime artifacts (ledger, manifests, scorecards) land in `.test-harness/`.
+| `validate_artifact.py` | check an artifact against its format; exit 0 / 1 (violations) / 2 |
+| `assess_report.py` | `weak`, `write` and `merge`: weak-module selection, the assessment report, the only ledger writer |
+
+Runtime artifacts (ledger, manifests, scorecards) land in `.test-harness/`. Their formats are versioned and documented in [`docs/ARTIFACTS.md`](docs/ARTIFACTS.md).
 
 ## Calibration
 

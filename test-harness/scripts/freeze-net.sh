@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # freeze-net.sh <file-or-glob> [<file-or-glob> ...]
 # Records the characterization-net files and their checksums into
-# .test-harness/frozen-net.txt. After this, net-guard.sh blocks edits to them.
+# .test-harness/frozen-net.txt in format frozen-net/1 (docs/ARTIFACTS.md).
+# After this, net-guard.sh blocks edits to them.
 
 set -euo pipefail
 
@@ -17,14 +18,16 @@ fi
 sha() { command -v sha256sum >/dev/null && sha256sum "$1" | awk '{print $1}' || shasum -a 256 "$1" | awk '{print $1}'; }
 
 {
+  echo "# format: frozen-net/1"
   echo "# frozen characterization net — generated $(date -u +%FT%TZ)"
   echo "# path<TAB>sha256 — net-guard.sh blocks edits to these files"
+  # Overlapping globs name a file more than once; keep its first entry only.
   for pat in "$@"; do
     for f in $pat; do
       [ -f "$f" ] || continue
       printf '%s\t%s\n' "$(realpath "$f")" "$(sha "$f")"
     done
-  done
+  done | awk -F '\t' '!seen[$1]++'
 } > "$MANIFEST"
 
 echo "Froze $(grep -vc '^#' "$MANIFEST") file(s) → $MANIFEST"

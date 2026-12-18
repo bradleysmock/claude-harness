@@ -8,7 +8,7 @@ argument-hint: "<unit path>"
 Use the **generator** agent, working under the protection of the frozen characterization net.
 
 1. Apply the enabling-point refactors from the seam map to make `$ARGUMENTS` testable (extract interfaces, inject clock/RNG/IO, break singletons). **The net must stay green throughout.** The hook blocks edits to the net itself; if a *source* edit turns the net red, STOP and escalate — behavior changed.
-2. Write focused unit tests. For every assertion, cite its oracle claim id from `.test-harness/oracle-ledger.yaml`. Any assertion you cannot tie to a claim with `independence ≠ low` is UNSOURCED — re-source it or demote it to characterization; do not invent intended behavior from the implementation.
+2. Write focused unit tests. For every assertion, cite its oracle claim id from `.test-harness/oracle-ledger.yaml`. Any assertion you cannot tie to a claim with `independence ≠ low` and a status other than `superseded` is UNSOURCED — re-source it or demote it to characterization; do not invent intended behavior from the implementation.
 3. Resolve each `CHARACTERIZED: possibly-incorrect` marker: confirm intended (promote to a real assertion citing a claim) or file a bug.
 
 **Gates:**

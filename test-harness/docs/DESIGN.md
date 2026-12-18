@@ -733,10 +733,11 @@ Property oracle available → exploit it in any cell, no human needed.
 
 ### Claim schema
 
+The authoritative field list, enums and ledger rules are in [`ARTIFACTS.md`](ARTIFACTS.md) (`oracle-ledger/1`); the example below shows one claim of that format.
+
 ```yaml
-claim:
-  id: oc-payments-ledger-0007
-  unit: payments/ledger.applyRebate
+- id: oc-payments__ledger.ts-0007
+  unit: payments/ledger.ts::applyRebate
   kind: postcondition          # precondition|postcondition|invariant|example|property|error
   statement: "rebate never exceeds order subtotal"
   oracle:
@@ -744,11 +745,11 @@ claim:
     independence: high          # high|medium|low — could it disagree with the code?
     authority: high             # high|medium|low — does it speak to intent?
   corroborated_by: ["type:Money(non-negative)", "consumer:CheckoutSvc"]
-  status: confirmed             # mined|conflicted|elicited|confirmed|unspecified
+  status: confirmed             # mined|conflicted|elicited|confirmed|unspecified|superseded
   cited_by: ["tests/unit/ledger_rebate_test#caps_at_subtotal"]
 ```
 
-A Phase 4 assertion is valid only if it cites a claim whose `independence` is not `low` — which makes Q3's provenance audit a lookup, not a judgment call.
+A Phase 4 assertion is valid only if it cites a claim whose `independence` is not `low` and whose status is not `superseded` — which makes Q3's provenance audit a lookup, not a judgment call.
 
 ### Key prompts
 

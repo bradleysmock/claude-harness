@@ -1,0 +1,12 @@
+format: claims/1
+claims:
+  - unit: src/pay/ledger.py::post
+    kind: property
+    statement: posting then reversing restores the balance
+    oracle: {source: "docs/ledger.md#reversal", independence: high, authority: medium}
+    status: mined
+  - unit: src/pay/ledger.py::rebate
+    kind: postcondition
+    statement: rebate never exceeds the subtotal
+    oracle: {source: "issue#14", independence: high, authority: high}
+    status: mined

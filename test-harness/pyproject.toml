@@ -1,0 +1,14 @@
+# Tooling for test-harness's own scripts and tests (ticket 0092). The plugin
+# itself has no Python package; scripts/ run as standalone files.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.10"
+strict_optional = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# PyYAML ships no type information; types-PyYAML is not a runtime dependency.
+module = ["yaml"]
+ignore_missing_imports = true

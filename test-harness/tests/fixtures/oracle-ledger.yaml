@@ -1,0 +1,22 @@
+format: oracle-ledger/1
+claims:
+  - id: oc-src__pay__ledger.py-0001
+    unit: src/pay/ledger.py::rebate
+    kind: postcondition
+    statement: rebate never exceeds the subtotal
+    oracle:
+      source: issue#14 + fix a1b2c3
+      independence: high
+      authority: high
+    corroborated_by: [type:Money]
+    status: confirmed
+    cited_by: [tests/test_ledger.py::test_cap]
+  - id: oc-src__pay__api.py-0003
+    unit: src/pay/api.py::handler
+    kind: error
+    statement: rejects a missing order id with 400
+    oracle:
+      source: openapi.yaml#/paths/~1pay
+      independence: medium
+      authority: medium
+    status: mined
