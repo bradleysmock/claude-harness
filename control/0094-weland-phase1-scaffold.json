@@ -1,7 +1,17 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "9a08a8d0e2fe82d4e79431a19b124151f5689696bff3929a75275b4f045fe4b2",
+   "parts": [
+    "9a08a8d0e2fe82d4e79431a19b124151f5689696bff3929a75275b4f045fe4b2"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: claimed\nticket: 0094\ntitle: Welandes Smi\u00f0\u00f0an phase 1: scaffold the plugin with copied gates, memory, worktrees and panels\nbranch: ticket/0094-weland-phase1-scaffold\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: large\n"
@@ -9,18 +19,5 @@
  "issue": 113,
  "key": "49b8e5a2c4a443fdbd494f29e9d10633",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "9a08a8d0e2fe82d4e79431a19b124151f5689696bff3929a75275b4f045fe4b2",
-    "parts": [
-     "9a08a8d0e2fe82d4e79431a19b124151f5689696bff3929a75275b4f045fe4b2"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
