@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: done\nticket: 0087\ntitle: Per-folder engineering standards for multi-language repos\ntype: feature (inferred)\neffort: medium\nmilestone: \nbranch: ticket/0087-per-folder-standards\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id: \ndepends-on: 0086\nupdated: 2026-11-28\napproved-at: 2026-11-28\napproved-commit: 9e26d739f95f7fece8f912637930c30703be982b\n"
  },
- "issue": null,
+ "issue": 105,
  "key": "201325bf11ec497aa84e96f3b8065284",
  "obsolete": [],
  "pending": null
