@@ -1,0 +1,121 @@
+{
+ "loops": {
+  "design": {
+   "events": [
+    {
+     "type": "rejected"
+    },
+    {
+     "blocking": true,
+     "clean": false,
+     "findings": [
+      {
+       "header": "**BLOCKER** \u00b7 Core / Dimension 8 / McGraw \u00b7 `harness-combined/.tickets/0072-bandit-json-progress-bar-parse-bug/solution.md:14`",
+       "id": "F1",
+       "panel": "Core",
+       "severity": "BLOCKER",
+       "text": "The `_first_json_object` contract (\"returns the first that `raw_decode` accepts and that is a `dict`\") accepts any dict, not only a bandit report. The parser then reads `.get(\"results\", [])`, so a dict with no `results` key quietly turns into `[]`. That reopens the exact silent swallow this ticket exists to close. Two concrete paths. (a) A prefix line that is itself a JSON object (a structured warning from a plugin or a future bandit release, e.g. `{\"level\": \"warning\", ...}`) is the first line-start `{` and wins over the real payload that follows. (b) \"start of a line\" is undefined about indentation. If leading whitespace is allowed, a truncated outer payload falls through to the first indented nested `{` that decodes, which is a single result entry with no `results` key. In both cases rc 1 gives `passed=False, errors=[]` again, which contradicts the acceptance criterion at requirements.md:31. The sibling `gates/sast_bandit.py:133` already sets the precedent and treats a payload with no `results` key as an invocation error (pinned by `tests/test_0025_sast_gate.py:248`). Fix: the helper should accept a candidate only if it is a `dict` whose `results` is a `list`, and keep scanning otherwise. Return `None` (which becomes `PARSE_ERROR`) if no candidate qualifies. State explicitly whether \"line start\" means column 0 only. Add tests for a JSON-dict prefix line followed by the real payload, a lone `{\"errors\": []}`, and a truncated pretty-printed (indent=2) payload."
+      },
+      {
+       "header": "**MAJOR** \u00b7 Core / Dimension 7 / Test Quality \u00b7 `harness-combined/.tickets/0072-bandit-json-progress-bar-parse-bug/solution.md:23`",
+       "id": "F2",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "Anchoring to line starts rests on an unverified assumption that bandit's progress output ends with a newline before the `{`. problem.md:12 describes the failure as \"JSON starts mid-stream, not at column 1\", which reads as the `{` following the progress text on the same line. Rich-style progress bars also redraw with `\\r` rather than `\\n`. If the real output is `Working... 100% 0:00:01{` or `...\\r{`, line-start anchoring finds nothing. FR-1 then fails for the very case that motivated the ticket: it fails closed, but every real finding is still hidden behind a `PARSE_ERROR`. The FR-1 test (solution.md:31) uses a hand-built `\"Working... \u2501\u2501 100%\\n\"` prefix, so it only confirms the assumption and never checks it. Fix: once the `results`-schema validation from the BLOCKER is in place, a false match on a mid-line `{` is no longer a risk. Fall back to trying every `{` offset after the line-start candidates (or simply scan every `{`), and treat `\\r` as a line boundary. Build the FR-1 fixtures from captured real bandit 1.9.x output without `-q` (same-line, `\\r`, and `\\n` variants) rather than a synthetic prefix."
+      }
+     ],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "ec68554fdb60f6a0cedef15a4f10daadbb24d5eafe5538d879e44da0670edbee",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": true,
+     "clean": false,
+     "findings": [
+      {
+       "header": "**MAJOR** \u00b7 Core / Dimension 8 / McGraw \u00b7 `harness-combined/.tickets/0072-bandit-json-progress-bar-parse-bug/solution.md:16`",
+       "id": "F3",
+       "panel": "Core",
+       "severity": "MAJOR",
+       "text": "The no-silent-failure guarantee lives only in the parser. A qualifying report with `results: []` at bandit exit 1 still yields `passed=False, errors=[]`: the parser correctly returns `[]` (FR-5), and both `_security_gate` (python.py:305) and `append_tool_error_if_silent` (gates/__init__.py:157) treat rc 1 as success, so nothing is appended. The verdict owner (the gate) has no defence in depth. Fix: in both gates, when `returncode != 0` and `errors` is empty after parsing, append one error (e.g. \"bandit exited 1 but reported no findings\", quoting output). Add an FR-6 test: both gates, `{\"results\": []}` at rc 1 \u2192 `passed is False` and `errors` non-empty."
+      }
+     ],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [
+      "F1",
+      "F2"
+     ],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "50f59726555ba8b3f271b83ee22dd5276b655a8f817e9a5f71e71b1923643032",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": false,
+     "clean": false,
+     "findings": [],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [
+      "F3"
+     ],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "8d2cc4bfebaa0d5a2a6466e874d71521ca1dc443f7d09ab80bdd3bce0b23b590",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    },
+    {
+     "blocking": false,
+     "clean": false,
+     "findings": [],
+     "panels": [
+      "Core",
+      "Python"
+     ],
+     "resolved": [],
+     "returned": [],
+     "snapshot": {
+      "base": "",
+      "commit": "",
+      "design": "bc254b1e74a47c91ec501bac4bd6e901cdb812213090dbf040ecf00ef0346c23",
+      "members": [],
+      "tree": ""
+     },
+     "still": [],
+     "type": "round"
+    }
+   ],
+   "pending": null
+  }
+ },
+ "version": 1
+}

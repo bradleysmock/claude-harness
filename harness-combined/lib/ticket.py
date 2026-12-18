@@ -499,6 +499,11 @@ def _remove_worktree_and_branch(repo: Path, branch: str) -> None:
     git(repo, "branch", "-D", branch, check=False)
 
 
+def _one_line(text: str) -> str:
+    """git's multi-line stderr folded into one line, so a warning stays one line."""
+    return " ".join(text.split())
+
+
 #: The manual follow-up every kept-branch warning ends with.
 _MANUAL_REMOTE_DELETE = "remove it by hand with `git push origin --delete {}` once checked"
 
@@ -514,9 +519,13 @@ def _delete_delivered_remote(repo: Path, branch: str, local_tip: str | None) -> 
     if not gitio.has_remote(repo):
         return None
     ref = f"refs/heads/{branch}"
+    manual = _MANUAL_REMOTE_DELETE.format(branch)
     listed = git(repo, "ls-remote", "origin", ref, check=False)
     if listed.returncode != 0:
-        return f"could not read origin/{branch} ({listed.stderr.strip()}); left it in place"
+        return (
+            f"could not read origin/{branch} ({_one_line(listed.stderr)}); left it in place "
+            f"(local {local_tip or 'none'}); {manual}"
+        )
     remote = None
     for line in listed.stdout.splitlines():
         sha, _, name = line.partition("\t")
@@ -524,7 +533,6 @@ def _delete_delivered_remote(repo: Path, branch: str, local_tip: str | None) -> 
             remote = sha.strip()
     if remote is None:
         return None
-    manual = _MANUAL_REMOTE_DELETE.format(branch)
     if local_tip is None:
         return f"kept origin/{branch} at {remote}: no local branch to compare it with; {manual}"
     known = git(repo, "cat-file", "-e", f"{remote}^{{commit}}", check=False).returncode == 0
@@ -540,11 +548,11 @@ def _delete_delivered_remote(repo: Path, branch: str, local_tip: str | None) -> 
     try:
         pushed = gitio.push(repo, "origin", lease, "--delete", branch)
     except gitio.PushVetoed as exc:
-        return f"kept origin/{branch} at {remote}: {exc}; {manual}"
+        return f"kept origin/{branch} at {remote} (local {local_tip}): {exc}; {manual}"
     if pushed.returncode != 0:
         return (
             f"kept origin/{branch} at {remote} (local {local_tip}): "
-            f"{pushed.stderr.strip()}; {manual}"
+            f"{_one_line(pushed.stderr)}; {manual}"
         )
     return None
 

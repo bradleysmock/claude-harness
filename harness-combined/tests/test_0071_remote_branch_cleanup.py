@@ -292,6 +292,27 @@ def test_no_remote_issues_no_delete(
     assert not _git(repo, "branch", "--list", BRANCH)
 
 
+def test_batch_no_remote_issues_no_delete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, members = _batch(tmp_path, push_batch=False, push_members=False)
+    _git(repo, "remote", "remove", "origin")
+    pushes: list[tuple[str, ...]] = []
+    real_push = gitio.push
+
+    def spy(repo_: Path, *args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        pushes.append(args)
+        return real_push(repo_, *args, **kwargs)
+
+    monkeypatch.setattr(gitio, "push", spy)
+
+    ticket.deliver_squash_batch(repo, "batch/0001-alpha", members)
+
+    assert not any("--delete" in args for args in pushes)
+    assert _warnings(capsys.readouterr().err) == []
+    assert not _git(repo, "branch", "--list", "ticket/0001-alpha")
+
+
 def test_branch_absent_on_origin_is_silent(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -325,30 +346,37 @@ def test_vetoed_delete_is_a_warning(
     assert len(fired) == 1
     assert BRANCH in _remote_heads(dev)
     assert not _git(dev, "branch", "--list", BRANCH)
+    assert any(
+        r.get("event") == "delivered" and r.get("number") == 1 for r in ticket.ledger_read(dev)
+    )
     (line,) = _warnings(capsys.readouterr().err)
     assert "delete refused by policy" in line
+    assert MANUAL_COMMAND in line
 
 
-def test_failing_ls_remote_is_a_warning(
+def test_unreachable_origin_is_a_warning(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _bare, dev, _worktree = _solo(tmp_path)
-    real_git = ticket.git
+    """origin becomes unreachable after `main` is published (network, auth): the
+    real `ls-remote origin` fails, which must be reported, never read as "no
+    such branch". The same failure covers a repo whose only remote is
+    `upstream`: it reaches cleanup under `storage: local`, whose ledger never
+    pushes, while in committed storage the ledger push fails first."""
+    bare, dev, _worktree = _solo(tmp_path)
+    real_local_cleanup = ticket._remove_worktree_and_branch
 
-    def flaky_git(repo: Path, *args: str, **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        if args and args[0] == "ls-remote":
-            return subprocess.CompletedProcess(
-                ["git", *args], 128, "", "fatal: unable to access origin"
-            )
-        return real_git(repo, *args, **kwargs)
+    def then_lose_origin(repo: Path, branch: str) -> None:
+        real_local_cleanup(repo, branch)
+        _git(repo, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
 
-    monkeypatch.setattr(ticket, "git", flaky_git)
+    monkeypatch.setattr(ticket, "_remove_worktree_and_branch", then_lose_origin)
 
     _deliver(dev)
 
-    assert BRANCH in _remote_heads(dev)
+    assert BRANCH in _git(dev, "ls-remote", str(bare), f"refs/heads/{BRANCH}")
     (line,) = _warnings(capsys.readouterr().err)
-    assert "unable to access origin" in line
+    assert f"origin/{BRANCH}" in line
+    assert MANUAL_COMMAND in line
 
 
 # ── FR-9: no local tip means no delete ──────────────────────────────────────
@@ -388,7 +416,8 @@ def test_same_named_tag_is_not_taken_for_the_local_tip(
     ticket.deliver_squash_batch(repo, "batch/0001-alpha", members)
 
     assert "ticket/0001-alpha" in _remote_heads(repo)
-    assert any("ticket/0001-alpha" in w for w in _warnings(capsys.readouterr().err))
+    warned = [w for w in _warnings(capsys.readouterr().err) if "ticket/0001-alpha" in w]
+    assert warned and "git push origin --delete ticket/0001-alpha" in warned[0]
 
 
 def test_retry_after_local_branch_removed_does_not_raise(
@@ -432,7 +461,7 @@ BATCH = ROOT / "context" / "flows" / "autopilot-batch.md"
 def test_doc_step3_preview_lists_conditional_remote_delete() -> None:
     step3 = _section(DELIVER, "## Step 3 — Confirm")
     preview = step3[: step3.index("Proceed? (yes/no)")]
-    assert "git push origin --delete <branch>" in preview
+    assert "delete <branch> on origin" in preview
     assert "only if origin has nothing beyond" in preview
 
 

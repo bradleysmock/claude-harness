@@ -25,6 +25,11 @@ ALLOWED: dict[str, tuple[str, tuple[str, ...]]] = {
     "commands/ticket-list.md": (
         _FALLBACK, ('base = tickets_root / "completed" if completed else tickets_root',),
     ),
+    "lib/ticket.py": (
+        "warning text naming the manual command for the lead; the delete itself"
+        " goes through gitio.push (ticket 0071)",
+        ('_MANUAL_REMOTE_DELETE = "remove it by hand with `git push origin --delete {}` once checked"',),
+    ),
     "skills/suggest/eval-fixture.md": (
         "builds a throwaway fixture project; reads no real ticket",
         ("suggest-fixture/",),

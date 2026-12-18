@@ -150,28 +150,101 @@ def _parse_ruff_json(stdout: str, root: Path | None = None) -> list[GateError]:
     return errors
 
 
+#: How much of unreadable bandit output a PARSE_ERROR quotes.
+_PARSE_ERROR_QUOTE = 200
+_BANDIT_STR_KEYS = ("filename", "test_name", "issue_text", "test_id")
+
+
+def _find_bandit_report(text: str) -> dict[str, Any] | None:
+    """The last top-level JSON object in ``text`` shaped like a bandit report.
+
+    Tries ``raw_decode`` at each ``{``. A candidate qualifies only when it is a
+    dict whose ``results`` is a list, so a progress line, a JSON warning or a
+    result entry from a truncated report never stands in for the report. After
+    a match the scan resumes past its end, so objects nested inside it never
+    compete; bandit writes its report last, so the last match beats a decoy."""
+    decoder = json.JSONDecoder()
+    found: dict[str, Any] | None = None
+    i = text.find("{")
+    while i != -1:
+        try:
+            obj, end = decoder.raw_decode(text, i)
+        except (ValueError, RecursionError):  # ValueError: JSONDecodeError and over-long ints
+            i = text.find("{", i + 1)
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("results"), list):
+            found = obj
+            i = text.find("{", end)
+        else:
+            i = text.find("{", i + 1)
+    return found
+
+
+def _parse_error(message: str) -> GateError:
+    return GateError(
+        message=message, file=None, line=None, column=None,
+        code="PARSE_ERROR", severity="error",
+    )
+
+
+def _bandit_entry_ok(entry: Any) -> bool:
+    return (
+        isinstance(entry, dict)
+        and all(isinstance(entry.get(key), str) for key in _BANDIT_STR_KEYS)
+        and type(entry.get("line_number")) is int  # a bool is not a line number
+    )
+
+
 def _parse_bandit_json(stdout: str, root: Path | None = None) -> list[GateError]:
-    errors: list[GateError] = []
+    """Bandit findings from its JSON report, failing loud on anything unreadable.
+
+    Blank output means no findings. Output with no report-shaped object becomes
+    one PARSE_ERROR quoting it; result entries of the wrong shape are skipped and
+    counted in one PARSE_ERROR, so no finding is ever dropped silently."""
     if not stdout.strip():
-        return errors
-    try:
-        bandit_out: dict[str, Any] = json.loads(stdout)
-        for r in bandit_out.get("results", []):
-            file_path = r["filename"]
-            if root:
-                try:
-                    file_path = str(Path(file_path).relative_to(root))
-                except ValueError:
-                    pass
-            errors.append(GateError(
-                message=f"{r['test_name']}: {r['issue_text']}",
-                file=file_path,
-                line=r["line_number"], column=None,
-                code=r["test_id"], severity="error",
-            ))
-    except (json.JSONDecodeError, KeyError):
-        pass
+        return []
+    report = _find_bandit_report(stdout)
+    if report is None:
+        quoted = stdout.strip()[:_PARSE_ERROR_QUOTE]
+        return [_parse_error(f"bandit output contained no JSON report: {quoted}")]
+    errors: list[GateError] = []
+    skipped = 0
+    for entry in report["results"]:
+        if not _bandit_entry_ok(entry):
+            skipped += 1
+            continue
+        file_path = entry["filename"]
+        if root:
+            try:
+                file_path = str(Path(file_path).relative_to(root))
+            except ValueError:
+                pass
+        errors.append(GateError(
+            message=f"{entry['test_name']}: {entry['issue_text']}",
+            file=file_path,
+            line=entry["line_number"], column=None,
+            code=entry["test_id"], severity="error",
+        ))
+    if skipped:
+        errors.append(_parse_error(
+            f"bandit report had {skipped} malformed result entries; skipped them"
+        ))
     return errors
+
+
+def _append_bandit_tool_error(errors: list[GateError], result: ProcessResult) -> None:
+    """Fail loud when bandit exits non-zero with no real finding to show.
+
+    Exit 1 normally means "findings present", so exit 1 with none parsed is as
+    suspect as a crash. A PARSE_ERROR is not a finding here, so a crash keeps
+    its TOOL_ERROR alongside any parse problem. stderr is quoted first: it is
+    where bandit explains a failure, and a long stdout must not crowd it out."""
+    if result.returncode != 0 and all(e.code == "PARSE_ERROR" for e in errors):
+        detail = f"stderr: {result.stderr.strip()[:400]} | stdout: {result.stdout.strip()[:100]}"
+        errors.append(GateError(
+            message=f"bandit exited {result.returncode} but reported no findings; {detail}",
+            file=None, line=None, column=None, code="TOOL_ERROR", severity="error",
+        ))
 
 
 # ── Text mode gates ───────────────────────────────────────────────────────────
@@ -302,11 +375,7 @@ def _security_gate(env: ExecutionEnvironment, config: GateTimeoutConfig | None =
     except subprocess.TimeoutExpired:
         return _timeout_error("security", timeout)
     errors = _parse_bandit_json(result.stdout, env.root)
-    if result.returncode not in (0, 1) and not errors:
-        errors.append(GateError(
-            message=result.output[:500] or "bandit exited non-zero (tool may not be installed)",
-            file=None, line=None, column=None, code="TOOL_ERROR", severity="error",
-        ))
+    _append_bandit_tool_error(errors, result)
     return GateResult(
         gate="security",
         passed=result.returncode == 0 and not errors,
@@ -575,11 +644,9 @@ def _security_gate_dir(directory: str, config: GateTimeoutConfig | None = None) 
     start = time.monotonic()
     root = Path(directory)
     timeout = config.timeout_for("security", 60) if config else 60
-    # `-q` is required, not cosmetic: newer bandit versions print a progress bar
-    # to stdout even with `-f json`, which breaks `json.loads` in
-    # `_parse_bandit_json` and silently degrades every real finding to an
-    # empty, unexplained `passed=False` (pre-existing bug, fixed alongside
-    # tickets 0074-0077 since it blocked reading any signal from this gate).
+    # `-q` keeps stdout to the JSON report. Anything bandit prints ahead of it
+    # is tolerated by `_find_bandit_report`, and output with no report fails
+    # loud as a PARSE_ERROR (ticket 0072) rather than as an empty failure.
     bandit_cmd = [
         sys.executable, "-m", "bandit", "-r", ".",
         "-f", "json", "--severity-level", "medium", "-q",
@@ -592,7 +659,7 @@ def _security_gate_dir(directory: str, config: GateTimeoutConfig | None = None) 
     except subprocess.TimeoutExpired:
         return _timeout_error("security", timeout)
     errors = _parse_bandit_json(result.stdout, root)
-    append_tool_error_if_silent(errors, result.returncode, result.output, success_codes=(0, 1))
+    _append_bandit_tool_error(errors, result)
     return GateResult(
         gate="security",
         passed=result.returncode == 0 and not errors,

@@ -150,9 +150,10 @@ def append_tool_error_if_silent(
     when real findings were already parsed — so it is safe to call on every
     gate, including those that already pass.
 
-    ``success_codes`` lets a gate declare its own "ran fine" exits — e.g. bandit
-    uses ``(0, 1)`` (1 = findings present, surfaced separately), eslint/tsc/ruff
-    use ``(0,)`` (non-zero is either parseable findings or a tool fault).
+    ``success_codes`` lets a gate declare its own "ran fine" exits; eslint/tsc/ruff
+    use ``(0,)`` (non-zero is either parseable findings or a tool fault). Bandit
+    does not use this helper: its exit 1 with no parsed finding is itself a fault
+    (see ``gates.python._append_bandit_tool_error``).
     """
     if returncode not in success_codes and not errors:
         errors.append(GateError(

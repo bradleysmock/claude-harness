@@ -307,7 +307,7 @@ Ready to deliver ticket XXXX:
   append {"event":"delivered","number":XXXX,"sha":<squash sha>} to the harness-tickets ledger (pushed; idempotent)
   git worktree remove <worktree>
   git branch -D <branch>      (-D, not -d: a squash leaves the branch without merge ancestry)
-  git push origin --delete <branch>      (only if origin has nothing beyond the local tip; leased, else a warning)
+  delete <branch> on origin      (only if origin has nothing beyond the local tip; leased, else a warning)
 Proceed? (yes/no)
 ```
 
@@ -335,7 +335,7 @@ Runs **only when `--pr` was passed**, after the Step 3 confirmation and **before
    Classify the exit via the `gh_guard` create-and-classify rules: exit 0 → print the PR url; a TOCTOU duplicate (stderr matches `already exists`/`already has`) → fetch and print the existing url and continue; any other non-zero exit → **stop** with recovery instructions (the branch is already pushed). A PR-creation failure here is reported differently from the push failure in step 2.
 5. On **skip / existing / created**, continue to Step 4 (the local squash-merge).
 
-**What happens to the PR.** Delivery squashes locally, so GitHub never marks the PR merged. Step 4c deletes the pushed branch on `origin` (when it holds nothing beyond the delivered tip), and GitHub then shows the PR as **Closed**, not merged — the truthful end state, instead of a PR left open forever. A reviewer's fixups pushed to the branch are never lost: origin then has commits outside the local tip, so the branch and PR are kept and a warning names them.
+**What happens to the PR.** Delivery squashes locally, so GitHub never marks the PR merged. Step 4c deletes the pushed branch on `origin` (when it holds nothing beyond the delivered tip), and GitHub then shows the PR as **Closed**, not merged — the truthful end state, instead of a PR left open forever. A reviewer's fixups pushed to the branch are never lost: origin then has commits outside the local tip, so the branch (and with it the PR) is kept and a warning names the branch.
 
 ## Step 4 — Squash-merge: fold `→ done` + archive into one commit
 
@@ -393,7 +393,7 @@ Runs after the Step 4 commit (both SHAs captured) and **before Step 4c publish/c
 
 Reached when Step 4b passed, was skipped (no smoke test configured), or ran in `warn-only` mode. It is **not** run on an `auto-revert` failure (branch + worktree stay intact for rework). Run the `deliver-publish` CLI subcommand — encapsulated and unit-tested as `ticket.py::deliver_publish()`: it publishes first, and only on a successful push removes the worktree and deletes the branch (`-D`, not `-d`: a squash leaves the branch without merge ancestry). On a rejected push it raises and leaves both intact — stop and tell the lead to retry after rebasing.
 
-After the local cleanup it deletes the branch on `origin` too, but only when origin holds no commits outside the local tip being discarded; the delete is leased to the SHA it checked, so a branch pushed to meanwhile is kept. Every case that leaves the branch on origin (commits outside the local tip, a lease or push rejection, a guard veto, an unreadable `ls-remote`, no local branch) prints one `warning:` line on stderr with both SHAs and the manual `git push origin --delete <branch>` command — surface it to the lead. These warnings never fail the delivery: `main` is already published. No remote, or no such branch on origin, is silent.
+After the local cleanup it deletes the branch on `origin` too, but only when origin holds no commits outside the local tip being discarded; the delete is leased to the SHA it checked, so a branch pushed to meanwhile is kept. Every case that leaves the branch on origin (commits outside the local tip, a lease or push rejection, a guard veto, an unreadable `ls-remote`, no local branch) prints one `warning:` line on stderr naming the branch, the remote and local SHAs it knows, and the command to delete it by hand — surface it to the lead. These warnings never fail the delivery: `main` is already published. No remote, or no such branch on origin, is silent.
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" deliver-publish XXXX-<slug> <branch>
