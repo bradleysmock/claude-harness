@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": "completed",
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: done\nticket: 0034\ntitle: Requirements integrity review skill\nbranch: ticket/0034-requirements-integrity-review-skill\nupdated: 2026-07-06\n"
+ },
+ "issue": null,
+ "key": "c1ab4129ab3a4d4683aeef8c695a8c41",
+ "obsolete": [],
+ "pending": null
+}
