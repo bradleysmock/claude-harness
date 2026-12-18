@@ -1,0 +1,11 @@
+--- a/tests/test_0017_gate_runner_polyglot.py
++++ b/tests/test_0017_gate_runner_polyglot.py
+@@ -13,7 +13,7 @@
+ 
+ 
+ def _standards(tmp_path: Path, body: str) -> None:
+-    tickets = tmp_path / ".tickets"
++    tickets = tmp_path / ".weland"
+     tickets.mkdir(exist_ok=True)
+     (tickets / "_standards.md").write_text(body, encoding="utf-8")
+ 

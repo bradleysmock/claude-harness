@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#
+# Welandes Smiððan (`weland`) MCP server launcher, copied from code-harness.
+#
+# Vendors the server's only third-party dependency (`mcp`) into a plugin-local
+# virtualenv so the harness works out of the box without a system-wide install
+# or an externally-managed-environment override. On first launch it creates
+# <plugin-root>/.venv and installs requirements.txt; subsequent launches just
+# verify the interpreter and exec the server.
+#
+# IMPORTANT: stdout is the MCP stdio protocol channel. Every diagnostic and all
+# pip output is routed to stderr so the JSON-RPC stream is never corrupted.
+#
+# Override the bootstrap interpreter with WELAND_PYTHON if `python3` on PATH is
+# not the one you want building the venv.
+
+set -euo pipefail
+
+# Resolve the plugin root: this script lives at <root>/bin/weland-server.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+VENV="$ROOT/.venv"
+PY="$VENV/bin/python"
+BOOTSTRAP_PY="${WELAND_PYTHON:-python3}"
+
+log() { printf 'weland-server: %s\n' "$1" >&2; }
+
+# (Re)bootstrap when the venv interpreter is missing or the import lib/server.py
+# needs won't resolve (e.g. a half-built venv, requirements changed since last
+# run, or a venv left on mcp 2.x, which renamed FastMCP and dropped this
+# submodule). The probe deliberately mirrors lib/server.py's own import line — that
+# line is the source of truth, so change both together. A bare `import mcp`
+# still succeeds under 2.x, which is why it never triggered the repair.
+if [ ! -x "$PY" ] || ! "$PY" -c 'from mcp.server.fastmcp import FastMCP' >/dev/null 2>&1; then
+  log "bootstrapping virtualenv at $VENV (first launch may take ~30s)"
+  if ! command -v "$BOOTSTRAP_PY" >/dev/null 2>&1; then
+    log "ERROR: '$BOOTSTRAP_PY' not found on PATH; set WELAND_PYTHON to a python3"
+    exit 1
+  fi
+  [ -x "$PY" ] || "$BOOTSTRAP_PY" -m venv "$VENV" 1>&2
+  "$PY" -m pip install --upgrade pip 1>&2
+  "$PY" -m pip install -r "$ROOT/requirements.txt" 1>&2
+  log "bootstrap complete"
+fi
+
+# pytest-xdist (ticket 0095) arrived after many venvs were built, and the probe
+# above checks only the server's own import. Install it here, bounded and
+# non-fatal: an offline machine must still launch promptly, and a missing
+# xdist is reported by the gates only to projects that set `test_workers`.
+if ! "$PY" -c 'import xdist' >/dev/null 2>&1; then
+  if ! "$PY" -m pip install --retries 0 --timeout 10 'pytest-xdist>=3.5' 1>&2; then
+    log "warning: could not install pytest-xdist; projects that set test_workers will get a CONFIG_ERROR until it is installed"
+  fi
+fi
+
+exec "$PY" "$ROOT/lib/server.py" "$@"

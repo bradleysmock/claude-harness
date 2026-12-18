@@ -1,0 +1,24 @@
+--- a/gates/_baseline.py
++++ b/gates/_baseline.py
+@@ -2,7 +2,7 @@
+ 
+ Ticket 0041 built full-suite + merge-base baseline-delta for the TypeScript test
+ gate: run the whole suite, subtract the set of tests already failing at the merge
+-base (cached per merge-base SHA under ``.harness/test-baselines/``, computed once in a
++base (cached per merge-base SHA under ``.weland/test-baselines/``, computed once in a
+ throwaway detached worktree), and fail only on the remainder. This module extracts
+ that mechanism so Python, Go, Rust, and TypeScript all share one implementation; the
+ *only* language-specific input is a callback that runs a suite and reports its test
+@@ -25,10 +25,11 @@
+ from pathlib import Path
+ from typing import Callable, TypeVar
+ 
++from lib import weland_paths
+ from lib.models import GateError, GateResult
+ 
+ #: Where per-SHA baseline caches live, relative to the gate's config root.
+-BASELINE_SUBDIR = Path(".harness") / "test-baselines"
++BASELINE_SUBDIR = Path(weland_paths.TEST_BASELINES_DIR)
+ 
+ T = TypeVar("T")
+ 

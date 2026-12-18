@@ -1,0 +1,56 @@
+--- a/lib/worktrees.py
++++ b/lib/worktrees.py
+@@ -14,17 +14,17 @@
+ from dataclasses import dataclass
+ from pathlib import Path
+ 
+-from lib import settings
++from lib import settings, weland_paths
+ 
+ #: CLI exit code for "no worktree for that branch" — distinct from errors, so a
+ #: read path can fall back on a miss without swallowing a real failure.
+ EXIT_MISS = 3
+ 
+-DEFAULT_ROOT = ".worktrees"
+-FALLBACK_ROOT = ".harness-worktrees"
+-_HARNESS_PREFIXES = ("ticket/", "batch/")
++DEFAULT_ROOT = weland_paths.WORKTREE_ROOT
++FALLBACK_ROOT = weland_paths.WORKTREE_FALLBACK_ROOT
++_HARNESS_PREFIXES = weland_paths.WORKTREE_BRANCH_PREFIXES
+ _COMPONENT = re.compile(r"[A-Za-z0-9._-]+")
+-_RESERVED = {".git", ".tickets", ".harness"}
++_RESERVED = set(weland_paths.RESERVED_NAMES)
+ _JUNK = {".DS_Store", "Thumbs.db", "desktop.ini"}
+ 
+ 
+@@ -95,9 +95,9 @@
+ 
+ 
+ def dir_name(branch: str) -> str:
+-    """Directory name for a branch: `ticket/X` → `X`, `batch/X` → `batch-X`."""
+-    if branch.startswith("ticket/"):
+-        return branch.removeprefix("ticket/")
++    """Directory name for a branch: `weland/X` → `X`; any other `/` becomes `-`."""
++    if branch.startswith(weland_paths.WORKTREE_BRANCH_PREFIX):
++        return weland_paths.worktree_folder(branch)
+     return branch.replace("/", "-")
+ 
+ 
+@@ -151,7 +151,7 @@
+     if path.is_symlink() and not _inside(path.resolve(), project):
+         raise WorktreeError(
+             f"worktree root {name!r}: symlink {path} resolves outside the project; "
+-            "set [worktrees] dir in .harness.toml or remove the symlink"
++            "set [worktrees] dir in .weland/config.toml or remove the symlink"
+         )
+     if not path.exists():
+         return False
+@@ -210,7 +210,7 @@
+             return validate_root(project, candidate)
+     raise WorktreeError(
+         f"both {DEFAULT_ROOT!r} and {FALLBACK_ROOT!r} are already in use; "
+-        "set [worktrees] dir in .harness.toml"
++        "set [worktrees] dir in .weland/config.toml"
+     )
+ 
+ 

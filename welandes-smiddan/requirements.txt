@@ -1,0 +1,14 @@
+mcp>=1.0,<2.0
+# Gate tooling: the directory-mode Python gates run these via
+# `sys.executable -m <tool>`, so they live in the server's own venv.
+ruff>=0.5
+mypy>=1.10
+pytest>=8.0
+pytest-xdist>=3.5
+bandit>=1.7
+# Coverage thresholds (.weland/_thresholds.yaml) are YAML.
+PyYAML>=6.0
+types-PyYAML>=6.0
+tomli>=2.0; python_version < "3.11"
+# Test only: tests/test_sarif.py checks emitted SARIF with the ecosystem loader.
+sarif-tools>=1.0

@@ -1,0 +1,11 @@
+--- a/gates/typescript.py
++++ b/gates/typescript.py
+@@ -590,7 +590,7 @@
+ def _baseline(jest_root: Path, base: str = "main", timeout: int = 180) -> set[str] | None:
+     """Failing-test-ID set at the merge base with ``base``; None → run strict.
+ 
+-    Cached per merge-base SHA under ``jest_root/.harness/test-baselines/`` so the
++    Cached per merge-base SHA under ``jest_root/.weland/test-baselines/`` so the
+     expensive baseline run happens at most once per SHA across a repair loop
+     (NFR-1). Returns None — the "fall back to full-suite strictness" signal — when
+     git is absent, the merge base is unknown, the cache for the SHA is dirty

@@ -1,0 +1,8 @@
+--- a/gates/config.py
++++ b/gates/config.py
+@@ -1,4 +1,4 @@
+-"""Parse per-language gate-command overrides from ``.tickets/_standards.md``.
++"""Parse per-language gate-command overrides from ``.weland/_standards.md``.
+ 
+ ``_standards.md`` is **operator-trusted** — lead-authored, committed to git, and
+ behind repo access control. An override replaces a language's default gate command

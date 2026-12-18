@@ -1,0 +1,27 @@
+# Welandes Smiððan (ticket 0094). Marks the plugin as a Python stack for the
+# gates, and carries the mypy and bandit settings the copied modules need.
+[project]
+name = "welandes-smiddan"
+version = "0.1.0"
+# tools/drift.py reads copied.toml with tomllib (3.11+); the copied gates
+# themselves keep code-harness's 3.10 floor.
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+# Same layout as code-harness: `lib`, `gates` and `validators` are packages at
+# the plugin root, copied tests import sibling helpers from `tests/`, and
+# tests/test_drift.py imports `drift` from `tools/`.
+explicit_package_bases = true
+mypy_path = ".:tests:tools"
+
+# `sarif` is the third-party `sarif-tools` package tests/test_sarif.py imports to
+# cross-check emitted SARIF; it ships no type information.
+[[tool.mypy.overrides]]
+module = ["sarif"]
+ignore_missing_imports = true
+
+[tool.bandit]
+exclude_dirs = ["tests"]

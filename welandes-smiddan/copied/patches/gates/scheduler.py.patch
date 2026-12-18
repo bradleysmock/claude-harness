@@ -1,0 +1,11 @@
+--- a/gates/scheduler.py
++++ b/gates/scheduler.py
+@@ -200,7 +200,7 @@
+                 self._writer.write(gate, self._log_content(result))
+             except OSError:
+                 # Per-gate logs are advisory (FR-3): a filesystem fault writing one
+-                # (read-only worktree, full disk, a `.harness` path already a file)
++                # (read-only worktree, full disk, a `.weland` path already a file)
+                 # must never abort the gate run or discard sibling results. Degrade
+                 # silently, mirroring the coverage / dep-audit / SAST phases.
+                 pass

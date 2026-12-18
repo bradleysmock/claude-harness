@@ -1,0 +1,6 @@
+gate-findings.md
+gate-findings.json
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

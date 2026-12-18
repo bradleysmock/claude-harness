@@ -1,0 +1,35 @@
+--- a/tests/test_regression_baseline_multilang.py
++++ b/tests/test_regression_baseline_multilang.py
+@@ -126,7 +126,7 @@
+     p2 = bl.baseline_cache_path(tmp_path, "sha2")
+     assert p1 != p2
+     assert p1.name == "sha1.json"
+-    assert p1.parent == tmp_path / ".harness" / "test-baselines"
++    assert p1.parent == tmp_path / ".weland" / "test-baselines"
+ 
+ 
+ def test_failing_cache_roundtrip(tmp_path: Path) -> None:
+@@ -226,12 +226,12 @@
+     assert first == {"x.py::a", "y.py::b"}
+     assert second == first
+     assert calls["n"] == 1  # second call hit the cache
+-    assert (tmp_path / ".harness" / "test-baselines" / "deadbeef.json").exists()
++    assert (tmp_path / ".weland" / "test-baselines" / "deadbeef.json").exists()
+ 
+ 
+ def test_load_baseline_dirty_cache_falls_back(monkeypatch, tmp_path: Path) -> None:
+     _git_present(monkeypatch)
+-    cache = tmp_path / ".harness" / "test-baselines" / "beef.json"
++    cache = tmp_path / ".weland" / "test-baselines" / "beef.json"
+     cache.parent.mkdir(parents=True)
+     cache.write_text("{not valid json")
+ 
+@@ -254,7 +254,7 @@
+         read_cache=bl.read_failing_cache, write_cache=bl.write_failing_cache,
+     )
+     assert out is None
+-    assert not (tmp_path / ".harness" / "test-baselines" / "1234.json").exists()
++    assert not (tmp_path / ".weland" / "test-baselines" / "1234.json").exists()
+ 
+ 
+ def test_load_baseline_collection_variant(monkeypatch, tmp_path: Path) -> None:

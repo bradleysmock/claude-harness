@@ -1,0 +1,502 @@
+--- a/lib/server.py
++++ b/lib/server.py
+@@ -1,17 +1,15 @@
+ """
+-code-harness MCP server.
+-Provides mechanical tools — gates (text + directory mode), files, memory, DAG — for Claude.
+-No API key required. Claude Code is the orchestrator.
++Welandes Smiððan MCP server (``weland``), copied from code-harness (ticket 0094).
++Provides gates (directory mode, red check, text-mode repair), run artifacts,
++failure memory, context fetch and doctor. Every path comes from lib/weland_paths.py.
+ """
+ from __future__ import annotations
+ 
+-import hashlib
+ import json
+ import shutil
+ import subprocess
+ import sys
+ import tempfile
+-import types
+ from datetime import UTC, datetime
+ from pathlib import Path
+ from typing import Any
+@@ -25,8 +23,6 @@
+ 
+ import gates.python as python_gates
+ from gates import GateTimeoutConfig, run_suite_for, run_suite_on_dir
+-from gates.commit_lint import CommitLintConfig
+-from gates.commit_lint import run as run_commit_lint
+ from gates.config import (
+     ConfigError,
+     load_external_gates,
+@@ -35,20 +31,16 @@
+ )
+ from gates.doctor import DoctorError, format_report, run_doctor
+ from gates.red_gate import RedGateError, check_red, next_action
+-from lib import sarif_output
+-from lib.dag import DAGResolver
++from lib import sarif_output, weland_paths
+ from lib.memory import SQLiteFailureMemory
+ from lib.models import (
+     GateError,
+     GateResult,
+     LanguageResult,
+-    Spec,
+     StackName,
+-    Task,
+-    TaskSpec,
+ )
+ 
+-mcp = FastMCP("harness")
++mcp = FastMCP("weland")
+ 
+ #: Upper bound on the ``changed_files`` list gate_run_on_dir will scope with. A
+ #: larger diff degrades to "run all gates" (treated as None) so the
+@@ -60,24 +52,8 @@
+ 
+ # ── Helpers ───────────────────────────────────────────────────────────────────
+ 
+-def _harness_dir(project_root: str) -> Path:
+-    return Path(project_root) / ".harness"
+-
+-
+-def _sha256_file(path: Path) -> str | None:
+-    """Return the sha256 hexdigest of a file, or None if it cannot be read.
+-
+-    Used to fingerprint checkpointed spec/task sources so an edited spec
+-    invalidates its checkpoint entry (single small file — no perceptible latency).
+-    """
+-    try:
+-        return hashlib.sha256(path.read_bytes()).hexdigest()
+-    except OSError:
+-        return None
+-
+-
+ def _db_path(project_root: str) -> str:
+-    return str(_harness_dir(project_root) / "memory.db")
++    return str(weland_paths.under(project_root, weland_paths.MEMORY_DB))
+ 
+ 
+ def _memory(project_root: str) -> SQLiteFailureMemory:
+@@ -87,7 +63,7 @@
+ 
+ 
+ def _find_artifact(run_id: str, project_root: str) -> Path | None:
+-    results_dir = _harness_dir(project_root) / "results"
++    results_dir = weland_paths.under(project_root, weland_paths.RESULTS_DIR)
+     exact = results_dir / f"{run_id}.json"
+     if exact.exists():
+         return exact
+@@ -98,7 +74,7 @@
+ 
+ def _apply_patch(implementation: str, diff: str) -> tuple[str, str | None]:
+     """Apply a unified diff via `patch`. Returns (patched_text, error_or_None)."""
+-    tmpdir = Path(tempfile.mkdtemp(prefix="harness_patch_"))
++    tmpdir = Path(tempfile.mkdtemp(prefix=weland_paths.TEMP_PREFIX + "patch_"))
+     try:
+         target = tmpdir / "implementation"
+         target.write_text(implementation, encoding="utf-8")
+@@ -111,39 +87,6 @@
+         return target.read_text(encoding="utf-8"), None
+     finally:
+         shutil.rmtree(tmpdir, ignore_errors=True)
+-
+-
+-def _load_spec_module(path: Path) -> dict[str, Any]:
+-    """Exec a spec file with a fake harness module injected."""
+-    harness_mod = types.ModuleType("harness")
+-    harness_mod.Spec = Spec  # type: ignore[attr-defined]
+-    sys.modules["harness"] = harness_mod
+-    try:
+-        namespace: dict[str, Any] = {}
+-        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), namespace)
+-        spec = namespace.get("spec")
+-        if not isinstance(spec, Spec):
+-            raise ValueError("Spec file did not define a 'spec' variable of type Spec")
+-        return spec.to_dict()
+-    finally:
+-        sys.modules.pop("harness", None)
+-
+-
+-def _load_task_module(path: Path) -> Task:
+-    """Exec a task file with fake harness module injected."""
+-    harness_mod = types.ModuleType("harness")
+-    harness_mod.Task = Task  # type: ignore[attr-defined]
+-    harness_mod.TaskSpec = TaskSpec  # type: ignore[attr-defined]
+-    sys.modules["harness"] = harness_mod
+-    try:
+-        namespace: dict[str, Any] = {}
+-        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), namespace)
+-        task = namespace.get("task")
+-        if not isinstance(task, Task):
+-            raise ValueError("Task file did not define a 'task' variable of type Task")
+-        return task
+-    finally:
+-        sys.modules.pop("harness", None)
+ 
+ 
+ # Manifest files that mark each stack. Detection is manifest-only (FR-1): loose
+@@ -351,7 +294,7 @@
+     if python_gates.xdist_available():
+         return None
+     return ConfigError(
+-        f"test_workers = {config.test_workers!r} in {Path(directory) / '.harness.toml'} "
++        f"test_workers = {config.test_workers!r} in {weland_paths.under(directory, weland_paths.CONFIG_FILE)} "
+         "runs the Python test gate with pytest-xdist, which is not installed in the "
+         "gate interpreter. Fix: install pytest-xdist (the plugin's requirements.txt "
+         "lists it), or unset test_workers to run the tests serially."
+@@ -380,47 +323,6 @@
+ # ── Tools ─────────────────────────────────────────────────────────────────────
+ 
+ @mcp.tool()
+-def gate_run(implementation: str, tests: str, language: str, project_root: str) -> str:
+-    """
+-    Write implementation and tests to a temp directory and run the full gate suite.
+-    Returns JSON. On full pass: {"passed": true, "duration_ms": N}.
+-    On failure: the failing gate result with structured errors.
+-    Stops at first failure (fail-fast).
+-
+-    Each error has: message, file, line, column, code, severity.
+-    """
+-    try:
+-        config = GateTimeoutConfig.from_directory(Path(project_root))
+-        results = run_suite_for(language, implementation, tests, project_root, config=config)
+-        # Surface absent optional tools (ticket 0043): TOOL_SKIPPED warnings ride on
+-        # *passing* gates (e.g. go staticcheck, rust cargo-audit), so the all-pass
+-        # branch below would otherwise drop them and the fail-fast branch returns
+-        # only the failing gate — either way a skip would stay silent. Attach the
+-        # skip list to whichever payload is returned; keyed only when non-empty so
+-        # the no-skip response shape is byte-for-byte unchanged.
+-        skipped_tools = [
+-            e.message for r in results for e in r.errors if e.code == "TOOL_SKIPPED"
+-        ]
+-        if all(r.passed for r in results):
+-            payload: dict[str, Any] = {
+-                "passed": True,
+-                "duration_ms": sum(r.duration_ms for r in results),
+-            }
+-            if skipped_tools:
+-                payload["skipped_tools"] = skipped_tools
+-            return json.dumps(payload)
+-        failed = next(r for r in results if not r.passed)
+-        payload = failed.to_dict()
+-        if skipped_tools:
+-            payload["skipped_tools"] = skipped_tools
+-        return json.dumps(payload, indent=2)
+-    except ValueError as e:
+-        return json.dumps({"error": str(e)})
+-    except Exception as e:
+-        return json.dumps({"error": f"Gate execution failed: {e}"})
+-
+-
+-@mcp.tool()
+ def gate_run_on_dir(
+     directory: str,
+     language: str,
+@@ -428,15 +330,18 @@
+     fail_fast: bool = True,
+     changed_files: list[str] | None = None,
+     emit_sarif: bool = False,
++    run_dir: str | None = None,
+ ) -> str:
+     """
+     Run gates against a project directory (worktree or project root).
+     language: "auto" to detect from marker files, or "python"/"typescript"/"go"/"rust".
+     fail_fast=True (default): stop at first failure — use during /build repair loop.
+     fail_fast=False: run all gates regardless — use for /gate to write gate-findings.md.
+-    emit_sarif=True: after a full run, also write `.harness/results.sarif` (SARIF
++    emit_sarif=True: after a full run, also write `.weland/results.sarif` (SARIF
+     2.1.0) anchored on `directory`. A write failure is non-fatal and surfaces as
+     `sarif_write_failed: true` in the JSON. Only meaningful with fail_fast=False.
++    run_dir (Weland): directory where the coverage gate writes gate-findings.json
++    and gate-findings.md; None (the default) writes neither.
+ 
+     changed_files (ticket 0030): optional list of changed relative paths (e.g. from
+     `git diff --name-only HEAD`). When provided, a gate whose file-scope patterns
+@@ -456,15 +361,12 @@
+         if changed_files is not None and len(changed_files) > MAX_CHANGED_FILES:
+             changed_files = None
+         config = GateTimeoutConfig.from_directory(Path(directory))
+-        # The coverage gate reads its thresholds from `.tickets/_thresholds.yaml`
+-        # and writes its `gate-findings.json` sidecar into the active ticket's directory.
+-        # Both must resolve against the *directory being gated* (the worktree/branch),
+-        # NOT `project_root` (the main repo) — otherwise the sidecar the gate writes
+-        # and the branch copy the `/deliver` preflight reads would never coincide.
++        # The coverage gate reads its thresholds from `.weland/_thresholds.yaml`
++        # in the *directory being gated*, and writes its sidecar only into `run_dir`.
+         # The same `_standards.md` also carries the operator's [gates] command
+         # overrides. A malformed override block fails closed (CONFIG_ERROR) — it
+         # must never silently fall back to the default commands.
+-        standards_path = str(Path(directory) / ".tickets" / "_standards.md")
++        standards_path = str(weland_paths.under(directory, weland_paths.STANDARDS_FILE))
+         try:
+             overrides_map = load_gate_overrides(standards_path)
+             # parallel_gate_limit caps concurrent gates (ticket 0036). None => no
+@@ -493,7 +395,7 @@
+             stacks = [StackName(language)]
+         missing = _missing_xdist(config, stacks, overrides_map, directory)
+         if missing is not None:
+-            return _config_error_payload(missing, str(Path(directory) / ".harness.toml"))
++            return _config_error_payload(missing, str(weland_paths.under(directory, weland_paths.CONFIG_FILE)))
+         # Gate every detected stack; a polyglot worktree must not pass by
+         # gating only one language (FR-2/FR-4). A single explicit language keeps
+         # the original response shape for back-compat with /build (FR-8).
+@@ -520,6 +422,8 @@
+                 kwargs["max_workers"] = parallel_limit
+             if external_gates:
+                 kwargs["external_gates"] = external_gates
++            if run_dir is not None:
++                kwargs["run_dir"] = run_dir
+             results = run_suite_on_dir(stack, directory, **kwargs)
+             lang_results.append(LanguageResult(stack, results))
+             if fail_fast and not all(r.passed for r in results):
+@@ -549,7 +453,7 @@
+ 
+         # Opt-in SARIF emission (FR-2 + FR-10). Two independent triggers: the
+         # explicit `emit_sarif` argument (the /gate --sarif flag), OR a
+-        # `sarif_output: true` line in the harness-root `.tickets/_standards.md`
++        # `sarif_output: true` line in the project-root `.weland/_standards.md`
+         # (read from `project_root`, never the scanned `directory` -- a worktree's
+         # own _standards.md has no authority to enable emission). The SARIF file is
+         # anchored on the gated `directory` (like the coverage sidecar) and covers
+@@ -559,7 +463,7 @@
+         sarif_write_failed = False
+         if emit_sarif or sarif_output.sarif_optin_enabled(project_root):
+             all_results = [r for lr in lang_results for r in lr.results]
+-            out_path = Path(directory) / ".harness" / "results.sarif"
++            out_path = weland_paths.under(directory, weland_paths.SARIF_FILE)
+             doc = sarif_output.build_sarif(all_results, directory)
+             sarif_write_failed = not sarif_output.write_sarif(doc, out_path)
+ 
+@@ -674,59 +578,6 @@
+ 
+ 
+ @mcp.tool()
+-def commit_lint(branch: str, project_root: str, require_scope: bool = False) -> str:
+-    """
+-    Lint every commit on `branch` that is not reachable from the base branch
+-    (default `main`) against the conventional-commit format `type(scope): subject`.
+-
+-    require_scope=True additionally fails commits that omit the `(scope)`.
+-    Allowed types and require_scope may be overridden by a `## Commit Lint` block
+-    in `.tickets/_standards.md`.
+-
+-    Returns JSON: the GateResult — {"gate": "commit_lint", "passed": bool,
+-    "errors": [{message, file, line, column, code, severity}], "duration_ms": N}.
+-    Each failing commit is one error whose `file` is the 7-char SHA and whose
+-    `message` is "<short-sha>: <subject>". Fails closed (passed=false) on an
+-    invalid branch name, an unresolved base branch, or a git error.
+-    """
+-    try:
+-        result = run_commit_lint(branch, project_root, CommitLintConfig(require_scope=require_scope))
+-        return json.dumps(result.to_dict(), indent=2)
+-    except FileNotFoundError:
+-        return json.dumps({"error": "git executable not found on PATH"})
+-    except (OSError, ValueError, subprocess.SubprocessError) as e:
+-        # subprocess.SubprocessError (incl. TimeoutExpired) is not an OSError —
+-        # catch it explicitly so a git hang can't surface as an unhandled crash.
+-        return json.dumps({"error": f"commit_lint failed: {type(e).__name__}"})
+-
+-
+-@mcp.tool()
+-def spec_load(spec_id: str, project_root: str) -> str:
+-    """
+-    Load a spec from .harness/specs/<spec_id>.py and return it as JSON.
+-
+-    Spec files define: id, description, constraints, acceptance_criteria,
+-    target_file, reference_files, language.
+-    """
+-    spec_file = _harness_dir(project_root) / "specs" / f"{spec_id}.py"
+-    if not spec_file.exists():
+-        return json.dumps({"error": f"Spec not found: {spec_file}"})
+-    try:
+-        spec_dict = _load_spec_module(spec_file)
+-        # Back-compat: also check metadata for target_file / reference_files
+-        meta = spec_dict.get("metadata", {})
+-        if not spec_dict.get("target_file") and meta.get("target_file"):
+-            spec_dict["target_file"] = meta["target_file"]
+-        if not spec_dict.get("reference_files") and meta.get("reference_files"):
+-            spec_dict["reference_files"] = meta["reference_files"]
+-        if not spec_dict.get("language") and meta.get("language"):
+-            spec_dict["language"] = meta["language"]
+-        return json.dumps(spec_dict, indent=2)
+-    except Exception as e:
+-        return json.dumps({"error": f"Failed to load spec: {e}"})
+-
+-
+-@mcp.tool()
+ def context_fetch(reference_files: list[str], target_file: str, project_root: str) -> str:
+     """
+     Read reference_files and the directory listing adjacent to target_file.
+@@ -771,7 +622,7 @@
+     notes: str = "",
+ ) -> str:
+     """
+-    CRUD for run artifacts in .harness/results/.
++    CRUD for run artifacts in .weland/results/.
+ 
+     action="save": persist a run. Required: spec_id, implementation, tests, outcome, attempts, gate_results. Returns run_id.
+     action="load": read artifact by run_id. Returns full artifact JSON.
+@@ -782,7 +633,7 @@
+     if action == "save":
+         ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+         new_run_id = f"{spec_id}-{ts}"
+-        results_dir = _harness_dir(project_root) / "results"
++        results_dir = weland_paths.under(project_root, weland_paths.RESULTS_DIR)
+         results_dir.mkdir(parents=True, exist_ok=True)
+         data: dict[str, Any] = {
+             "run_id": new_run_id,
+@@ -798,7 +649,7 @@
+         (results_dir / f"{new_run_id}.json").write_text(json.dumps(data, indent=2))
+         return new_run_id
+     if action == "load":
+-        results_dir = _harness_dir(project_root) / "results"
++        results_dir = weland_paths.under(project_root, weland_paths.RESULTS_DIR)
+         exact = results_dir / f"{run_id}.json"
+         if exact.exists():
+             return exact.read_text()
+@@ -906,143 +757,6 @@
+ 
+ 
+ @mcp.tool()
+-def dag_load(task_id: str, project_root: str) -> str:
+-    """
+-    Load a task DAG from .harness/tasks/<task_id>.py, validate it (no cycles,
+-    all deps exist), and return execution layers as JSON.
+-
+-    Returns: {"task_id": str, "description": str, "layers": [[spec_id, ...], ...]}
+-    Each layer is a list of spec IDs that can be worked after all previous layers pass.
+-    """
+-    task_file = _harness_dir(project_root) / "tasks" / f"{task_id}.py"
+-    if not task_file.exists():
+-        return json.dumps({"error": f"Task not found: {task_file}"})
+-    try:
+-        task = _load_task_module(task_file)
+-        resolver = DAGResolver()
+-        resolver.validate(task)
+-        layers = resolver.execution_layers(task)
+-        return json.dumps({
+-            "task_id": task.id,
+-            "description": task.description,
+-            "layers": layers,
+-        }, indent=2)
+-    except Exception as e:
+-        return json.dumps({"error": str(e)})
+-
+-
+-@mcp.tool()
+-def checkpoint(
+-    action: str,
+-    task_id: str,
+-    project_root: str,
+-    completed: list[str] | None = None,
+-) -> str:
+-    """
+-    Task resume checkpoints.
+-
+-    action="read": return the still-valid completed spec IDs for a task. Each recorded
+-        entry is kept only when the fingerprint of its spec source file (and of the task
+-        file) still matches what was stored at write time; entries whose source changed
+-        are dropped from "completed" and reported under "invalidated" so the build flow
+-        can re-run them. Legacy checkpoints written without hashes are treated as fully
+-        invalidated (never silently skipped). Returns
+-        {"task_id": ..., "completed": [...], "invalidated": [...]}.
+-    action="write": save completed spec IDs together with a content fingerprint (sha256)
+-        of each spec source file and of the task file. Required: completed list. Returns
+-        "checkpoint saved".
+-    """
+-    harness = _harness_dir(project_root)
+-    checkpoint_dir = harness / "checkpoints"
+-    checkpoint_file = checkpoint_dir / f"{task_id}.json"
+-
+-    def _spec_hash(spec_id: str) -> str | None:
+-        return _sha256_file(harness / "specs" / f"{spec_id}.py")
+-
+-    current_task_hash = _sha256_file(harness / "tasks" / f"{task_id}.py")
+-
+-    if action == "read":
+-        if not checkpoint_file.exists():
+-            return json.dumps({"task_id": task_id, "completed": [], "invalidated": []})
+-        try:
+-            data = json.loads(checkpoint_file.read_text())
+-        except (OSError, ValueError):
+-            return json.dumps({"task_id": task_id, "completed": [], "invalidated": []})
+-        recorded = data.get("completed") or []
+-        hashes = data.get("hashes")
+-        if not isinstance(hashes, dict):
+-            # Legacy checkpoint (pre-hash): freshness cannot be verified — fail toward
+-            # re-verification by invalidating every recorded entry.
+-            return json.dumps(
+-                {"task_id": task_id, "completed": [], "invalidated": list(recorded)}
+-            )
+-        task_changed = data.get("task_hash") != current_task_hash
+-        still_valid: list[str] = []
+-        invalidated: list[str] = []
+-        for spec_id in recorded:
+-            stored = hashes.get(spec_id)
+-            if not task_changed and stored is not None and stored == _spec_hash(spec_id):
+-                still_valid.append(spec_id)
+-            else:
+-                invalidated.append(spec_id)
+-        return json.dumps(
+-            {"task_id": task_id, "completed": still_valid, "invalidated": invalidated}
+-        )
+-    if action == "write":
+-        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+-        completed_list = completed or []
+-        hashes = {
+-            spec_id: h
+-            for spec_id in completed_list
+-            if (h := _spec_hash(spec_id)) is not None
+-        }
+-        data = {
+-            "task_id": task_id,
+-            "completed": completed_list,
+-            "hashes": hashes,
+-            "task_hash": current_task_hash,
+-            "updated": datetime.now(UTC).isoformat(),
+-        }
+-        checkpoint_file.write_text(json.dumps(data, indent=2))
+-        return "checkpoint saved"
+-    return json.dumps({"error": f"Unknown action: {action}. Use read|write."})
+-
+-
+-@mcp.tool()
+-def harness_status(project_root: str) -> str:
+-    """
+-    List recent harness runs from .harness/results/, newest first.
+-    Shows spec_id, outcome, timestamp, and first failing gate (if escalated).
+-    """
+-    results_dir = _harness_dir(project_root) / "results"
+-    if not results_dir.exists():
+-        return "No results yet. Run /write-spec <description> to start."
+-
+-    files = sorted(results_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+-    if not files:
+-        return "No results yet."
+-
+-    lines = []
+-    for f in files[:20]:
+-        try:
+-            data: dict[str, Any] = json.loads(f.read_text())
+-            outcome = data.get("outcome", "?")
+-            spec_id = data.get("spec_id", "?")
+-            ts = data.get("timestamp", "?")[:19].replace("T", " ")
+-            failed_gate = ""
+-            for gr in data.get("gate_results", []):
+-                if not gr.get("passed"):
+-                    failed_gate = f" [failed: {gr['gate']}]"
+-                    break
+-            symbol = "✓" if outcome == "passed" else "⚠"
+-            lines.append(f"{symbol} {spec_id}  {outcome}{failed_gate}  {ts}")
+-        except Exception:
+-            lines.append(f"? {f.name} [unreadable]")
+-
+-    return "\n".join(lines)
+-
+-
+-@mcp.tool()
+ def doctor(project_root: str = "") -> str:
+     """
+     Diagnose gate-tool readiness for a project (ticket 0022).

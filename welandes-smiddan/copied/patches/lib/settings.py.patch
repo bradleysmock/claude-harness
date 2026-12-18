@@ -1,0 +1,83 @@
+--- a/lib/settings.py
++++ b/lib/settings.py
+@@ -1,6 +1,6 @@
+-"""Typed access to project settings in `.harness.toml` (ticket 0086).
+-
+-`.harness.toml` is committed and team-visible; `.harness/local.toml` is a
++"""Typed access to project settings in `.weland/config.toml` (ticket 0086).
++
++`.weland/config.toml` is committed and team-visible; `.weland/local.toml` is a
+ per-clone override that wins per key. Both are read from the directory the
+ caller names — callers pass the main checkout's project dir so a worktree sees
+ the same settings as the main checkout. Stdlib only (plus the `tomli` backport).
+@@ -16,13 +16,15 @@
+ from pathlib import Path
+ from typing import Any
+ 
++from lib import weland_paths
++
+ if sys.version_info >= (3, 11):
+     import tomllib
+ else:
+     import tomli as tomllib
+ 
+-SETTINGS_FILE = ".harness.toml"
+-LOCAL_SETTINGS_FILE = ".harness/local.toml"
++SETTINGS_FILE = weland_paths.CONFIG_FILE
++LOCAL_SETTINGS_FILE = weland_paths.LOCAL_CONFIG_FILE
+ 
+ _TABLE_HEADER = re.compile(r"^\s*\[")
+ _WORKTREES_HEADER = re.compile(r"^\s*\[\s*worktrees\s*\]\s*(#.*)?$")
+@@ -38,7 +40,7 @@
+ 
+ @dataclass(frozen=True)
+ class TicketSettings:
+-    """`[tickets]` from the committed `.harness.toml`."""
++    """`[tickets]` from the committed `.weland/config.toml`."""
+ 
+     storage: str = "committed"
+     epoch: str | None = None
+@@ -122,7 +124,7 @@
+ 
+ 
+ def load_review_max_rounds(project_dir: Path) -> int:
+-    """`[review] max_rounds` from the committed `.harness.toml` (ticket 0091).
++    """`[review] max_rounds` from the committed `.weland/config.toml` (ticket 0091).
+ 
+     The per-clone override is deliberately not consulted: the cap is a team
+     contract. Anything unknown or invalid raises."""
+@@ -154,7 +156,7 @@
+ 
+ 
+ def write_worktree_dir(project_dir: Path, value: str) -> bool:
+-    """Persist `[worktrees] dir` in `.harness.toml`; False when already set to `value`.
++    """Persist `[worktrees] dir` in `.weland/config.toml`; False when already set to `value`.
+ 
+     An existing `[worktrees]` table is replaced, everything else is preserved.
+     The candidate file is parsed before anything is written, and the write is
+@@ -216,7 +218,7 @@
+ 
+ 
+ def load_standards_entries(project_dir: Path) -> list[StandardsEntry]:
+-    """`[[standards]]` from the committed `.harness.toml`, sorted by path.
++    """`[[standards]]` from the committed `.weland/config.toml`, sorted by path.
+ 
+     The per-clone override is deliberately not consulted: standards are a team
+     contract."""
+@@ -249,14 +251,14 @@
+ 
+ 
+ def add_standards_entry(project_dir: Path, entry: StandardsEntry) -> bool:
+-    """Append `entry` to `.harness.toml`; False when it is already there.
++    """Append `entry` to `.weland/config.toml`; False when it is already there.
+ 
+     A different mapping for the same path is an error rather than an edit."""
+     current = {item.path: item for item in load_standards_entries(project_dir)}
+     if entry.path in current:
+         if current[entry.path] == entry:
+             return False
+-        raise SettingsError(f"[[standards]] already maps {entry.path!r}; edit .harness.toml by hand")
++        raise SettingsError(f"[[standards]] already maps {entry.path!r}; edit .weland/config.toml by hand")
+     path = project_dir / SETTINGS_FILE
+     text = _read(path)
+     if text and not text.endswith("\n"):

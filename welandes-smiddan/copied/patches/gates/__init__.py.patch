@@ -1,0 +1,105 @@
+--- a/gates/__init__.py
++++ b/gates/__init__.py
+@@ -11,6 +11,7 @@
+ 
+ if TYPE_CHECKING:
+     from gates.external import ExternalGateSpec
++from lib import weland_paths
+ from lib.models import GateError, GateResult
+ 
+ # tomllib is stdlib on Python >= 3.11; tomli is the 3.10 backport. A
+@@ -36,7 +37,7 @@
+ }
+ 
+ 
+-#: ``test_workers`` from ``.harness.toml``: a pytest-xdist worker count,
++#: ``test_workers`` from ``.weland/config.toml``: a pytest-xdist worker count,
+ #: ``"auto"``, or ``None`` (serial).
+ TestWorkers = int | Literal["auto"] | None
+ 
+@@ -58,7 +59,7 @@
+ 
+ @dataclass(frozen=True)
+ class GateTimeoutConfig:
+-    """Gate run settings loaded from ``.harness.toml``: per-gate and global
++    """Gate run settings loaded from ``.weland/config.toml``: per-gate and global
+     wall-clock ceilings, and ``test_workers`` (ticket 0095), the pytest-xdist
+     worker count for the directory-mode Python test gate (``None`` = serial).
+ 
+@@ -87,7 +88,7 @@
+ 
+     @classmethod
+     def load(cls, path: Path) -> GateTimeoutConfig:
+-        """Parse the ``.harness.toml`` at ``path`` into a config.
++        """Parse the ``.weland/config.toml`` at ``path`` into a config.
+ 
+         Unknown keys are ignored. Float values are truncated to int. A
+         non-positive or non-numeric timeout raises ``ValueError``. Malformed TOML
+@@ -121,8 +122,8 @@
+ 
+     @classmethod
+     def from_directory(cls, directory: Path) -> GateTimeoutConfig | None:
+-        """Load ``<directory>/.harness.toml``; return ``None`` when it is absent."""
+-        path = directory / ".harness.toml"
++        """Load ``<directory>/.weland/config.toml``; return ``None`` when it is absent."""
++        path = directory / weland_paths.CONFIG_FILE
+         if not path.exists():
+             return None
+         return cls.load(path)
+@@ -357,7 +358,7 @@
+       caps in-flight gates at that value.
+ 
+     Logs (``log_dir``): when unset, per-gate logs are written under
+-    ``<directory>/.harness/gate-logs/<log_namespace>/`` (FR-3). The
++    ``<directory>/.weland/gate-logs/<log_namespace>/`` (FR-3). The
+     ``<log_namespace>`` (the language) keeps a polyglot run's same-named gates —
+     e.g. python and typescript ``test`` — in separate files (NFR-2).
+     """
+@@ -377,7 +378,7 @@
+         # Auto: concurrent for non-fail-fast (/gate), sequential for fail-fast (/build).
+         effective_workers = None if not fail_fast else 1
+     if log_dir is None:
+-        log_dir = Path(directory) / ".harness" / "gate-logs" / log_namespace
++        log_dir = weland_paths.under(directory, weland_paths.GATE_LOGS_DIR) / log_namespace
+ 
+     order = [name for name, _ in gate_defs]
+     scheduler = GateScheduler(
+@@ -421,6 +422,7 @@
+     directory: str,
+     standards_path: str | None,
+     base_ref: str,
++    run_dir: str | Path | None = None,
+ ) -> None:
+     """Append one coverage GateResult after the language gates, when applicable.
+ 
+@@ -436,7 +438,7 @@
+         return
+     from gates.coverage import run_coverage_gate
+     try:
+-        results.append(run_coverage_gate(directory, language, standards_path, base_ref))
++        results.append(run_coverage_gate(directory, language, standards_path, base_ref, run_dir=run_dir))
+     except (OSError, ValueError, RuntimeError) as exc:
+         results.append(GateResult(
+             gate="coverage", passed=True,
+@@ -545,8 +547,12 @@
+     max_workers: int | None | object = _WORKERS_UNSET,
+     log_dir: Path | None = None,
+     external_gates: "list[ExternalGateSpec] | None" = None,
++    run_dir: str | Path | None = None,
+ ) -> list[GateResult]:
+     """Directory mode: language gates, then coverage and dep-audit phases.
++
++    ``run_dir`` (Weland) is where the coverage gate writes its
++    ``gate-findings.json`` and ``gate-findings.md``; ``None`` writes neither.
+ 
+     After the language-specific phases pass, a coverage gate is appended when
+     ``standards_path`` is provided (see :func:`_append_coverage_gate`), followed by
+@@ -580,7 +586,7 @@
+     if fail_fast and not all(r.passed for r in results):
+         return results
+     # Coverage runs after the language/test gates pass (FR-1), before dep-audit.
+-    _append_coverage_gate(results, language, directory, standards_path, base_ref)
++    _append_coverage_gate(results, language, directory, standards_path, base_ref, run_dir)
+     from gates.dep_audit import dep_audit_enabled
+     if dep_audit_enabled(directory):
+         results.append(_dep_audit_model_result(directory))

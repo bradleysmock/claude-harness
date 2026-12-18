@@ -1,0 +1,101 @@
+--- a/tests/test_sarif.py
++++ b/tests/test_sarif.py
+@@ -145,7 +145,7 @@
+ 
+ def test_write_sarif_atomic_via_tempfile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+     # FR-9 ok: temp file lives in out_path.parent and the file lands atomically.
+-    out = tmp_path / ".harness" / "results.sarif"
++    out = tmp_path / ".weland" / "results.sarif"
+     seen: dict[str, str] = {}
+     real_mkstemp = __import__("tempfile").mkstemp
+ 
+@@ -162,7 +162,7 @@
+ 
+ def test_write_sarif_returns_false_on_exdev(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+     # FR-9 xdev: os.replace raising EXDEV -> return False, no raise, no partial file.
+-    out = tmp_path / ".harness" / "results.sarif"
++    out = tmp_path / ".weland" / "results.sarif"
+ 
+     def boom(src: object, dst: object) -> None:
+         raise OSError(errno.EXDEV, "cross-device")
+@@ -177,7 +177,7 @@
+ 
+ def test_write_sarif_creates_missing_parent(tmp_path: Path) -> None:
+     # FR-9 mkdir: parent directory is created before the temp file.
+-    out = tmp_path / "deep" / "nested" / ".harness" / "results.sarif"
++    out = tmp_path / "deep" / "nested" / ".weland" / "results.sarif"
+     doc = build_sarif([GateResult("ruff", False, [_err()], 1)], "/repo")
+     assert write_sarif(doc, out) is True
+     assert out.exists()
+@@ -200,14 +200,14 @@
+         server.gate_run_on_dir(str(tmp_path), "python", str(tmp_path), fail_fast=False)
+     )
+     assert "sarif_write_failed" not in out
+-    assert not (tmp_path / ".harness" / "results.sarif").exists()
++    assert not (tmp_path / ".weland" / "results.sarif").exists()
+ 
+ 
+ def test_emit_sarif_true_writes_valid_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+-    # FR-10: emit_sarif=True writes .harness/results.sarif with valid content.
++    # FR-10: emit_sarif=True writes .weland/results.sarif with valid content.
+     monkeypatch.setattr(server, "run_suite_on_dir", _fake_suite_with_findings)
+     server.gate_run_on_dir(str(tmp_path), "python", str(tmp_path), fail_fast=False, emit_sarif=True)
+-    sarif_path = tmp_path / ".harness" / "results.sarif"
++    sarif_path = tmp_path / ".weland" / "results.sarif"
+     assert sarif_path.exists()
+     doc = json.loads(sarif_path.read_text())
+     assert doc["version"] == "2.1.0"
+@@ -233,7 +233,7 @@
+         lambda stack, directory, **kw: [GateResult("ruff", True, [], 1)],
+     )
+     server.gate_run_on_dir(str(tmp_path), "python", str(tmp_path), fail_fast=False, emit_sarif=True)
+-    doc = json.loads((tmp_path / ".harness" / "results.sarif").read_text())
++    doc = json.loads((tmp_path / ".weland" / "results.sarif").read_text())
+     assert doc["runs"] == []
+ 
+ 
+@@ -241,7 +241,7 @@
+ 
+ 
+ def _write_standards(root: Path, body: str) -> None:
+-    tickets = root / ".tickets"
++    tickets = root / ".weland"
+     tickets.mkdir(parents=True, exist_ok=True)
+     (tickets / "_standards.md").write_text(body, encoding="utf-8")
+ 
+@@ -269,7 +269,7 @@
+ 
+ 
+ def test_optin_scope_worktree_standards_has_no_authority(tmp_path: Path) -> None:
+-    # FR-2 scope: only <project_root>/.tickets/_standards.md is authoritative.
++    # FR-2 scope: only <project_root>/.weland/_standards.md is authoritative.
+     project_root = tmp_path / "harness"
+     worktree = tmp_path / "worktree"
+     project_root.mkdir()
+@@ -291,7 +291,7 @@
+     worktree.mkdir()
+     _write_standards(project_root, "sarif_output: true\n")
+     server.gate_run_on_dir(str(worktree), "python", str(project_root), fail_fast=False)
+-    assert (worktree / ".harness" / "results.sarif").exists()
++    assert (worktree / ".weland" / "results.sarif").exists()
+ 
+ 
+ def test_worktree_optin_does_not_emit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@@ -303,7 +303,7 @@
+     worktree.mkdir()
+     _write_standards(worktree, "sarif_output: true\n")  # no authority
+     server.gate_run_on_dir(str(worktree), "python", str(project_root), fail_fast=False)
+-    assert not (worktree / ".harness" / "results.sarif").exists()
++    assert not (worktree / ".weland" / "results.sarif").exists()
+ 
+ 
+ def test_ac5_sarif_tools_can_ingest_output(tmp_path: Path) -> None:
+@@ -319,7 +319,7 @@
+         [GateResult("ruff", False, [GateError("boom", "a.py", 7, 1, "E501", "error")], 1)],
+         str(tmp_path),
+     )
+-    out = tmp_path / ".harness" / "results.sarif"
++    out = tmp_path / ".weland" / "results.sarif"
+     assert write_sarif(doc, out) is True
+ 
+     records = loader.load_sarif_file(str(out)).get_records()

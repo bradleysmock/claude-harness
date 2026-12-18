@@ -1,0 +1,38 @@
+--- a/tests/test_0036_parallel_gate.py
++++ b/tests/test_0036_parallel_gate.py
+@@ -394,7 +394,7 @@
+ 
+ def test_python_runner_writes_per_gate_logs_by_default(monkeypatch, tmp_path: Path):
+     # M1 / FR-3: a directory-mode run writes a per-gate log under
+-    # <dir>/.harness/gate-logs/<language>/ without the caller supplying a log_dir.
++    # <dir>/.weland/gate-logs/<language>/ without the caller supplying a log_dir.
+     from gates import python as pymod
+ 
+     for attr, name in [
+@@ -404,7 +404,7 @@
+         monkeypatch.setattr(pymod, attr, lambda d, c, name=name: _ok(name))
+ 
+     pymod.run_python_suite_on_dir(str(tmp_path), fail_fast=False)
+-    log_dir = tmp_path / ".harness" / "gate-logs" / "python"
++    log_dir = tmp_path / ".weland" / "gate-logs" / "python"
+     assert (log_dir / "lint.log").exists()
+     assert (log_dir / "type_check.log").exists()
+     assert (log_dir / "security.log").exists()
+@@ -439,7 +439,7 @@
+ def test_server_forwards_parallel_limit_when_set(monkeypatch, tmp_path: Path):
+     from lib import server
+ 
+-    tickets = tmp_path / ".tickets"
++    tickets = tmp_path / ".weland"
+     tickets.mkdir()
+     (tickets / "_standards.md").write_text("```gates\nparallel_gate_limit = 3\n```\n")
+ 
+@@ -457,7 +457,7 @@
+ def test_server_omits_parallel_limit_when_absent(monkeypatch, tmp_path: Path):
+     from lib import server
+ 
+-    (tmp_path / ".tickets").mkdir()
++    (tmp_path / ".weland").mkdir()
+     # No _standards.md -> no parallel_gate_limit -> max_workers must NOT be passed
+     # (keeps sequential default and existing fakes working).
+     captured: dict = {}

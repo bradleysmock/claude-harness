@@ -1,0 +1,35 @@
+--- a/tests/test_0041_ts_baseline_delta.py
++++ b/tests/test_0041_ts_baseline_delta.py
+@@ -234,12 +234,12 @@
+     assert first == {"x.test.ts::a", "y.test.ts::b"}
+     assert second == first
+     assert calls["n"] == 1  # cached on the second call
+-    cache = tmp_path / ".harness" / "test-baselines" / "deadbeef.json"
++    cache = tmp_path / ".weland" / "test-baselines" / "deadbeef.json"
+     assert cache.exists()
+ 
+ 
+ def test_baseline_cache_hit_does_not_recompute(monkeypatch, tmp_path: Path) -> None:
+-    cache = tmp_path / ".harness" / "test-baselines" / "cafe.json"
++    cache = tmp_path / ".weland" / "test-baselines" / "cafe.json"
+     cache.parent.mkdir(parents=True)
+     cache.write_text(json.dumps({"sha": "cafe", "failing": ["a.test.ts::z"]}))
+ 
+@@ -254,7 +254,7 @@
+ 
+ def test_baseline_dirty_cache_falls_back_to_strict(monkeypatch, tmp_path: Path) -> None:
+     """FR-3: a corrupt cache file for the SHA yields strict fallback (None)."""
+-    cache = tmp_path / ".harness" / "test-baselines" / "beef.json"
++    cache = tmp_path / ".weland" / "test-baselines" / "beef.json"
+     cache.parent.mkdir(parents=True)
+     cache.write_text("{not valid json")
+ 
+@@ -271,7 +271,7 @@
+     monkeypatch.setattr(ts, "_compute_baseline_at", lambda root, sha, timeout: None)
+     assert ts._baseline(tmp_path) is None
+     # a failed computation must not leave a poisoned cache entry
+-    assert not (tmp_path / ".harness" / "test-baselines" / "1234.json").exists()
++    assert not (tmp_path / ".weland" / "test-baselines" / "1234.json").exists()
+ 
+ 
+ # ── GateResult model fields ────────────────────────────────────────────────────

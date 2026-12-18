@@ -46,6 +46,24 @@
         "test-retrofit"
       ],
       "category": "development"
+    },
+    {
+      "name": "welandes-smiddan",
+      "source": "./welandes-smiddan",
+      "description": "Weland's smithy: code-harness's polyglot gates, failure memory and review panels as a standalone plugin with its own state in .weland/. Phase 1 scaffold. No API key required.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Bradley Smock"
+      },
+      "license": "MIT",
+      "keywords": [
+        "gates",
+        "repair",
+        "memory",
+        "panels",
+        "mcp"
+      ],
+      "category": "development"
     }
   ]
 }

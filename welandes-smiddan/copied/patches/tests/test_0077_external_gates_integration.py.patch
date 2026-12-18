@@ -1,0 +1,11 @@
+--- a/tests/test_0077_external_gates_integration.py
++++ b/tests/test_0077_external_gates_integration.py
+@@ -19,7 +19,7 @@
+ 
+ def test_malformed_external_gates_entry_produces_config_error_shape(tmp_path: Path):
+     project = _init_python_project(tmp_path)
+-    tickets_dir = project / ".tickets"
++    tickets_dir = project / ".weland"
+     tickets_dir.mkdir()
+     (tickets_dir / "_standards.md").write_text(
+         '```gates\n[external_gates]\n'

@@ -1,0 +1,81 @@
+--- a/lib/gitio.py
++++ b/lib/gitio.py
+@@ -16,15 +16,17 @@
+ from datetime import datetime, timezone
+ from pathlib import Path
+ 
+-# ── harness-tickets coordination branch ────────────────────────────────────
++from lib import weland_paths
++
++# ── Weland ledger branch ────────────────────────────────────────────────────
+ # Ticket-number allocation and the coarse lifecycle log live on a dedicated
+ # orphan branch, never merged into `main`. `ledger.jsonl` is append-only, one
+ # JSON object per line. origin's ref is the arbiter, so every mutation commits
+ # AND pushes before returning (§1a push invariant).
+ #
+-# NB: a git ref component may not begin with a dot, so the on-disk branch is
+-# `harness-tickets`, not `.harness-tickets`.
+-TICKETS_BRANCH = "harness-tickets"
++# NB: a git ref component may not begin with a dot; the name comes from
++# lib/weland_paths.py.
++TICKETS_BRANCH = weland_paths.LEDGER_BRANCH
+ LEDGER_FILE = "ledger.jsonl"
+ 
+ 
+@@ -102,15 +104,12 @@
+ 
+ 
+ def _consult_backend(repo: Path, args: tuple[str, ...]) -> None:
+-    # Imported here: `lib.storage` is built on this module.
+-    from lib import storage
+-
+-    storage.guard_push(repo, args)
++    """Weland has no ticket backend: nothing vetoes a push."""
+ 
+ 
+ def push(repo: Path, *args: str, guard: PushGuard | None = None) -> subprocess.CompletedProcess[str]:
+-    """Push with `args`, after the backend has had its say. Never raises on a
+-    rejected push; the caller reads the return code."""
++    """Push with `args`, after `guard` (if any) has had its say. Never raises on
++    a rejected push; the caller reads the return code."""
+     (guard or _consult_backend)(repo, args)
+     return git(repo, "push", *args, check=False)
+ 
+@@ -224,7 +223,7 @@
+     blob = git(repo, "hash-object", "-w", "--stdin", input="").stdout.strip()
+     tree = git(repo, "mktree", input=f"100644 blob {blob}\t{LEDGER_FILE}\n").stdout.strip()
+     sha = git(
+-        repo, "commit-tree", tree, "-m", "chore(harness-tickets): initialize ledger"
++        repo, "commit-tree", tree, "-m", f"{weland_paths.LEDGER_COMMIT_PREFIX}: initialize ledger"
+     ).stdout.strip()
+     if remote:
+         # A rejected push is fine: the fetch below adopts the winner.
+@@ -272,7 +271,7 @@
+ ) -> str:
+     """`base_sha`'s tree with `file_updates` added/replaced (None removes), using
+     a throwaway index. Returns the new tree SHA."""
+-    index = Path(tempfile.mkdtemp(prefix="harness-tickets-idx-")) / "index"
++    index = Path(tempfile.mkdtemp(prefix=weland_paths.LEDGER_INDEX_PREFIX)) / "index"
+     env = {"GIT_INDEX_FILE": str(index)}
+     top = Path(git(repo, "rev-parse", "--show-toplevel").stdout.strip() or repo)
+     try:
+@@ -314,7 +313,7 @@
+                 git(repo, "fetch", "origin", ledger.refspec, check=False)
+         base_ref = ledger_ref_name(repo, remote, ledger)
+         if base_ref is None:
+-            raise RuntimeError("ledger_txn: harness-tickets ref unavailable")
++            raise RuntimeError(f"ledger_txn: {TICKETS_BRANCH} ref unavailable")
+         base_sha = git(repo, "rev-parse", base_ref).stdout.strip()
+         records = parse_ledger(show_ledger_text(repo, base_ref))
+         file_updates, result, subject = mutate(records)
+@@ -342,8 +341,8 @@
+     event = head.get("event", "event")
+     number = head.get("number")
+     if isinstance(number, int):
+-        return f"chore(harness-tickets): {event} {number:04d}"
+-    return f"chore(harness-tickets): {event}"
++        return f"{weland_paths.LEDGER_COMMIT_PREFIX}: {event} {number:04d}"
++    return f"{weland_paths.LEDGER_COMMIT_PREFIX}: {event}"
+ 
+ 
+ def ledger_append(
