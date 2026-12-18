@@ -14,7 +14,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0094\ntitle: Welandes Smi\u00f0\u00f0an phase 1: scaffold the plugin with copied gates, memory, worktrees and panels\nbranch: ticket/0094-weland-phase1-scaffold\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: large\n"
+  "status.md": "status: solution\nticket: 0094\ntitle: Welandes Smi\u00f0\u00f0an phase 1: scaffold the plugin with copied gates, memory, worktrees and panels\nbranch: ticket/0094-weland-phase1-scaffold\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-18\ntype: generic\neffort: large\n"
  },
  "issue": 113,
  "key": "49b8e5a2c4a443fdbd494f29e9d10633",
