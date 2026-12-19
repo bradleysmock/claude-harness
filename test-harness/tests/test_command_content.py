@@ -23,7 +23,8 @@ def command(name: str) -> str:
 # --------------------------------------------------------------------------- FR-1
 
 
-@pytest.mark.parametrize("kind", ["seam-map", "risk-backlog", "oracle-ledger", "claims", "frozen-net", "assessment"])
+@pytest.mark.parametrize("kind", ["seam-map", "risk-backlog", "oracle-ledger", "claims", "frozen-net", "assessment",
+                                  "packet"])
 def test_artifacts_documents_every_kind(kind: str) -> None:
     assert f"{kind}/1" in ARTIFACTS
 
@@ -198,3 +199,33 @@ def test_readme_lists_assess_and_prerequisites() -> None:
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
     assert "`assess`" in readme and "docs/ARTIFACTS.md" in readme
     assert "Python 3.10" in readme and "PyYAML" in readme
+
+
+# --------------------------------------------------------------------------- 0097
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["<!-- test-harness-artifact: packet/1 -->", "`## <item>`", "Retires: none", "Retires: <id>, <id>, ...",
+     "`#` headings", "supersedes", "copied exactly, not an anchor slug",
+     'validate_artifact.py" packet .test-harness/elicitation-<target slug>.md',
+     "only when the human confirms the opposite holds", "records nothing"],
+)
+def test_elicit_states_the_denial_rules(token: str) -> None:
+    assert token in command("elicit")
+
+
+def test_elicit_validates_the_packet_before_pausing() -> None:
+    text = command("elicit")
+    assert text.index("validate_artifact.py\" packet") < text.index("pause for the human's answers")
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["## packet/1", "`supersedes`", "Retires:", "elicited` or `confirmed`", "same `unit`",
+     "status `superseded`", "keeps its own `oracle.source`", "retired: <claim id> <statement>",
+     "still cited: <claim id> by <test id>", "never changes the status of a claim that a ledger claim lists",
+     "byte-identical", "computed from the target"],
+)
+def test_artifacts_documents_denials(token: str) -> None:
+    assert token in ARTIFACTS

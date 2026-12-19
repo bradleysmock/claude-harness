@@ -456,3 +456,295 @@ def test_invalid_result_leaves_the_old_ledger(project: Path, capsys: pytest.Capt
     assert code == 2 and "claims must be a list" in err[0]
     assert (state / "oracle-ledger.yaml").read_bytes() == before
     assert sorted(p.name for p in state.iterdir() if p.name.startswith(".")) == []
+
+
+# --------------------------------------------------------------------------- 0097 denials
+
+HANDLER = "src/pay/api.py::handler"
+M = cid("src/pay/api.py", 3)  # the fixture's mined claim on HANDLER
+M_STATEMENT = "rejects a missing order id with 400"
+PACKET_NAME = "elicitation-src__pay.md"
+
+
+def answer(statement: str, *supersedes: str, item: str = "handler", unit: str = HANDLER,
+           kind: str = "error") -> dict[str, object]:
+    data = claim(unit, statement, kind=kind, status="elicited")
+    data["oracle"] = {"source": f"{PACKET_NAME}#{item}", "independence": "high", "authority": "high"}
+    if supersedes:
+        data["supersedes"] = list(supersedes)
+    return data
+
+
+def write_packet(state: Path, *items: tuple[str, str], name: str = PACKET_NAME, body: str = "") -> Path:
+    text = "<!-- test-harness-artifact: packet/1 -->\n# Payments\n\n"
+    text += "".join(f"## {item}\nRetires: {retires}\n\nyes / no / correct-it\n\n" for item, retires in items)
+    path = state / name
+    path.write_text(text + body, encoding="utf-8")
+    return path
+
+
+def edit_ledger(state: Path, claim_id: str, **fields: object) -> None:
+    path = state / "oracle-ledger.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for item in data["claims"]:
+        if item["id"] == claim_id:
+            item.update(fields)
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+
+
+def merge_answers(capsys: pytest.CaptureFixture[str], state: Path, *answers: dict[str, object]
+                  ) -> tuple[int, list[str], list[str], list[va.Claim]]:
+    staged = stage(state, "elicited", "src__pay", *answers)
+    code, out, err = call(capsys, "merge", "src/pay", "--elicited", str(staged))
+    return code, out, err, va.load_claims(staged, "claims")
+
+
+def by_id(state: Path) -> dict[str | None, va.Claim]:
+    return {c.id: c for c in ledger(state)}
+
+
+def test_denial_supersedes_the_named_claim_and_reports_it(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    edit_ledger(state, M, cited_by=["tests/test_api.py::t1", "tests/test_api.py::t2"])
+    write_packet(state, ("handler", M))
+    code, out, err, _ = merge_answers(capsys, state, answer("accepts a missing order id", M))
+    assert (code, err) == (0, [])
+    claims = by_id(state)
+    assert (claims[M].status, claims[M].cited_by) == ("superseded", ["tests/test_api.py::t1", "tests/test_api.py::t2"])
+    added = claims[cid("src/pay/api.py", 4)]
+    assert (added.status, added.supersedes) == ("elicited", [M])
+    assert out == [".test-harness/oracle-ledger.yaml: 3 claim(s)", f"retired: {M} {M_STATEMENT}",
+                   f"still cited: {M} by tests/test_api.py::t1", f"still cited: {M} by tests/test_api.py::t2"]
+    assert va.violations_for("oracle-ledger", state / "oracle-ledger.yaml") == []
+
+
+@pytest.mark.parametrize("status", ["conflicted", "unspecified", "superseded"])
+def test_denial_retires_every_replaceable_status(project: Path, capsys: pytest.CaptureFixture[str],
+                                                 status: str) -> None:
+    state = install(project)
+    edit_ledger(state, M, status=status)
+    write_packet(state, ("handler", M))
+    code, out, _, _ = merge_answers(capsys, state, answer("accepts a missing order id", M))
+    assert code == 0 and by_id(state)[M].status == "superseded"
+    assert (f"retired: {M} {M_STATEMENT}" in out) == (status != "superseded")
+
+
+def carrier_case(state: Path, case: str) -> tuple[dict[str, object], str]:
+    """Set up FR-5's storage case; return the answer and the id of the claim it becomes."""
+    other = cid("src/pay/api.py", 5)
+    if case == "added":
+        return answer("accepts a missing order id", M), cid("src/pay/api.py", 4)
+    if case == "upgraded":
+        add_claims(state, claim(HANDLER, "accepts a missing order id", kind="error", id=other))
+        return answer("accepts a missing order id", M), other
+    gone = cid("src/pay/api.py", 4)
+    add_claims(state, claim(HANDLER, "an older guess", kind="error", status="superseded", id=gone),
+               {**answer("accepts a missing order id", gone), "id": other})
+    return answer("accepts a missing order id", M), other
+
+
+@pytest.mark.parametrize("case", ["added", "upgraded", "equal-elicited"])
+def test_list_is_stored_on_the_claim_the_answer_became(project: Path, capsys: pytest.CaptureFixture[str],
+                                                       case: str) -> None:
+    state = install(project)
+    write_packet(state, ("handler", M))
+    data, carrier = carrier_case(state, case)
+    assert merge_answers(capsys, state, data)[0] == 0
+    stored = by_id(state)[carrier]
+    expected = [cid("src/pay/api.py", 4), M] if case == "equal-elicited" else [M]
+    assert (stored.status, stored.supersedes) == ("elicited", expected)
+    assert stored.source == f"{PACKET_NAME}#handler"
+    assert by_id(state)[M].status == "superseded"
+    # FR-6: re-mining the denied statement leaves it superseded and adds nothing.
+    count = len(ledger(state))
+    stage(state, "mined", "src__pay", claim(HANDLER, M_STATEMENT, kind="error"),
+          claim(HANDLER, "accepts a missing order id", kind="error"))
+    assert call(capsys, "merge", "src/pay")[0] == 0
+    assert by_id(state)[M].status == "superseded" and len(ledger(state)) == count
+    assert by_id(state)[carrier].supersedes == expected
+
+
+def test_rerun_is_byte_identical(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    up, eq, gone = (cid("src/pay/api.py", n) for n in (5, 6, 7))
+    add_claims(state, claim(HANDLER, "upgrade me", kind="error", id=up),
+               claim(HANDLER, "a guess", kind="error", status="superseded", id=gone),
+               {**answer("already said", gone), "id": eq},
+               claim(HANDLER, "another guess", kind="error", id=cid("src/pay/api.py", 8)))
+    write_packet(state, ("handler", f"{M}, {cid('src/pay/api.py', 8)}"))
+    answers = (answer("brand new", M), answer("upgrade me", cid("src/pay/api.py", 8)), answer("already said"))
+    assert merge_answers(capsys, state, *answers)[0] == 0
+    first = (state / "oracle-ledger.yaml").read_bytes()
+    code, out, _, _ = merge_answers(capsys, state, *answers)
+    assert code == 0 and (state / "oracle-ledger.yaml").read_bytes() == first
+    assert not any(line.startswith("retired:") for line in out)
+
+
+def _refusal(capsys: pytest.CaptureFixture[str], state: Path, *answers: dict[str, object]
+             ) -> tuple[list[str], list[va.Claim], Path]:
+    before = (state / "oracle-ledger.yaml").read_bytes()
+    code, out, err, staged = merge_answers(capsys, state, *answers)
+    assert (code, out) == (2, []), err
+    assert (state / "oracle-ledger.yaml").read_bytes() == before
+    return err, staged, state / "elicited" / "src__pay.yaml"
+
+
+def assert_lines(err: list[str], path: Path, *lines: int) -> None:
+    assert sorted({int(e.split(":")[1]) for e in err if e.startswith(f"{path}:")}) == sorted(set(lines)), err
+
+
+@pytest.mark.parametrize(
+    ("ledger_extra", "supersedes", "rule"),
+    [({}, "oc-src__pay__api.py-0099", "no such claim"),
+     ({"unit": "src/pay/api.py::other"}, "oc-src__pay__api.py-0005", "another unit"),
+     ({"status": "elicited"}, "oc-src__pay__api.py-0005", "elicited"),
+     ({"status": "confirmed"}, "oc-src__pay__api.py-0005", "confirmed")],
+)
+def test_bad_denials_are_refused_with_the_staged_line(project: Path, capsys: pytest.CaptureFixture[str],
+                                                       ledger_extra: dict[str, str], supersedes: str,
+                                                       rule: str) -> None:
+    state = install(project)
+    if ledger_extra:
+        add_claims(state, {**claim(HANDLER, "x", kind="error", id=cid("src/pay/api.py", 5)), **ledger_extra})
+    write_packet(state, ("handler", supersedes))
+    err, staged, path = _refusal(capsys, state, answer("fine"), answer("bad", supersedes))
+    assert_lines(err, path, staged[1].line)
+    assert any(rule in line for line in err), err
+
+
+def test_upgrade_in_place_answer_with_a_bad_id_is_refused(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    write_packet(state, ("handler", "oc-src__pay__api.py-0099"))
+    err, staged, path = _refusal(capsys, state, answer(M_STATEMENT, "oc-src__pay__api.py-0099"))
+    assert_lines(err, path, staged[0].line)
+
+
+def test_affirming_and_rejecting_one_claim_is_refused(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    write_packet(state, ("handler", M))
+    err, staged, path = _refusal(capsys, state, answer("other"), answer(M_STATEMENT), answer("no", M))
+    assert_lines(err, path, staged[1].line, staged[2].line)
+    err, staged, path = _refusal(capsys, state, answer(M_STATEMENT, M))
+    assert_lines(err, path, staged[0].line)
+
+
+def test_affirming_a_retired_claim_is_refused(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    write_packet(state, ("handler", M))
+    assert merge_answers(capsys, state, answer("accepts a missing order id", M))[0] == 0
+    err, staged, path = _refusal(capsys, state, answer(M_STATEMENT))
+    assert_lines(err, path, staged[0].line)
+    assert "retired" in err[0]
+
+
+def test_every_bad_answer_is_listed(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    first, second = cid("src/pay/api.py", 98), cid("src/pay/api.py", 99)
+    write_packet(state, ("handler", f"{first}, {second}"))
+    err, staged, path = _refusal(capsys, state, answer("a", first), answer("ok"), answer("b", second))
+    assert_lines(err, path, staged[0].line, staged[2].line)
+
+
+@pytest.mark.parametrize(
+    ("source_item", "packet_items", "name", "body"),
+    [("handler", [("handler", M)], "elicitation-src.md", ""),
+     ("handler", [("handler", "oc-src__pay__api.py-0005")], PACKET_NAME, ""),
+     ("handler", [("handler", "none")], PACKET_NAME, ""),
+     ("handler-missing-id", [("handler: missing id", M)], PACKET_NAME, ""),
+     ("missing", [("handler", M)], PACKET_NAME, ""),
+     ("handler", [("handler", M), ("rebate", "oops")], PACKET_NAME, ""),
+     ("handler", [], PACKET_NAME, f"## handler\n\n```\nRetires: {M}\n```\n")],
+)
+def test_denial_must_match_the_packet(project: Path, capsys: pytest.CaptureFixture[str], source_item: str,
+                                      packet_items: list[tuple[str, str]], name: str, body: str) -> None:
+    state = install(project)
+    write_packet(state, *packet_items, name=name, body=body)
+    err, staged, path = _refusal(capsys, state, answer("accepts a missing order id", M, item=source_item))
+    if name == PACKET_NAME and source_item == "handler" and len(packet_items) != 1:
+        assert any(line.startswith(f"{state / name}:") for line in err), err  # the packet's own violation
+    elif name == PACKET_NAME:
+        assert_lines(err, path, staged[0].line)
+    else:
+        assert any("packet missing" in line for line in err), err
+
+
+@pytest.mark.parametrize("source", ["elicitation-src.md#handler", f"../{PACKET_NAME}#handler",
+                                    f".test-harness/{PACKET_NAME}#handler", "handler"])
+def test_source_must_name_the_targets_packet(project: Path, capsys: pytest.CaptureFixture[str], source: str) -> None:
+    state = install(project)
+    write_packet(state, ("handler", M))
+    data = answer("accepts a missing order id", M)
+    data["oracle"] = {"source": source, "independence": "high", "authority": "high"}
+    err, staged, path = _refusal(capsys, state, data)
+    assert_lines(err, path, staged[0].line)
+
+
+def test_packet_must_exist_inside_the_state_folder(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    err, staged, path = _refusal(capsys, state, answer("accepts a missing order id", M))
+    assert any("packet" in line for line in err), err
+    outside = write_packet(project, ("handler", M))
+    (state / PACKET_NAME).symlink_to(outside)
+    err, staged, path = _refusal(capsys, state, answer("accepts a missing order id", M))
+    assert any("must lie under" in line for line in err), err
+
+
+def test_listed_ids_are_accepted_with_spaces_and_group_headings(project: Path,
+                                                                capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    write_packet(state, ("handler: missing id", f"{M}, oc-src__pay__api.py-0005"),
+                 body="# Ledger\n\n## rebate\nRetires: none\n")
+    code, _, err, _ = merge_answers(capsys, state, answer("accepts a missing order id", M,
+                                                          item="  handler: missing id  "))
+    assert (code, err) == (0, [])
+    assert by_id(state)[M].status == "superseded"
+
+
+def test_answers_without_supersedes_never_read_the_packet(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    code, _, err, _ = merge_answers(capsys, state, answer("plain answer"))
+    assert (code, err) == (0, [])
+
+
+def test_invalid_denial_result_leaves_the_old_ledger(project: Path, capsys: pytest.CaptureFixture[str],
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    state = install(project)
+    before = (state / "oracle-ledger.yaml").read_bytes()
+    write_packet(state, ("handler", M))
+
+    def broken(ledger: list[va.Claim], staged: list[va.Claim]) -> tuple[list[va.Claim], list[va.Claim]]:
+        staged[0].id = cid("src/pay/api.py", 4)
+        return [*ledger, *staged], []  # M is named but never superseded
+
+    monkeypatch.setattr(ar, "merge_elicited", broken)
+    code, _, err, _ = merge_answers(capsys, state, answer("accepts a missing order id", M))
+    assert code == 2 and any("is not superseded" in line for line in err), err
+    assert (state / "oracle-ledger.yaml").read_bytes() == before
+
+
+def test_ledger_without_the_key_round_trips(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    stage(state, "mined", "src__pay", claim(HANDLER, M_STATEMENT, kind="error"))
+    assert call(capsys, "merge", "src/pay")[0] == 0
+    first = (state / "oracle-ledger.yaml").read_bytes()
+    assert call(capsys, "merge", "src/pay")[0] == 0
+    assert merge_answers(capsys, state, answer("rebate never exceeds the subtotal",
+                                               unit="src/pay/ledger.py::rebate", kind="postcondition"))[0] == 0
+    assert (state / "oracle-ledger.yaml").read_bytes() == first
+    assert b"supersedes" not in first
+
+
+def test_mined_files_cannot_retire_claims(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    before = (state / "oracle-ledger.yaml").read_bytes()
+    stage(state, "mined", "src__pay", answer("accepts a missing order id", M))
+    code, _, err = call(capsys, "merge", "src/pay")
+    assert code == 2 and "supersedes" in err[0], err
+    assert (state / "oracle-ledger.yaml").read_bytes() == before
+
+
+def test_uncited_retired_claim_prints_no_still_cited_line(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = install(project)
+    write_packet(state, ("handler", M))
+    code, out, _, _ = merge_answers(capsys, state, answer("accepts a missing order id", M))
+    assert (code, out) == (0, [".test-harness/oracle-ledger.yaml: 3 claim(s)", f"retired: {M} {M_STATEMENT}"])

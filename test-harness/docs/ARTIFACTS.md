@@ -94,7 +94,8 @@ claims:
 ```
 
 - Top level: exactly `format` and `claims` (a list; `claims: []` when there are none). No `claim:` wrapper around items.
-- Required keys: `unit`, `kind`, `statement`, `oracle` (exactly `source`, `independence`, `authority`), `status`; `id` too in the ledger. Optional: `corroborated_by`, `cited_by` (lists of strings). No other keys.
+- Required keys: `unit`, `kind`, `statement`, `oracle` (exactly `source`, `independence`, `authority`), `status`; `id` too in the ledger. Optional: `corroborated_by`, `cited_by` (lists of strings), and `supersedes`. No other keys.
+- `supersedes` is a non-empty list of distinct claim ids, each `oc-<slug>-NNNN` with `<slug>` the carrying claim's own module slug. It is written only when non-empty. In `claims/1` it is allowed only on a claim with status `elicited`. In the ledger the carrying claim must be `elicited` or `confirmed`, and every id must name another claim in the same ledger with the same `unit` and status `superseded`.
 - Enums: kind `precondition|postcondition|invariant|example|property|error`; independence and authority `high|medium|low`; status `mined|conflicted|elicited|confirmed|unspecified|superseded`.
 - Ids are `oc-<module slug>-NNNN` (four or more digits), where the module is the unit's module, and are unique. No two claims share (`unit`, `kind`, `statement`).
 - YAML is read with `yaml.safe_load`; tags such as `!!python/object`, and any value that is not the documented mapping, list or scalar type (a date where a string belongs, a list where a string belongs), are violations.
@@ -107,6 +108,12 @@ claims:
   - that is `mined`, `conflicted`, `unspecified` or `superseded` keeps its id and `cited_by` and takes the mined status, oracle grades and `corroborated_by`.
   Otherwise the mined claim is added with a new id. Existing `mined`, `conflicted` or `unspecified` claims under `<path>` that no mined claim matched become `superseded`.
 - `merge <path> --elicited <file>` refuses (exit 2) a `<file>` that does not resolve under `.test-harness/elicited/`. It only adds the staged answers (each `status: elicited`, independence and authority `high`), reading no mined file. An answer equal to a `mined`, `conflicted`, `unspecified` or `superseded` claim upgrades that claim in place; one equal to an `elicited` or `confirmed` claim is skipped.
+- A mined claim carrying `supersedes` is refused: only elicited answers retire claims.
+- `merge <path>` never changes the status of a claim that a ledger claim lists in `supersedes`, even when a mined claim has the same (`unit`, `kind`, `statement`); that mined claim is discarded.
+- **Denials.** Before writing, `merge --elicited` checks the whole staged file and refuses (exit 2, ledger byte-identical, each offending answer as `<file>:<line>`) when an answer's `supersedes` names an id not in the ledger, a claim with another `unit`, an `elicited` or `confirmed` claim, or a claim equal to this or another answer in the file; it also refuses an answer equal to a claim that a ledger claim already lists in `supersedes` (there is no undo).
+- **Packet check.** When any answer carries `supersedes`, `merge <path> --elicited` reads the packet `.test-harness/elicitation-<slug of path>.md`, computed from the target, never from the answer; it must resolve under `.test-harness/` and pass `packet/1`. Each such answer's `oracle.source` must be `elicitation-<slug of path>.md#<item>`, where `<item>` equals exactly one item heading's text (both sides stripped of surrounding whitespace; no anchor slugs), and every id it names must be on that item's `Retires:` line. Only ids shown to the human can be retired.
+- Then each named claim becomes `superseded` (its id, `cited_by` and other fields kept), and the list is stored on the claim the answer became: the added claim, the claim it upgraded in place, or the existing `elicited` or `confirmed` claim it equals. Stored lists are unions in first-seen order; a list unioned onto an existing claim keeps its own `oracle.source` and grades.
+- After a successful `merge --elicited`, each newly superseded claim prints `retired: <claim id> <statement>`, followed by `still cited: <claim id> by <test id>` for each test in its `cited_by` (exit 0). Running the same `merge --elicited` again leaves the ledger byte-identical.
 - No claim is ever removed, so no id is ever reused: new ids continue above the highest `NNNN` for their slug.
 - Each run writes a temp file, validates it, and only then renames it over the ledger; a failed validation leaves the old ledger and exits 2. A missing ledger counts as empty.
 - One writer at a time per project: do not run two `assess` runs on the same project concurrently.
@@ -114,6 +121,29 @@ claims:
 ### Coverage
 
 A module is **covered** when some claim covering it has independence `high` or `medium` and status `confirmed` or `elicited`, or is `kind: property` with independence `high` and status `mined`, `confirmed` or `elicited`. Otherwise it is **weak**. Superseded claims never cover, and a Phase 4 assertion may not cite one. With no ledger every module is weak.
+
+## packet/1
+
+File: `.test-harness/elicitation-<slug>.md`, one per target, written by `/test-harness:elicit --target <path>`. It is what the human reads and answers.
+
+```markdown
+<!-- test-harness-artifact: packet/1 -->
+# Payments
+
+## handler: missing order id
+Retires: oc-src__payments__api.py-0003, oc-src__payments__api.py-0005
+
+Does `handler` reject a missing order id with 400? yes / no / correct-it
+
+## rebate cap
+Retires: none
+```
+
+- The first line is the `packet/1` marker.
+- Each item is a `## <item>` heading; item texts (stripped of surrounding whitespace) are unique. Group items with `#` headings only.
+- An item's first non-blank line is `Retires: <id>, <id>, ...` (well-formed claim ids, comma-separated) or `Retires: none`: the ledger ids an answer to that item is allowed to retire.
+- An item heading is a Markdown level-2 heading: up to three leading spaces and optional closing `#`s, which are not part of the item text.
+- Lines inside ```` ``` ```` and `~~~` fences or `<!-- -->` comments are not shown to the human, so they are neither headings nor `Retires:` lines; a fence or comment left open is a violation.
 
 ## frozen-net/1
 

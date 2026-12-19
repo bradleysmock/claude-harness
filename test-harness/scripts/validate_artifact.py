@@ -3,7 +3,7 @@
 
 Usage: validate_artifact.py <kind> <path>
 
-Kinds: seam-map, risk-backlog, oracle-ledger, claims, frozen-net, assessment.
+Kinds: seam-map, risk-backlog, oracle-ledger, claims, frozen-net, assessment, packet.
 
 Exit 0 when the file conforms; 1 with one ``<path>:<line>: <rule>`` line per
 violation; 2 on a usage error, a path resolving outside the project root
@@ -23,7 +23,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-KINDS = ("seam-map", "risk-backlog", "oracle-ledger", "claims", "frozen-net", "assessment")
+KINDS = (
+    "seam-map", "risk-backlog", "oracle-ledger", "claims", "frozen-net", "assessment", "packet",
+)
 
 DEPENDENCY_CLASSES = ("PURE", "IO", "HIDDEN")
 SEAM_TYPES = ("INJECTABLE", "MODULE-MOCKABLE", "REQUIRES-REFACTOR", "-")
@@ -32,6 +34,8 @@ SEAM_COSTS = (*REFACTOR_COSTS, "unknown")
 CLAIM_KINDS = ("precondition", "postcondition", "invariant", "example", "property", "error")
 GRADES = ("high", "medium", "low")
 STATUSES = ("mined", "conflicted", "elicited", "confirmed", "unspecified", "superseded")
+# The statuses a human set; only they may carry ``supersedes`` in the ledger.
+KEPT_STATUSES = ("elicited", "confirmed")
 
 SEAM_HEADER = (
     "unit", "collaborator", "dependency class", "seam type",
@@ -410,6 +414,7 @@ class Claim:
     id: str | None = None
     corroborated_by: list[str] = field(default_factory=list)
     cited_by: list[str] = field(default_factory=list)
+    supersedes: list[str] = field(default_factory=list)
     line: int = 0
 
     @property
@@ -437,11 +442,14 @@ class Claim:
             status=self.status,
             cited_by=list(self.cited_by),
         )
+        if self.supersedes:
+            data["supersedes"] = list(self.supersedes)
         return data
 
 
 _CLAIM_REQUIRED = ("unit", "kind", "statement", "oracle", "status")
-_CLAIM_OPTIONAL = ("corroborated_by", "cited_by")
+_CLAIM_LISTS = ("corroborated_by", "cited_by")
+_CLAIM_OPTIONAL = (*_CLAIM_LISTS, "supersedes")
 _ORACLE_KEYS = ("source", "independence", "authority")
 
 
@@ -547,10 +555,17 @@ def _claim(item: Any, line: int, kind: str, out: list[Violation]) -> Claim | Non
         out.append(Violation(line, f"status {item['status']!r} not in {'|'.join(STATUSES)}"))
     elif kind == "claims" and item["status"] == "superseded":
         out.append(Violation(line, "staged claims cannot be superseded"))
-    for key in _CLAIM_OPTIONAL:
+    for key in _CLAIM_LISTS:
         value = item.get(key, [])
         if not isinstance(value, list) or not all(_nonempty_string(v) for v in value):
             out.append(Violation(line, f"{key} must be a list of strings"))
+    supersedes = item.get("supersedes")
+    if "supersedes" in item and not (
+        isinstance(supersedes, list) and supersedes and all(_nonempty_string(v) for v in supersedes)
+    ):
+        out.append(Violation(line, "supersedes must be a non-empty list of claim ids"))
+    elif "supersedes" in item and kind == "claims" and item["status"] != "elicited":
+        out.append(Violation(line, "supersedes is allowed only on an elicited claim"))
     if _nonempty_string(item["unit"]) and split_unit(item["unit"]) is None:
         out.append(Violation(line, f"unit {item['unit']!r} is not <module>::<symbol>"))
     if len(out) > before:
@@ -560,14 +575,25 @@ def _claim(item: Any, line: int, kind: str, out: list[Violation]) -> Claim | Non
         source=oracle["source"], independence=oracle["independence"],
         authority=oracle["authority"], status=item["status"], id=item.get("id"),
         corroborated_by=list(item.get("corroborated_by", [])),
-        cited_by=list(item.get("cited_by", [])), line=line,
+        cited_by=list(item.get("cited_by", [])), supersedes=list(item.get("supersedes", [])),
+        line=line,
     )
-    if claim.id is not None:
-        match = _CLAIM_ID.match(claim.id)
-        if match is None or match.group(1) != slug(claim.module):
-            out.append(Violation(line, f"id {claim.id!r} must be oc-{slug(claim.module)}-NNNN"))
-            return None
-    return claim
+    if claim.id is not None and not _own_id(claim, claim.id):
+        out.append(Violation(line, f"id {claim.id!r} must be oc-{slug(claim.module)}-NNNN"))
+    seen: set[str] = set()
+    for target in claim.supersedes:
+        if target in seen:
+            out.append(Violation(line, f"supersedes lists {target} twice"))
+        elif not _own_id(claim, target):
+            out.append(Violation(line, f"supersedes id {target!r} must be oc-{slug(claim.module)}-NNNN"))
+        seen.add(target)
+    return None if len(out) > before else claim
+
+
+def _own_id(claim: Claim, text: str) -> bool:
+    """``text`` has the claim id form for ``claim``'s own module."""
+    match = _CLAIM_ID.match(text)
+    return match is not None and match.group(1) == slug(claim.module)
 
 
 def _claim_set_rules(claims: list[Claim], kind: str, out: list[Violation]) -> None:
@@ -581,6 +607,28 @@ def _claim_set_rules(claims: list[Claim], kind: str, out: list[Violation]) -> No
         if claim.key in keys:
             out.append(Violation(claim.line, "duplicate claim (same unit, kind and statement)"))
         keys.add(claim.key)
+    if kind == "oracle-ledger":
+        _supersedes_rules(claims, out)
+
+
+def _supersedes_rules(claims: list[Claim], out: list[Violation]) -> None:
+    """FR-3 (0097): a ledger claim's ``supersedes`` names superseded claims of its unit."""
+    by_id = {c.id: c for c in claims if c.id is not None}
+    for claim in claims:
+        if not claim.supersedes:
+            continue
+        if claim.status not in KEPT_STATUSES:
+            out.append(Violation(claim.line, "supersedes is allowed only on an elicited or confirmed claim"))
+        for target_id in claim.supersedes:
+            target = by_id.get(target_id)
+            if target is None:
+                out.append(Violation(claim.line, f"supersedes {target_id}: no such claim"))
+            elif target is claim:
+                out.append(Violation(claim.line, f"supersedes {target_id}: a claim cannot supersede itself"))
+            elif target.unit != claim.unit:
+                out.append(Violation(claim.line, f"supersedes {target_id}: claim is on another unit"))
+            elif target.status != "superseded":
+                out.append(Violation(claim.line, f"supersedes {target_id}: claim is not superseded"))
 
 
 # --------------------------------------------------------------------------- frozen-net
@@ -610,6 +658,87 @@ def parse_frozen_net(text: str) -> tuple[list[tuple[str, str]] | None, list[Viol
         seen.add(entry.group(1))
         entries.append((entry.group(1), entry.group(2)))
     return (entries if not out else None), out
+
+
+# --------------------------------------------------------------------------- packet
+
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# An ATX level-2 heading: up to three leading spaces, optional closing #s.
+_ITEM = re.compile(r"^ {0,3}##(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
+_RETIRES = re.compile(r"^Retires:(.*)$")
+_RETIRE_ID = re.compile(r"^oc-[^\s,]+-\d{4,}$")
+_NO_RETIRES = "the first non-blank line must be Retires: <id>, ... or Retires: none"
+
+
+def parse_packet(text: str) -> tuple[dict[str, frozenset[str]] | None, list[Violation]]:
+    """An elicitation packet: each ``## <item>`` heading → the ids its ``Retires:`` line lists.
+
+    Lines inside ``` and ~~~ fences or HTML comments are not shown to the human
+    as headings, so they are neither items nor ``Retires:`` lines. Items are
+    keyed by their heading text with surrounding whitespace stripped."""
+    out: list[Violation] = []
+    lines = text.splitlines()
+    if not _md_marker(lines, "packet", out):
+        return None, out
+    items: dict[str, frozenset[str]] = {}
+    fence: str | None = None
+    comment = False
+    opened_at = 0
+    pending: tuple[str, int] | None = None  # an item heading still waiting for its Retires line
+    for number, line in enumerate(lines[1:], start=2):
+        if fence is not None:
+            closer = _FENCE.match(line)
+            if closer and closer.group(1)[0] == fence[0] and len(closer.group(1)) >= len(fence) \
+                    and not line.strip()[len(closer.group(1)):]:
+                fence = None
+            continue
+        if comment:
+            comment = "-->" not in line
+            continue
+        if pending is not None and line.strip():
+            name, heading_line = pending
+            pending = None
+            retires = _RETIRES.match(line.strip())
+            if retires is not None:
+                items[name] = _retired_ids(retires.group(1), number, out)
+                continue
+            out.append(Violation(heading_line, f"item {name!r}: {_NO_RETIRES}"))
+        opener = _FENCE.match(line)
+        if opener:
+            fence, opened_at = opener.group(1), number
+            continue
+        if "<!--" in line and "-->" not in line.split("<!--", 1)[1]:
+            comment, opened_at = True, number
+            continue
+        heading = _ITEM.match(line)
+        if heading:
+            name = (heading.group(1) or "").strip()
+            if not name:
+                out.append(Violation(number, "item heading is empty"))
+            elif name in items:
+                out.append(Violation(number, f"duplicate item {name!r}"))
+            else:
+                items[name] = frozenset()
+                pending = (name, number)
+    if pending is not None:
+        out.append(Violation(pending[1], f"item {pending[0]!r}: {_NO_RETIRES}"))
+    if fence is not None:
+        out.append(Violation(opened_at, "unclosed code fence"))
+    if comment:
+        out.append(Violation(opened_at, "unclosed HTML comment"))
+    return (items if not out else None), out
+
+
+def _retired_ids(text: str, line: int, out: list[Violation]) -> frozenset[str]:
+    value = text.strip()
+    if value == "none":
+        return frozenset()
+    ids = [part.strip() for part in value.split(",")]
+    bad = [i for i in ids if not _RETIRE_ID.match(i)]
+    if bad:
+        out.append(Violation(line, "Retires: must list claim ids oc-<slug>-NNNN separated by commas, "
+                                   f"or none (bad: {', '.join(bad) or 'empty'})"))
+    return frozenset(ids)
 
 
 # --------------------------------------------------------------------------- assessment
@@ -752,6 +881,8 @@ def violations_for(kind: str, path: Path) -> list[Violation]:
         return parse_claims(text, kind)[1]
     if kind == "frozen-net":
         return parse_frozen_net(text)[1]
+    if kind == "packet":
+        return parse_packet(text)[1]
     return parse_assessment(path, text)
 
 
@@ -774,6 +905,13 @@ def load_claims(path: Path, kind: str) -> list[Claim]:
     if claims is None:
         raise Invalid(path, out)
     return claims
+
+
+def load_packet(path: Path) -> dict[str, frozenset[str]]:
+    items, out = parse_packet(_read(path))
+    if items is None:
+        raise Invalid(path, out)
+    return items
 
 
 def project_root() -> Path:

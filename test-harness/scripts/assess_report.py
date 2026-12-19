@@ -33,7 +33,7 @@ COST_ORDER = ("none", "low", "medium", "high")
 _COVERING_STATUSES = ("confirmed", "elicited")
 _PROPERTY_STATUSES = ("mined", "confirmed", "elicited")
 _REPLACEABLE = ("mined", "conflicted", "unspecified")
-_KEPT = ("elicited", "confirmed")
+_KEPT = va.KEPT_STATUSES
 
 
 class Refused(Exception):
@@ -68,6 +68,9 @@ class Project:
 
     def mined(self, module: str) -> Path:
         return self.state / "mined" / f"{va.slug(module)}.yaml"
+
+    def packet(self, module: str) -> Path:
+        return self.state / f"elicitation-{va.slug(module)}.md"
 
     def report(self, module: str, suffix: str) -> Path:
         return self.state / "assessments" / f"{va.slug(module)}{suffix}"
@@ -358,6 +361,7 @@ def merge_mined(ledger: list[va.Claim], mined: list[va.Claim], target: str) -> l
     claims their ids; returns the ledger followed by the added claims."""
     highest = _next_ids(ledger)
     by_key = {c.key: c for c in ledger}
+    pinned_ids = pinned(ledger)
     matched: set[tuple[str, str, str]] = set()
     added: list[va.Claim] = []
     for claim in mined:
@@ -368,7 +372,7 @@ def merge_mined(ledger: list[va.Claim], mined: list[va.Claim], target: str) -> l
             added.append(claim)
             continue
         matched.add(claim.key)
-        if existing.status in _KEPT:
+        if existing.status in _KEPT or existing.id in pinned_ids:
             continue
         existing.status = claim.status
         existing.source, existing.independence, existing.authority = (
@@ -382,26 +386,119 @@ def merge_mined(ledger: list[va.Claim], mined: list[va.Claim], target: str) -> l
     return [*ledger, *added]
 
 
-def merge_elicited(ledger: list[va.Claim], staged: list[va.Claim]) -> list[va.Claim]:
+def merge_elicited(
+    ledger: list[va.Claim], staged: list[va.Claim],
+) -> tuple[list[va.Claim], list[va.Claim]]:
     """FR-11 ``--elicited``: add the human's answers; reads no mined file.
 
     Upgrades matched ``ledger`` claims in place and gives the added ``staged``
-    claims their ids; returns the ledger followed by the added claims."""
+    claims their ids. Each answer's ``supersedes`` ids become ``superseded`` and
+    the list is unioned onto the claim the answer became (0097 FR-5); the
+    caller has already run :func:`denial_errors`. Returns the ledger followed by
+    the added claims, and the claims this run newly superseded."""
     highest = _next_ids(ledger)
     by_key = {c.key: c for c in ledger}
+    by_id = {c.id: c for c in ledger}
     added: list[va.Claim] = []
+    retired: list[va.Claim] = []
     for claim in staged:
         existing = by_key.get(claim.key)
         if existing is None:
             claim.id = _new_id(claim, highest)
             claim.cited_by = []
             added.append(claim)
-        elif existing.status not in _KEPT:
+            continue
+        if existing.status not in _KEPT:
             existing.status = claim.status
             existing.source, existing.independence, existing.authority = (
                 claim.source, claim.independence, claim.authority,
             )
-    return [*ledger, *added]
+        existing.supersedes += [i for i in claim.supersedes if i not in existing.supersedes]
+    for claim in staged:
+        for target_id in claim.supersedes:
+            target = by_id[target_id]
+            if target.status != "superseded":
+                target.status = "superseded"
+                retired.append(target)
+    return [*ledger, *added], retired
+
+
+def pinned(ledger: Iterable[va.Claim]) -> set[str]:
+    """Ids some ledger claim lists in ``supersedes``: a human retired them (0097 FR-6)."""
+    return {i for claim in ledger for i in claim.supersedes}
+
+
+def denial_errors(ledger: list[va.Claim], staged: list[va.Claim], path: Path) -> list[str]:
+    """0097 FR-4: every staged answer whose ``supersedes`` the ledger cannot honour.
+
+    Checked over the whole file before anything changes, so the result does not
+    depend on the order the answers are applied."""
+    by_id = {c.id: c for c in ledger}
+    pinned_ids = pinned(ledger)
+    retired_keys = {c.key for c in ledger if c.id in pinned_ids}
+    answer_keys = {c.key for c in staged}
+    errors: dict[int, list[str]] = {}
+    for claim in staged:
+        for target_id in claim.supersedes:
+            target = by_id.get(target_id)
+            if target is None:
+                problem = "no such claim in the ledger"
+            elif target.unit != claim.unit:
+                problem = f"claim is on another unit ({target.unit})"
+            elif target.status in _KEPT:
+                problem = f"claim is {target.status}; a human answer is never retired"
+            elif target.key in answer_keys:
+                problem = "an answer in this file affirms that claim"
+                for other in staged:
+                    if other.key == target.key:
+                        errors.setdefault(other.line, []).append(
+                            f"affirms {target_id}, which an answer in this file retires")
+            else:
+                continue
+            errors.setdefault(claim.line, []).append(f"supersedes {target_id}: {problem}")
+        if claim.key in retired_keys:
+            errors.setdefault(claim.line, []).append(
+                "affirms a claim a human already retired (no undo); answer differently")
+    return [f"{path}:{line}: {message}" for line in sorted(errors) for message in errors[line]]
+
+
+def packet_errors(project: Project, target: str, staged: list[va.Claim], path: Path) -> list[str]:
+    """0097 FR-11/FR-12: each answer retires only ids its packet item shows the human.
+
+    The packet is computed from the target, never from the answer; it is read
+    only when some answer carries ``supersedes``."""
+    denials = [c for c in staged if c.supersedes]
+    if not denials:
+        return []
+    packet_path = project.packet(target)
+    resolved = packet_path.resolve()
+    if not resolved.is_relative_to(project.state.resolve()):
+        return [f"{packet_path}: the elicitation packet must lie under {project.state}"]
+    if not resolved.is_file():
+        return [f"{packet_path}: elicitation packet missing; denials are checked against it"]
+    try:
+        items = va.load_packet(resolved)
+    except va.Invalid as exc:
+        return exc.lines()
+    except va.UsageError as exc:
+        return [f"{packet_path}: {exc}"]
+    errors: list[str] = []
+    for claim in denials:
+        name, _, item = claim.source.partition("#")
+        item = item.strip()
+        if name.strip() != packet_path.name:
+            errors.append(f"{path}:{claim.line}: oracle.source must cite {packet_path.name}#<item>")
+            continue
+        shown = items.get(item)
+        if shown is None:
+            errors.append(f"{path}:{claim.line}: no item {item!r} in {packet_path.name} "
+                          "(cite the heading text exactly)")
+            continue
+        hidden = [i for i in claim.supersedes if i not in shown]
+        if hidden:
+            errors.append(f"{path}:{claim.line}: item {item!r} does not retire "
+                          f"{', '.join(hidden)} (its Retires: line lists what the human saw)")
+    return errors
 
 
 def dump_ledger(claims: list[va.Claim]) -> str:
@@ -465,7 +562,11 @@ def cmd_merge(project: Project, raw: str, elicited: str | None) -> list[str]:
         ]
         if wrong:
             raise Refused(*wrong)
-        merged = merge_elicited(ledger, staged)
+        refused = denial_errors(ledger, staged, staged_path)
+        refused += packet_errors(project, target, staged, staged_path)
+        if refused:
+            raise Refused(*refused)
+        merged, retired = merge_elicited(ledger, staged)
     else:
         mined_path = project.mined(target)
         if not mined_path.is_file():
@@ -475,11 +576,19 @@ def cmd_merge(project: Project, raw: str, elicited: str | None) -> list[str]:
             f"{mined_path}:{c.line}: unit {c.unit} does not lie under {target}"
             for c in mined if not va.lies_under(c.module, target)
         ]
-        if outside:
-            raise Refused(*outside)
-        merged = merge_mined(ledger, mined, target)
+        retiring = [
+            f"{mined_path}:{c.line}: mined claims cannot carry supersedes; only elicited answers retire claims"
+            for c in mined if c.supersedes
+        ]
+        if outside or retiring:
+            raise Refused(*outside, *retiring)
+        merged, retired = merge_mined(ledger, mined, target), []
     atomic_write(project.ledger, dump_ledger(merged), "oracle-ledger")
-    return [f"{project.rel(project.ledger)}: {len(merged)} claim(s)"]
+    output = [f"{project.rel(project.ledger)}: {len(merged)} claim(s)"]
+    for claim in retired:
+        output.append(f"retired: {claim.id} {claim.statement}")
+        output += [f"still cited: {claim.id} by {test}" for test in claim.cited_by]
+    return output
 
 
 USAGE = "usage: assess_report.py weak <path> | write <path> | merge <path> [--elicited <file>]"

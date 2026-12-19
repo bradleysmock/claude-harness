@@ -344,3 +344,180 @@ def test_assessment_markdown_sections(tmp_path: Path, capsys: pytest.CaptureFixt
     path.write_text("<!-- test-harness-artifact: assessment/1 -->\n## Target\n## Risk\n## Seams\n"
                     "## Oracle coverage\n## Artifacts\n", encoding="utf-8")
     assert run("assessment", path, capsys)[0] == 1
+
+
+# --------------------------------------------------------------------------- 0097 supersedes
+
+API = "oc-src__pay__api.py"
+
+
+def ledger_with(tmp_path: Path, *extra: str, carrier_status: str = "elicited",
+                supersedes: str = f"[{API}-0003]", target_status: str = "superseded",
+                target_unit: str = "src/pay/api.py::handler") -> Path:
+    text = (FIXTURES / "oracle-ledger.yaml").read_text(encoding="utf-8")
+    text = text.replace("    status: mined", f"    status: {target_status}").replace(
+        "unit: src/pay/api.py::handler", f"unit: {target_unit}")
+    if target_unit.startswith("src/pay/ledger.py"):
+        text = text.replace(f"{API}-0003", "oc-src__pay__ledger.py-0003")
+    text += (f"  - id: {API}-0004\n    unit: src/pay/api.py::handler\n    kind: error\n"
+             "    statement: accepts a missing order id\n"
+             "    oracle: {source: \"elicitation-src__pay.md#handler\", independence: high, authority: high}\n"
+             f"    status: {carrier_status}\n    supersedes: {supersedes}\n" + "".join(extra))
+    path = tmp_path / "oracle-ledger.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_ledger_accepts_supersedes_on_elicited_and_confirmed(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for status in ("elicited", "confirmed"):
+        path = ledger_with(tmp_path, carrier_status=status)
+        assert run("oracle-ledger", path, capsys) == (0, [])
+        claims = va.load_claims(path, "oracle-ledger")
+        assert claims[-1].supersedes == [f"{API}-0003"]
+        assert claims[-1].to_yaml()["supersedes"] == [f"{API}-0003"]
+        assert "supersedes" not in claims[0].to_yaml()
+
+
+@pytest.mark.parametrize(
+    ("value", "rule"),
+    [("[]", "non-empty list"), (f"{API}-0003", "non-empty list"), ("[3]", "non-empty list"),
+     (f"[{API}-0003, {API}-0003]", "twice"), ("[oc-api-0003]", "must be oc-src__pay__api.py-NNNN"),
+     ("[oc-src__pay__ledger.py-0001]", "must be oc-src__pay__api.py-NNNN")],
+)
+def test_supersedes_shape(tmp_path: Path, capsys: pytest.CaptureFixture[str], value: str, rule: str) -> None:
+    path = ledger_with(tmp_path, supersedes=value)
+    code, lines = run("oracle-ledger", path, capsys)
+    assert code == 1 and any(rule in line for line in lines), lines
+    assert all(line.startswith(f"{path}:{line_of(path, f'{API}-0004')}: ") for line in lines), lines
+
+
+@pytest.mark.parametrize("status", ["mined", "conflicted", "unspecified", "superseded"])
+def test_ledger_supersedes_carrier_must_be_kept(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                                status: str) -> None:
+    code, lines = run("oracle-ledger", ledger_with(tmp_path, carrier_status=status), capsys)
+    assert code == 1 and any("only on an elicited or confirmed claim" in line for line in lines), lines
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "rule"),
+    [({"supersedes": f"[{API}-0099]"}, "no such claim"),
+     ({"supersedes": f"[{API}-0004]"}, "itself"),
+     ({"target_status": "mined"}, "is not superseded"),
+     ({"target_unit": "src/pay/api.py::other"}, "another unit")],
+)
+def test_ledger_supersedes_references(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                                      kwargs: dict[str, str], rule: str) -> None:
+    path = ledger_with(tmp_path, **kwargs)
+    code, lines = run("oracle-ledger", path, capsys)
+    assert code == 1 and any(rule in line for line in lines), lines
+    assert any(line.startswith(f"{path}:{line_of(path, f'{API}-0004')}: ") for line in lines)
+
+
+def staged_claims(tmp_path: Path, status: str, supersedes: str = f"[{API}-0003]") -> Path:
+    path = tmp_path / "staged.yaml"
+    path.write_text(
+        "format: claims/1\nclaims:\n  - unit: src/pay/api.py::handler\n    kind: error\n"
+        "    statement: accepts a missing order id\n"
+        "    oracle: {source: \"elicitation-src__pay.md#handler\", independence: high, authority: high}\n"
+        f"    status: {status}\n    supersedes: {supersedes}\n", encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("status", ["mined", "conflicted", "unspecified", "confirmed"])
+def test_staged_supersedes_only_on_elicited(tmp_path: Path, capsys: pytest.CaptureFixture[str], status: str) -> None:
+    code, lines = run("claims", staged_claims(tmp_path, status), capsys)
+    assert code == 1 and any("only on an elicited claim" in line for line in lines), lines
+
+
+def test_staged_supersedes_on_elicited_is_valid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run("claims", staged_claims(tmp_path, "elicited"), capsys) == (0, [])
+    code, lines = run("claims", staged_claims(tmp_path, "elicited", "[oc-src__util-0001]"), capsys)
+    assert code == 1 and any("must be oc-src__pay__api.py-NNNN" in line for line in lines)
+
+
+# --------------------------------------------------------------------------- 0097 packet
+
+PACKET = f"""<!-- test-harness-artifact: packet/1 -->
+# Payments
+
+## handler: missing order id
+Retires: {API}-0003, {API}-0005
+
+Does the handler reject a missing order id with 400? yes / no / correct-it
+
+```text
+## not an item
+Retires: {API}-0009
+```
+
+## rebate cap
+
+Retires: none
+~~~
+## also not an item
+~~~
+"""
+
+
+def packet(tmp_path: Path, text: str = PACKET) -> Path:
+    path = tmp_path / "elicitation-src__pay.md"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_valid_packet(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = packet(tmp_path)
+    assert run("packet", path, capsys) == (0, [])
+    assert va.load_packet(path) == {
+        "handler: missing order id": frozenset({f"{API}-0003", f"{API}-0005"}),
+        "rebate cap": frozenset(),
+    }
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "needle", "rule"),
+    [("<!-- test-harness-artifact: packet/1 -->", "# packet", "# packet", "first line must be"),
+     ("<!-- test-harness-artifact: packet/1 -->", "<!-- test-harness-artifact: seam-map/1 -->",
+      "seam-map/1", "expected 'packet'"),
+     ("## rebate cap", "## handler: missing order id", "Retires: none", "duplicate item"),
+     (f"Retires: {API}-0003, {API}-0005", "Retires:", "Retires:", "Retires:"),
+     (f"Retires: {API}-0003, {API}-0005", f"Retires: {API}-0003, oc-bad", "oc-bad", "oc-bad"),
+     (f"Retires: {API}-0003, {API}-0005\n", "\n", "## handler", "first non-blank line"),
+     ("\nRetires: none\n~~~", "\n```\nRetires: none\n```\n~~~", "## rebate cap", "first non-blank line"),
+     ("~~~\n## also not an item\n~~~\n", "~~~\n## also not an item\n", "~~~", "unclosed")],
+)
+def test_packet_rules(tmp_path: Path, capsys: pytest.CaptureFixture[str],
+                      old: str, new: str, needle: str, rule: str) -> None:
+    assert PACKET.count(old) >= 1, old
+    path = packet(tmp_path, PACKET.replace(old, new, 1))
+    code, lines = run("packet", path, capsys)
+    assert code == 1 and any(rule in line for line in lines), lines
+    if rule == "duplicate item":
+        assert lines == [f"{path}:{line_of(path, 'Retires: none') - 2}: duplicate item "
+                         "'handler: missing order id'"]
+    with pytest.raises(va.Invalid):
+        va.load_packet(path)
+
+
+def test_packet_unknown_version_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run("packet", packet(tmp_path, PACKET.replace("packet/1", "packet/2")), capsys)[0] == 2
+
+
+def test_packet_ids_must_be_comma_separated(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = packet(tmp_path, PACKET.replace(f"{API}-0003, {API}-0005", f"{API}-0003 {API}-0005"))
+    code, lines = run("packet", path, capsys)
+    assert code == 1 and any("Retires:" in line for line in lines), lines
+
+
+def test_packet_headings_follow_markdown(tmp_path: Path) -> None:
+    text = PACKET.replace("## rebate cap", "  ## rebate cap ##") + (
+        "<!--\n## hidden\nRetires: oc-src__pay__api.py-0009\n-->\n##\tTabbed\nRetires: none\n")
+    assert va.load_packet(packet(tmp_path, text)) == {
+        "handler: missing order id": frozenset({f"{API}-0003", f"{API}-0005"}),
+        "rebate cap": frozenset(), "Tabbed": frozenset(),
+    }
+
+
+def test_packet_unclosed_comment_is_a_violation(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, lines = run("packet", packet(tmp_path, PACKET + "<!-- open\n"), capsys)
+    assert code == 1 and any("unclosed HTML comment" in line for line in lines), lines
