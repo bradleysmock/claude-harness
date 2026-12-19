@@ -14,7 +14,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0097\ntitle: test-harness: elicited denials supersede the claims they reject\nbranch: ticket/0097-test-harness-elicit-denials\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-19\n"
+  "status.md": "status: solution\nticket: 0097\ntitle: test-harness: elicited denials supersede the claims they reject\nbranch: ticket/0097-test-harness-elicit-denials\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-19\n"
  },
  "issue": 116,
  "key": "e5e014e0fa71409d94737a633a621275",
