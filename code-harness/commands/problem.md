@@ -447,6 +447,8 @@ If a fix pass edited anything, return to Phase 5's `next`: the edit has not been
 
 ## Checkpoint 1 — Present to Lead
 
+**test-harness handoff (ticket 0093).** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/test_harness_link.py" handoff <ticket-dir> <project>` and, when it prints a block, show it under "### test-harness handoff" below. It is advisory and never blocks: it prints nothing unless test-harness is installed, always exits 0, and an internal error is one "handoff check skipped" line. Approval does not wait on it.
+
 Present a concise summary and wait for approval:
 
 ```
@@ -465,6 +467,9 @@ Present a concise summary and wait for approval:
 
 ### Open questions
 <Any unresolved items from requirements. Empty if none.>
+
+### test-harness handoff
+<The handoff block, verbatim; omit this section when it printed nothing.>
 
 ---
 Approve to begin implementation? (yes / no / feedback)

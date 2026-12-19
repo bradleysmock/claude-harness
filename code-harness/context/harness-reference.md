@@ -300,6 +300,14 @@ Three hooks enforce quality at write-time and turn-end:
 | Go         | build → vet → tests                   | build → vet → staticcheck → tests                 |
 | Rust       | check → clippy → tests                | check → clippy → tests → audit                    |
 
+In directory mode every suite starts with `secrets`, then `frozen-net` (ticket 0093), then the language gates above, with the same fail-fast short-circuit after each.
+
+#### Frozen net (test-harness) and the handoff
+
+`frozen-net` checks test-harness's frozen characterization net, `<project>/.test-harness/frozen-net.txt` (absolute path and sha256 per file). It adds **no result** when no manifest applies, so a repo without one sees an unchanged payload. In the main checkout the working manifest is trusted; in a linked worktree only the manifest committed at the merge base of the branch and `refs/heads/main` (else `refs/heads/master`) is (`lib/test_harness_paths.py`). A repo that keeps a stale `main` beside the `master` it uses anchors on the stale `main`, so the gate misattributes a net frozen on `master` until `main` is deleted or updated. Codes: `FROZEN_NET_CHANGED` and `FROZEN_NET_MISSING` (a net file differs or is gone), `FROZEN_NET_MANIFEST_CHANGED` (the branch changed the manifest), `FROZEN_NET_STALE_BASE` (the net was frozen or changed on main after the branch point: commit it on main and rebase), `TOOL_ERROR` (the net could not be checked). Its policy is fixed: required, `pause_for_human`, and any `[policy]` key naming it is a config error; a failure is the policy pause halt, never repaired. Every squash in `lib/ticket.py` also refuses a branch that changes a manifest or a listed net file at the merge base or at the commit it lands on.
+
+The handoff, `python3 "${CLAUDE_PLUGIN_ROOT}/lib/test_harness_link.py" handoff <ticket-dir> <project>`, runs at Checkpoint 1 and before build Step 4 when test-harness is installed. It lists the ticket's touched files no test references, with `/test-harness:assess` and `/test-harness:run-module` suggestions, and what test-harness's `assessment/1` reports say about each. It is advisory, always exits 0 and never blocks.
+
 #### Directory-mode test gate: full suite + baseline-delta (all four languages)
 
 In **directory mode** the `test` gate runs the **entire** suite and fails only on

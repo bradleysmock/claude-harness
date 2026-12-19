@@ -445,18 +445,22 @@ def test_commands_use_only_weland_tools(name: str, tool: str) -> None:
         assert forbidden not in text.lower()
 
 
-# --------------------------------------------------------------------------- FR-11, NFR-1
+# --------------------------------------------------------------------------- NFR-1
 
 
 @needs_source
 def test_code_harness_is_unchanged_on_this_branch() -> None:
-    base = subprocess.run(["git", "-C", str(REPO), "merge-base", "HEAD", "refs/heads/main"],
-                          capture_output=True, text=True, check=False)
-    if base.returncode != 0:
-        pytest.skip("no main branch to compare with")
-    diff = subprocess.run(["git", "-C", str(REPO), "diff", "--name-only", base.stdout.strip(), "HEAD",
-                           "--", "code-harness"], capture_output=True, text=True, check=True)
-    assert diff.stdout == ""
+    """Code-harness changes on this branch reach Weland only as synced copies.
+
+    0094 itself changed nothing under code-harness. Later branches may, but
+    every copied file must then be re-imported or recorded on the same branch,
+    so no copied source differs from its recorded blob."""
+    import sys
+
+    result = subprocess.run([sys.executable, str(PLUGIN_ROOT / "tools" / "drift.py"), "check"],
+                            capture_output=True, text=True, check=False)
+    source_kinds = ("SOURCE_CHANGED", "SOURCE_ADDED", "SOURCE_MISSING", "BASELINE_UNRESOLVABLE")
+    assert [line for line in result.stdout.splitlines() if line.startswith(source_kinds)] == []
 
 
 def test_imports_resolve_to_weland() -> None:

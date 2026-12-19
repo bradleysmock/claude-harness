@@ -52,7 +52,7 @@ and returns one of three outcomes:
 
 Do **not** ask the lead, and never `accept`. Autopilot takes at most one automatic grant per code loop, only for cause `recurrence` or `cap`.
 
-For those causes, read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it (grant, diagnosis, then rewrite if still blocking). For any other cause, or if the grant is refused, treat it as exhausted.
+For those causes, read `${CLAUDE_PLUGIN_ROOT}/context/flows/repair-escalation.md` and follow it (grant, diagnosis, then rewrite if still blocking). For any other cause, or if the grant is refused, treat it as exhausted. A failing `frozen-net` gate (ticket 0093) is never repaired by autopilot: it is `build-ticket.md`'s **policy pause halt**, which stops autopilot for the lead, and every squash refuses a changed net, so auto-deliver cannot merge one.
 
 **If repair-escalation returns succeeded** → resume `build-ticket.md` at Step 7b (craft polish, then `review-ready`), then Step B.
 

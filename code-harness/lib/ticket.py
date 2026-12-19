@@ -445,6 +445,30 @@ def _append_lifecycle(
     ledger_append(repo, build, push=push, max_retries=5)
 
 
+def _branch_tip(repo: Path, branch: str) -> str:
+    """The SHA `refs/heads/<branch>` names: the full ref, never the short name,
+    which a same-named tag would shadow. The frozen-net check and the squash
+    both use this one SHA, so a branch that moves between them cannot slip a
+    changed net past the check. (The review-readiness check resolves the
+    branch on its own, before this.)"""
+    resolved = git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}", check=False)
+    if resolved.returncode != 0:
+        raise RuntimeError(f"no local branch {branch!r} to deliver")
+    return resolved.stdout.strip()
+
+
+def _refuse_frozen_net(repo: Path, tip: str, verb: str) -> None:
+    """Refuse, before anything is merged, a squash that changes a test-harness
+    frozen net (ticket 0093, FR-12)."""
+    from gates.frozen_net import check_delivery
+
+    errors = check_delivery(repo, tip)
+    if errors:
+        codes = ", ".join(sorted({error.code or "" for error in errors}))
+        details = "; ".join(error.message for error in errors)
+        raise RuntimeError(f"{verb}: refusing to deliver ({codes}): {details}. Nothing was merged.")
+
+
 def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, str]:
     """Squash-merge `branch`, fold the `→ done` transition + `completed/` archive
     into that one commit. Leaves the branch and worktree untouched — this is the
@@ -463,13 +487,15 @@ def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, 
     # stop before anything is staged.
     _backend(repo).check_writable(repo)
     review_loop.require_ready(repo, "code", slug, branch)
+    tip = _branch_tip(repo, branch)
+    _refuse_frozen_net(repo, tip, "deliver_commit")
     # 0. Record the pre-merge SHA (used by a post-merge smoke-test revert report;
     #    distinct from the merge-commit SHA captured below).
     pre_merge_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
 
     # 1. Stage the whole branch diff (code + branch's ticket directory) — no commit,
     #    and no merge commit, so commits-since-claim stays at one.
-    git(repo, "merge", "--squash", branch)
+    git(repo, "merge", "--squash", tip)
 
     # 2-4. Fold the → done transition + the archive into the pending commit.
     _fold_archive(repo, slug)
@@ -608,10 +634,13 @@ def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
     return result["subject"]
 
 
-def _check_batch(repo: Path, batch_branch: str, members: list[dict[str, str]]) -> list[str]:
+def _check_batch(
+    repo: Path, batch_branch: str, members: list[dict[str, str]], tip: str
+) -> list[str]:
     """Refuse, before anything changes, unless the batch is `ready`, its member
     heads chain along the batch branch to its tip, and the members are the
-    reviewed ones. Returns the members' ticket directories from the git top level.
+    reviewed ones. `tip` is the batch branch's SHA, resolved once by the caller.
+    Returns the members' ticket directories from the git top level.
 
     Only commits inside those directories may follow the last head: the batch
     review record, statuses, and critique pointers."""
@@ -621,7 +650,6 @@ def _check_batch(repo: Path, batch_branch: str, members: list[dict[str, str]]) -
     review_loop.require_ready(repo, "batch", slugs[0], batch_branch, members=slugs)
     offset = worktrees.project_offset(repo)
     ticket_dirs = [(offset / layout.TICKETS_DIR / slug).as_posix() for slug in slugs]
-    tip = git(repo, "rev-parse", "--verify", f"refs/heads/{batch_branch}").stdout.strip()
     chain = [member["head"] for member in members] + [tip]
     for older, newer in zip(chain, chain[1:]):
         found = git(repo, "merge-base", "--is-ancestor", older, newer, check=False)
@@ -683,12 +711,20 @@ def deliver_squash_batch(
     no commit or index state is touched."""
     backend = _backend(repo)
     backend.check_writable(repo)
+    # One SHA for the batch tip: the marker probe, the checks, the frozen-net
+    # refusal and the ticket-directory reads all see the same commit. A missing
+    # branch still reaches the marker probe (which then reads nothing there)
+    # and is refused just after it.
+    try:
+        tip = _branch_tip(repo, batch_branch)
+    except RuntimeError:
+        tip = None
     marked = [
         member["slug"]
         for member in members
         if any(
             backend.read_at(repo, rev, member["slug"], layout.REFINE_MARKER) is not None
-            for rev in (member["head"], batch_branch)
+            for rev in (member["head"], tip or f"refs/heads/{batch_branch}")
         )
     ]
     if marked:
@@ -700,7 +736,9 @@ def deliver_squash_batch(
             "was attempted; the batch branch and all member branches are intact."
         )
 
-    ticket_dirs = _check_batch(repo, batch_branch, members)
+    tip = tip or _branch_tip(repo, batch_branch)
+    ticket_dirs = _check_batch(repo, batch_branch, members, tip)
+    _refuse_frozen_net(repo, tip, "deliver_squash_batch")
     top = Path(git(repo, "rev-parse", "--show-toplevel").stdout.strip())
 
     subjects: list[str] = []
@@ -720,8 +758,8 @@ def deliver_squash_batch(
                 f"{prev}..{head} conflicted: {picked.stderr.strip()} — batch branch "
                 f"{batch_branch!r} and all member branches left intact."
             )
-        if git(top, "ls-tree", batch_branch, "--", ticket_dir).stdout.strip():
-            git(top, "checkout", batch_branch, "--", ticket_dir)
+        if git(top, "ls-tree", tip, "--", ticket_dir).stdout.strip():
+            git(top, "checkout", tip, "--", ticket_dir)
         _fold_archive(repo, slug)
         subject = f"feat: {slug} {title} (squash)"
         gitio.commit(repo, subject)

@@ -12,6 +12,8 @@ This flow returns one of two signals to the caller:
 - **succeeded**: `next` says `ready` (ticket status is unchanged by this flow)
 - **exhausted**: the loop escalated again
 
+**Frozen net (ticket 0093).** A failing `frozen-net` gate result is never repaired here. If the current gate findings include one, stop this flow and perform `build-ticket.md`'s **policy pause halt** (with its frozen-net errors and remedies); return **exhausted**. Neither phase deletes, rewrites or regenerates a file listed in a trusted `.test-harness/frozen-net.txt`, or the manifest itself: drop any such path from Phase 1's "Target locations" before Phase 2.
+
 ## Phase 1 — Diagnostic subagent
 
 **Scoped standards.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" mode`. `root-only`: nothing changes. `scoped`: also run `python3 "${CLAUDE_PLUGIN_ROOT}/validators/standards_validator.py" --all-scopes`, **skip** the `_standards.md` include, run `python3 "${CLAUDE_PLUGIN_ROOT}/lib/standards.py" resolve <target files>` for the failing files, load the file it prints, and paste its contents into the subagent brief here and in later phases — it is the only standards context (see "Scoped standards" in `${CLAUDE_PLUGIN_ROOT}/context/harness-reference.md`). Any non-zero exit **halts**: show stderr and stop.
@@ -74,7 +76,7 @@ Return to the review loop (harness-reference "Review Loop"): `next`, spawn, `rec
 
 ## Phase 2 — Strategy reset
 
-Delete only the file(s) identified in Phase 1's "Target locations" output from the worktree (do not delete all worktree changes; do not use `git checkout` — the goal is a clean slate for the target files, not the last committed version):
+Delete only the file(s) identified in Phase 1's "Target locations" output from the worktree, never a frozen net file or manifest (see **Frozen net** above) (do not delete all worktree changes; do not use `git checkout` — the goal is a clean slate for the target files, not the last committed version):
 
 ```
 rm <project>/<target_file>

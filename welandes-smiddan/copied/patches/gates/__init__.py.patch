@@ -94,7 +94,7 @@
  
      After the language-specific phases pass, a coverage gate is appended when
      ``standards_path`` is provided (see :func:`_append_coverage_gate`), followed by
-@@ -580,7 +586,7 @@
+@@ -593,7 +599,7 @@
      if fail_fast and not all(r.passed for r in results):
          return results
      # Coverage runs after the language/test gates pass (FR-1), before dep-audit.

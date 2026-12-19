@@ -565,6 +565,9 @@ def run_suite_on_dir(
     whose scope does not overlap the diff is skipped; the coverage/dep-audit/SAST
     phases are unaffected — they still run only after the language gates pass.
 
+    The frozen-net gate (ticket 0093) runs right after secrets, before the
+    language gates, and is omitted when no manifest applies.
+
     The secrets gate runs first, before language dispatch, via a single
     pre-dispatch insertion (ticket 0029, FR-2/FR-8) so every language inherits it
     with no per-language edit. Unlike the advisory coverage/dep-audit/sast phases
@@ -573,16 +576,26 @@ def run_suite_on_dir(
     runs (a leaked secret is the highest-severity defect — fail as early as
     possible); the returned list then holds only the secrets result.
     """
+    from gates.frozen_net import run_frozen_net_gate
     from gates.secrets import run_secrets_gate
     secrets_result = run_secrets_gate(Path(directory))
     if fail_fast and not secrets_result.passed:
         return [secrets_result]
+    # The frozen-net gate (ticket 0093) follows secrets with the same fail-fast
+    # short-circuit. It adds no result at all when no test-harness manifest
+    # applies, so a repo without a frozen net sees the payload it always did.
+    leading = [secrets_result]
+    net_result = run_frozen_net_gate(directory)
+    if net_result is not None:
+        leading.append(net_result)
+        if fail_fast and not net_result.passed:
+            return leading
     results = _language_suite_on_dir(
         language, directory, fail_fast=fail_fast, config=config,
         overrides=overrides, changed_files=changed_files,
         max_workers=max_workers, log_dir=log_dir,
     )
-    results.insert(0, secrets_result)
+    results[0:0] = leading
     if fail_fast and not all(r.passed for r in results):
         return results
     # Coverage runs after the language/test gates pass (FR-1), before dep-audit.

@@ -289,8 +289,8 @@ dest_sha256 = "5a2c4165c3969abf2bfb5d37d9128f20db03d38e49521b54d19bccc3bc80c293"
 [[file]]
 dest = "gates/__init__.py"
 source = "gates/__init__.py"
-source_blob = "815090d83178b8610ac94b94aa59263a4772b890"
-dest_sha256 = "4af9ee41fae702d7f438923eed4dd5d469d46b271adf4de7890c78d15bbc2c4a"
+source_blob = "37a0ea95f22a7c4a7abd96c9856acb0c3e1bc68f"
+dest_sha256 = "b1ed606799ef6ed77c69091566db1e0188fb474292fdb4c1b5891cb26bf12de3"
 
 [[file]]
 dest = "gates/_baseline.py"
@@ -371,6 +371,12 @@ source_blob = "24fe616665f4034d18688533e6f619186c4607b2"
 dest_sha256 = "b01d522bea68e60982fc9c90788826cbd87c9b375a0cdc62ff86e01e703ef695"
 
 [[file]]
+dest = "gates/frozen_net.py"
+source = "gates/frozen_net.py"
+source_blob = "2723833f51f3b4f84e8b38a750e4ff24ffa06e4a"
+dest_sha256 = "dc40a0b3b84c2fff65e73b12b0bfa066c763f8b834927cf2b4365986369e66b9"
+
+[[file]]
 dest = "gates/gate_graph.py"
 source = "gates/gate_graph.py"
 source_blob = "4ada370c8aedcf7b0c2310361c8488fdda5ee3eb"
@@ -397,8 +403,8 @@ dest_sha256 = "96024ba6cfddd592971c8c4c3178b479d67e35e823cf7579eb80f1374545f37a"
 [[file]]
 dest = "gates/policy.py"
 source = "gates/policy.py"
-source_blob = "d05a94bf452a971e34db7005a9325d48a7ff22ce"
-dest_sha256 = "b5b347819d90fe7dd9083fe5474f319c7eaea641e0f093b7bf6a7a4380b5e709"
+source_blob = "2ef27279f7795a69266d3ddb3ab248faea0e060b"
+dest_sha256 = "4cb39ccfc061bfde36cf71298d2e8133aa1cfe10c039b0d38ffae07e831d303c"
 
 [[file]]
 dest = "gates/pr_commenter.py"
@@ -531,6 +537,12 @@ dest = "lib/settings.py"
 source = "lib/settings.py"
 source_blob = "40727638ba5aed1744b02d5259863780e849c79e"
 dest_sha256 = "b75f5292ad423281450dcc115ed3657bffb6e27a823e29fa63196a9d28841b8a"
+
+[[file]]
+dest = "lib/test_harness_paths.py"
+source = "lib/test_harness_paths.py"
+source_blob = "9f226235d958fca10596442ae599ae4d0d3ac3fc"
+dest_sha256 = "96acb39d7b1e94d5056967eeacd4ce18f1043235a00a952fa1ebb1fbe60942bb"
 
 [[file]]
 dest = "lib/worktrees.py"
@@ -723,6 +735,12 @@ dest = "tests/test_0091_report.py"
 source = "tests/test_0091_report.py"
 source_blob = "40f4cfe766b8119f35603c252af581af026fd0d8"
 dest_sha256 = "da3326b1e534b88351790e6166c2e736f064a066a15f686ea29fde34a6e184ec"
+
+[[file]]
+dest = "tests/test_0093_frozen_net.py"
+source = "tests/test_0093_frozen_net.py"
+source_blob = "a6518d297cd7d038cb596cb20a3c06ebf6c111d2"
+dest_sha256 = "2f0ce87d1e9cb5b02e94fec5700f1cbf06584b0acf6a0b4d3ca6932e11077161"
 
 [[file]]
 dest = "tests/test_coverage_gate.py"

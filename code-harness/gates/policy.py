@@ -35,24 +35,29 @@ from lib.models import GateResult, LanguageResult, StackName
 _POLICY_LANGUAGE_GATES: dict[str, frozenset[str]] = {
     StackName.PYTHON.value: frozenset({
         "lint", "type_check", "test", "security",
-        "secrets", "coverage", "dep-audit", "sast",
+        "secrets", "frozen-net", "coverage", "dep-audit", "sast",
     }),
     StackName.TYPESCRIPT.value: frozenset({
         "type_check", "lint", "test",
-        "secrets", "coverage", "dep-audit", "sast",
+        "secrets", "frozen-net", "coverage", "dep-audit", "sast",
     }),
     StackName.GO.value: frozenset({
         "build", "vet", "test",
-        "secrets", "coverage", "dep-audit", "sast",
+        "secrets", "frozen-net", "coverage", "dep-audit", "sast",
     }),
     StackName.RUST.value: frozenset({
         "check", "clippy", "test",
-        "secrets", "coverage", "dep-audit", "sast",
+        "secrets", "frozen-net", "coverage", "dep-audit", "sast",
     }),
 }
 
 #: Gates that run once, independent of any language dispatch.
 _POLICY_GLOBAL_GATES: frozenset[str] = frozenset({"commit_lint"})
+
+#: Gates whose disposition is fixed: required, `pause_for_human`, and not
+#: configurable. A failing frozen net is always the lead's decision (ticket
+#: 0093), so any `[policy]` key naming one is a config error.
+_FIXED_PAUSE_GATES: frozenset[str] = frozenset({"frozen-net"})
 
 #: Outcome severity ordering — the worst one across all required gates wins.
 _SEVERITY_RANK: dict[str, int] = {"promote": 0, "pause_for_human": 1, "block": 2}
@@ -97,7 +102,9 @@ def _default_rules() -> list[PolicyRule]:
     rules: list[PolicyRule] = []
     for language, gates in sorted(_POLICY_LANGUAGE_GATES.items()):
         for gate in sorted(gates):
-            rules.append(PolicyRule(gate=f"{language}.{gate}", required=True, on_block="fail"))
+            on_block: Literal["fail", "pause_for_human", "warn"] = (
+                "pause_for_human" if gate in _FIXED_PAUSE_GATES else "fail")
+            rules.append(PolicyRule(gate=f"{language}.{gate}", required=True, on_block=on_block))
     for gate in sorted(_POLICY_GLOBAL_GATES):
         rules.append(PolicyRule(gate=f"global.{gate}", required=True, on_block="fail"))
     return rules
@@ -151,6 +158,11 @@ def load_policy(standards_text: str) -> list[PolicyRule]:
         gate_ref = f"{parts[0]}.{parts[1]}"
         field = parts[2]
         _validate_gate_ref(gate_ref)
+        if parts[1] in _FIXED_PAUSE_GATES:
+            raise PolicyConfigError(
+                f"{key!r}: the {parts[1]} gate is always required and pauses for the lead; "
+                "its policy cannot be configured"
+            )
         if field not in _POLICY_FIELDS:
             raise PolicyConfigError(f"unknown policy field: {field!r}")
         current = rules_by_gate.get(gate_ref)

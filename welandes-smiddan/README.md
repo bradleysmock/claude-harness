@@ -60,6 +60,7 @@ The two plugins' suites run separately: run `pytest` from `welandes-smiddan/` fo
 - `test_0077_external_gates_integration.py`
 - `test_0083_typed_helpers.py`
 - `test_0091_report.py`
+- `test_0093_frozen_net.py`
 - `test_coverage_gate.py`
 - `test_dep_audit.py`
 - `test_dep_audit_wiring.py`
