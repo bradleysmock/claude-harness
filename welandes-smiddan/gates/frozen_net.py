@@ -88,7 +88,6 @@ def parse_manifest(text: str, project: Path) -> list[tuple[Path, str]]:
     return entries
 
 
-
 class UnreadableError(Exception):
     """A net file or manifest exists but cannot be read (e.g. no permission)."""
 
