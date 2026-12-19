@@ -80,13 +80,17 @@ def project_from_env() -> Project:
     return Project(va.project_root())
 
 
-def normalize(raw: str, root: Path) -> str:
-    """FR-2/FR-7: turn ``./src/``, ``src``, an absolute path, … into module form."""
+def contained(raw: str, root: Path) -> Path:
+    """:func:`va.contained`, refusing (exit 2) a path outside ``root``."""
     try:
-        resolved = va.contained(raw, root)
+        return va.contained(raw, root)
     except va.UsageError as exc:
         raise Refused(f"{raw}: {exc}") from None
-    module = resolved.relative_to(root).as_posix()
+
+
+def normalize(raw: str, root: Path) -> str:
+    """FR-2/FR-7: turn ``./src/``, ``src``, an absolute path, … into module form."""
+    module = contained(raw, root).relative_to(root).as_posix()
     return "." if module in ("", ".") else module
 
 
@@ -448,10 +452,7 @@ def cmd_merge(project: Project, raw: str, elicited: str | None) -> list[str]:
     target = normalize(raw, project.root)
     ledger = load_ledger(project)
     if elicited is not None:
-        try:
-            staged_path = va.contained(elicited, project.root)
-        except va.UsageError as exc:
-            raise Refused(f"{elicited}: {exc}") from None
+        staged_path = contained(elicited, project.root)
         if not staged_path.is_relative_to(project.state / "elicited"):
             raise Refused(f"{elicited}: staged answers must lie under {project.state / 'elicited'}")
         if not staged_path.is_file():
