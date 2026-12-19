@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"2b2e7d8d3464795425e854b32237442ed39a2a4528ae2531a1c006e1ce01e757\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"1640cb42d993390c\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0097\ntitle: test-harness: elicited denials supersede the claims they reject\nbranch: ticket/0097-test-harness-elicit-denials\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-19\ntype: feature\neffort: small\n"
  },
  "issue": 116,
