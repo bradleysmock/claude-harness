@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: claimed\nticket: 0099\ntitle: Stop hooks gate every review-ready ticket with the engine's own result and never deadlock\nbranch: ticket/0099-stop-hook-gates-every-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-20\n"
  },
- "issue": null,
+ "issue": 118,
  "key": "ecc8bf2871bd4e5384ec500b545aab74",
  "obsolete": [],
  "pending": null
