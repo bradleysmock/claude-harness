@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"f0f3fb15aa3b7f3aad37881ddbf47516deaa0fc787f909fb48a6cf1fe501c3b7\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"dab2d06d90a754be\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0099\ntitle: Stop hooks gate every review-ready ticket with the engine's own result and never deadlock\nbranch: ticket/0099-stop-hook-gates-every-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-20\ntype: bug\neffort: medium\n"
  },
  "issue": 118,
