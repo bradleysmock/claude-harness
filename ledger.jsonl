@@ -194,3 +194,4 @@
 {"event":"claim","number":97,"slug":"test-harness-elicit-denials","title":"test-harness: elicited denials supersede the claims they reject","owner":"bradleysmock@gmail.com","branch":"ticket/0097-test-harness-elicit-denials","ts":"2026-12-19T15:54:49+00:00"}
 {"event":"delivered","number":97,"sha":"6aafa251f9168124f71630e991bc457468632aae","ts":"2026-12-19T20:01:24+00:00"}
 {"event":"claim","number":98,"slug":"trusted-grading-config","title":"Grading configuration and promotion come from the trusted checkout; unknown gate failures block","owner":"bradleysmock@gmail.com","branch":"ticket/0098-trusted-grading-config","ts":"2026-12-20T14:40:32+00:00"}
+{"event":"claim","number":99,"slug":"stop-hook-gates-every-ticket","title":"Stop hooks gate every review-ready ticket with the engine's own result and never deadlock","owner":"bradleysmock@gmail.com","branch":"ticket/0099-stop-hook-gates-every-ticket","ts":"2026-12-20T14:40:51+00:00"}
