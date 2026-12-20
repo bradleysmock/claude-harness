@@ -32,7 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [\n    {\n     \"type\": \"rejected\"\n    }\n   ],\n   \"pending\": {\n    \"panels\": [\n     \"ai-llm\",\n     \"core\",\n     \"python\",\n     \"testing\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"39f029a4ec1311ae28a4a01f8115a2c3f69afe9bc5f3b0a6c39b41111a5eec5d\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"e1019eb7c3100266\"\n   }\n  }\n },\n \"version\": 1\n}\n",
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [\n    {\n     \"type\": \"rejected\"\n    }\n   ],\n   \"pending\": {\n    \"panels\": [\n     \"AI/LLM\",\n     \"Core\",\n     \"Python\",\n     \"Testing\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"39f029a4ec1311ae28a4a01f8115a2c3f69afe9bc5f3b0a6c39b41111a5eec5d\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"4215d4f1f1e22178\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0100\ntitle: Welandes Smi\u00f0\u00f0an phase 2: the ledger, its MCP tools and invalidation rules\nbranch: ticket/0100-weland-phase2-ledger\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-20\ntype: feature (inferred)\neffort: large\nmilestone: \n"
  },
  "issue": 119,
