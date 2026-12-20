@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": null,
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: claimed\nticket: 0098\ntitle: Grading configuration and promotion come from the trusted checkout; unknown gate failures block\nbranch: ticket/0098-trusted-grading-config\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-20\n"
+ },
+ "issue": null,
+ "key": "22e356a777bf4e2bad9d57585a82f076",
+ "obsolete": [],
+ "pending": null
+}
