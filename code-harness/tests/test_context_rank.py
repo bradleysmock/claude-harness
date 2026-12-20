@@ -15,7 +15,6 @@ from lib.context_rank import (
     get_or_generate_pack,
 )
 
-
 #: ranking needs a real `rg` binary; without one gather_context returns [] by design.
 needs_rg = pytest.mark.skipif(shutil.which("rg") is None, reason="rg binary not on PATH")
 
