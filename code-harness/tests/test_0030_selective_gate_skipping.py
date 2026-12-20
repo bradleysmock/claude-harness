@@ -326,6 +326,7 @@ def test_server_no_changed_files_omits_any_skipped(monkeypatch, tmp_path: Path) 
     record: list[dict] = []
     _install_fake_suite(monkeypatch, record)
     out = json.loads(server.gate_run_on_dir(str(tmp_path), "python", str(tmp_path)))
+    assert out.pop("promotion")["outcome"] == "promote"  # ticket 0098
     assert out == {"passed": True, "language": "python"}  # byte-for-byte prior shape
     assert "changed_files" not in record[0]
 
@@ -338,6 +339,7 @@ def test_server_caps_oversize_changed_files(monkeypatch, tmp_path: Path) -> None
     out = json.loads(server.gate_run_on_dir(str(tmp_path), "python", str(tmp_path),
                                             changed_files=huge))
     # Oversize list treated as None -> all gates run, no skip, prior shape.
+    assert out.pop("promotion")["outcome"] == "promote"  # ticket 0098
     assert out == {"passed": True, "language": "python"}
     assert "changed_files" not in record[0]
 

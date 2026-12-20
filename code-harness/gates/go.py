@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -311,6 +312,7 @@ def _baseline(directory: Path, base: str = "main", timeout: int = 180) -> _bl.Su
         directory, base, timeout,
         merge_base_fn=_merge_base_sha, compute_fn=_collect_baseline,
         read_cache=_bl.read_collection_cache, write_cache=_bl.write_collection_cache,
+        language="go",
     )
 
 
@@ -354,6 +356,7 @@ def run_go_suite_on_dir(
     changed_files: list[str] | None = None,
     max_workers: int | None = None,
     log_dir: Path | None = None,
+    blocking: Callable[[GateResult], bool] | None = None,
 ) -> list[GateResult]:
     """Directory mode: build / vet / test via ``GateScheduler``.
 
@@ -376,4 +379,5 @@ def run_go_suite_on_dir(
         scope_check=has_scope_match,
         fail_fast=fail_fast, config=config, overrides=overrides,
         changed_files=changed_files, max_workers=max_workers, log_dir=log_dir,
+        blocking=blocking,
     )

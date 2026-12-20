@@ -109,6 +109,7 @@ class GateScheduler:
         log_dir: Path | None = None,
         *,
         fail_fast: bool = False,
+        blocking: Callable[[GateResult], bool] | None = None,
         _clock: Callable[[], float] = time.monotonic,
     ) -> None:
         missing = [g for g in gates if g not in gate_fns]
@@ -120,6 +121,9 @@ class GateScheduler:
         self.max_workers = max_workers
         self.log_dir = log_dir
         self.fail_fast = fail_fast
+        #: Ticket 0098: under ``fail_fast``, only a result this predicate calls
+        #: blocking stops the run (None: every failure does).
+        self.blocking = blocking
         self._clock = _clock
         self._writer = LogWriter(log_dir) if log_dir is not None else None
         self._lock = threading.Lock()
@@ -128,6 +132,10 @@ class GateScheduler:
 
     def _can_submit(self, in_flight: int) -> bool:
         return self.max_workers is None or in_flight < self.max_workers
+
+    def _stops_run(self, result: GateResult) -> bool:
+        """Under ``fail_fast``, whether a non-passing ``result`` latches the run (ticket 0098)."""
+        return self.fail_fast and (self.blocking is None or self.blocking(result))
 
     def _skip_result(self, gate: str, failed_prereqs: list[str]) -> GateResult:
         """A skip-status result for a gate whose prerequisite failed (FR-6)."""
@@ -224,7 +232,7 @@ class GateScheduler:
         with ThreadPoolExecutor(max_workers=self.max_workers) as pool:
             while True:
                 if not stopped:
-                    self._dispatch_ready(
+                    stopped = self._dispatch_ready(
                         pool, directory, remaining, results, passed, failed, in_flight
                     )
                 if not in_flight:
@@ -238,7 +246,7 @@ class GateScheduler:
                         passed.add(gate)
                     else:
                         failed.add(gate)
-                        if self.fail_fast:
+                        if self._stops_run(result):
                             stopped = True
 
         return [results[g] for g in self.gates if g in results]
@@ -252,8 +260,11 @@ class GateScheduler:
         passed: set[str],
         failed: set[str],
         in_flight: dict[Future[GateResult], str],
-    ) -> None:
+    ) -> bool:
         """Skip dependents of failed prereqs and submit every ready gate, up to cap.
+
+        Returns True when, under ``fail_fast``, a skip result is itself blocking
+        (ticket 0098): the run then stops dispatching, as for a gate failure.
 
         Loops until a full pass makes no further progress: resolving one skip can
         unblock the next (a chain of dependents collapses in one call), and freeing a
@@ -266,10 +277,13 @@ class GateScheduler:
                 prereqs = self.gate_graph.get(gate, [])
                 blocked = [p for p in prereqs if p in failed]
                 if blocked:
-                    results[gate] = self._skip_result(gate, blocked)
+                    skip = self._skip_result(gate, blocked)
+                    results[gate] = skip
                     failed.add(gate)
                     remaining.remove(gate)
                     progressed = True
+                    if self._stops_run(skip):
+                        return True
                     continue
                 if all(p in passed for p in prereqs):
                     if not self._can_submit(len(in_flight)):
@@ -281,3 +295,4 @@ class GateScheduler:
                     in_flight[future] = gate
                     remaining.remove(gate)
                     progressed = True
+        return False

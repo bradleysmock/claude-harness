@@ -222,33 +222,25 @@ Write the spec's implementation source **directly** to `<project>/<spec.target_f
 
 **f. Integration gate (directory mode):**
 
-Call `gate_run_on_dir("<project>", "auto", project_root)`, then evaluate the promotion policy (ticket 0074) instead of reading the raw pass/fail boolean directly:
-
-```python
-from gates.policy import load_policy, evaluate_promotion
-
-standards_path = Path("<project>") / ".tickets" / "_standards.md"
-text = standards_path.read_text(encoding="utf-8") if standards_path.exists() else ""
-policy = load_policy(text)  # no [policy] block -> default: every gate required, on_block="fail"
-verdict = evaluate_promotion(language_results, [], policy)
-```
+Call `gate_run_on_dir("<project>", "auto", project_root)` and branch on the response's `promotion.outcome` (tickets 0074, 0098), not on the raw pass/fail boolean. The server computes `promotion` (`outcome`, `blocking_gates`, `reasons`) with the policy from the trusted main checkout; never recompute it. A response with no `promotion` key counts as `block`.
 
 - **A failing `frozen-net` result** (ticket 0093), whatever the outcome — perform the **policy pause halt** below. Its disposition is fixed at `pause_for_human`, but another gate's `block` outranks a pause in `outcome`, so check for it first. A frozen characterization net is never repaired: no repair round, Phase 1 diagnosis or Phase 2 rewrite edits, deletes or regenerates a file listed in a trusted manifest or the manifest itself.
-- **`verdict.outcome == "promote"`** — continue to sub-step g (checkpoint).
-- **`verdict.outcome == "pause_for_human"`** — perform the **policy pause halt** below instead of entering the repair loop.
-- **`verdict.outcome == "block"`** — enter the repair loop:
+- **`promotion.outcome == "promote"`** — continue to sub-step g (checkpoint).
+- **`promotion.outcome == "pause_for_human"`** — perform the **policy pause halt** below instead of entering the repair loop.
+- **A block no code edit can fix** — the response carries a finding whose `code` is exactly `"CONFIG_ERROR"` (not the coverage gate's `COVERAGE_CONFIG_ERROR` warnings), an `error` or `unsupported_stack` key, or a `promotion.reasons` entry starting `untrusted configuration` (checked first: such a run can also list failing gates): do **not** enter the repair loop. Halt and report the response to the lead; leave `status.md` untouched.
+- **`promotion.outcome == "block"`** (or no `promotion`) otherwise — enter the repair loop:
 
 1. Call `memory(action="retrieve", errors_text=errors_text, gate=gate, project_root=project_root)`.
 2. Fix the specific `file:line` locations in the worktree files directly.
 3. **Repair-integrity check.** Before accepting the round, run the repair-integrity check on **this round's own diff** — the changes this repair attempt introduced, not the cumulative branch. Since the fixes here are still uncommitted, pass `git -C <worktree> diff` (the working-tree changes) through `classify_diff` in `gates/repair_integrity.py`. Do **not** diff against `main` — under concurrent delivery `main` advances and its new test functions would read as spurious removals. If the check reports any violation (a net removal of test functions, an added skip/xfail marker, or a net-new bare suppression pragma), the round **fails**: do not accept the green gate. Re-enter repair with the corrective instruction to **restore the test and fix the implementation** (or add a reason suffix to a genuinely justified suppression) rather than weakening the safety net.
-4. Re-run `gate_run_on_dir` and re-evaluate the policy (same call as above). Repeat up to `MAX_REPAIR_ATTEMPTS`.
+4. Re-run `gate_run_on_dir` and read its `promotion.outcome` again (same call as above). Repeat up to `MAX_REPAIR_ATTEMPTS`.
 5. If `outcome` becomes `"promote"`: call `memory(action="record", spec_id=spec_id, gate=gate, errors_text=errors_text, attempt=attempt, outcome="passed", resolution="<one-line fix summary>", target_file=spec.target_file, project_root=project_root)`. Pass a concise `resolution` describing **how** the failure was fixed (e.g. `resolution="added missing return-type annotation on parse()"`) — retrieval surfaces this line so a future repair learns the fix, not merely that a similar failure once passed. Pass `target_file` (the spec's target) so this record is retrievable proactively via `action="gotchas"` for future builds in the same area — Step 4c above — not only via the legacy error-keyed `retrieve`.
 6. If a re-run has a failing `frozen-net` result, or `outcome` becomes `"pause_for_human"`, mid-repair-loop: exit the loop and perform the **policy pause halt** below (do not continue repairing — a pause disposition is a lead decision point, not a repair target).
 7. If `outcome` is still `"block"` after `MAX_REPAIR_ATTEMPTS`: record the exhausted loop so future repairs are warned away from it — call `memory(action="record", spec_id=spec_id, gate=gate, errors_text=errors_text, attempt=attempt, outcome="escalated", target_file=spec.target_file, project_root=project_root)` — then note the failure and continue to the next spec. (This mirrors the existing `outcome="passed"` record on success; retrieval surfaces both, marking escalated entries with `⚠`. Note `gotchas` surfaces only `passed` records, so an escalated row informs the reactive `retrieve` path but not proactive generation.)
 
-**Policy pause halt (ticket 0074).** Entered whenever `evaluate_promotion` returns `outcome="pause_for_human"`, here or in Step 7a. Reuses `autopilot-ticket.md` Step A's halt framing — never Step B, which has no lead checkpoint — and does **not** invoke `repair-escalation.md`'s Phase 1 diagnostic subagent (no critic report or repair history exists to diagnose on a first-failure pause):
+**Policy pause halt (ticket 0074).** Entered whenever a gate response's `promotion.outcome` is `"pause_for_human"`, here or in Step 7a. Reuses `autopilot-ticket.md` Step A's halt framing — never Step B, which has no lead checkpoint — and does **not** invoke `repair-escalation.md`'s Phase 1 diagnostic subagent (no critic report or repair history exists to diagnose on a first-failure pause):
 
-1. Call `memory(action="record", spec_id=spec_id, gate=<the pausing gate from verdict.blocking_gates>, errors_text="\n".join(verdict.reasons), attempt=0, outcome="escalated", project_root=project_root)`.
+1. Call `memory(action="record", spec_id=spec_id, gate=<the pausing gate from promotion.blocking_gates>, errors_text="\n".join(promotion.reasons), attempt=0, outcome="escalated", project_root=project_root)`.
 2. Leave `status.md` untouched — this is a flow-level halt, not a status transition.
 3. Tell the user:
    > A `pause_for_human` policy rule paused the build on `<blocking gate(s)>` — your input is needed. Options:
@@ -314,7 +306,7 @@ Print only a compact summary of each report — header, verdict, and the BLOCKER
 **Dry-run suppression:** if this run is a dry run (`DRY_RUN=true`, i.e. reached via `build-dry-run-ticket.md`), the review loop does **not** run and nothing is repaired — evaluate `should_auto_repair(dry_run)` (from `dry_run.py`) at this entry point.
 
 1. Fix every open BLOCKER and MAJOR (`open` lists the ids; their text is in the round's report) directly in the worktree. Call `memory(action="retrieve", ...)` first when a finding overlaps a known failure pattern. Do **not** touch MINOR / OBS findings.
-2. Re-run the integration gate: `gate_run_on_dir("<project>", "auto", project_root)`, then evaluate the promotion policy as in Step 4f. A failing `frozen-net` result or `pause_for_human` → the **policy pause halt** (never repaired). `block` → repair the gate failures (Step 4f's inner loop, bounded by `MAX_REPAIR_ATTEMPTS`, which bounds gate repair only) before going on.
+2. Re-run the integration gate: `gate_run_on_dir("<project>", "auto", project_root)`, then read `promotion.outcome` as in Step 4f. A failing `frozen-net` result or `pause_for_human` → the **policy pause halt** (never repaired). `block` → repair the gate failures (Step 4f's inner loop, bounded by `MAX_REPAIR_ATTEMPTS`, which bounds gate repair only) before going on.
 3. **Repair-integrity check** on **this repair's own diff** (`git -C <worktree> diff` before committing; never a diff against `main`) through `classify_diff` in `gates/repair_integrity.py`. A violation (removed test functions, added skip/xfail markers, net-new bare suppressions) fails the repair: **restore the test and fix the implementation** instead.
 4. Commit: `git -C <worktree> commit -am "fix: address post-build critic round N findings"`, then return to `next`.
 

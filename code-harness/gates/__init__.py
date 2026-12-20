@@ -327,6 +327,7 @@ def run_dir_gates_scheduled(
     changed_files: list[str] | None,
     max_workers: int | None,
     log_dir: Path | None,
+    blocking: Callable[[GateResult], bool] | None = None,
 ) -> list[GateResult]:
     """Run a language's directory-mode gates through :class:`GateScheduler` (0036).
 
@@ -383,6 +384,7 @@ def run_dir_gates_scheduled(
     scheduler = GateScheduler(
         order, gate_graph, gate_fns,
         max_workers=effective_workers, log_dir=log_dir, fail_fast=fail_fast,
+        blocking=blocking,
     )
     return scheduler.run(directory)
 
@@ -411,6 +413,11 @@ def run_suite_for(
         raise ValueError(f"Unsupported language: {language!r}")
 
 
+def _failed(result: GateResult) -> bool:
+    """The default fail-fast predicate: any failure stops the run."""
+    return not result.passed
+
+
 # Languages the coverage gate can measure (Python, Node.js, Rust — FR-1).
 _COVERAGE_LANGUAGES = ("python", "typescript", "rust")
 
@@ -421,6 +428,9 @@ def _append_coverage_gate(
     directory: str,
     standards_path: str | None,
     base_ref: str,
+    *,
+    blocking: Callable[[GateResult], bool] | None = None,
+    sidecar_standards: str | None = None,
 ) -> None:
     """Append one coverage GateResult after the language gates, when applicable.
 
@@ -432,11 +442,15 @@ def _append_coverage_gate(
     """
     if standards_path is None or language not in _COVERAGE_LANGUAGES:
         return
-    if not all(r.passed for r in results):
+    stops = blocking if blocking is not None else _failed
+    if any(stops(r) for r in results):
         return
     from gates.coverage import run_coverage_gate
+    extra: dict[str, Any] = {}
+    if sidecar_standards is not None:
+        extra["sidecar_standards"] = sidecar_standards
     try:
-        results.append(run_coverage_gate(directory, language, standards_path, base_ref))
+        results.append(run_coverage_gate(directory, language, standards_path, base_ref, **extra))
     except (OSError, ValueError, RuntimeError) as exc:
         results.append(GateResult(
             gate="coverage", passed=True,
@@ -457,6 +471,7 @@ def _language_suite_on_dir(
     changed_files: list[str] | None = None,
     max_workers: int | None | object = _WORKERS_UNSET,
     log_dir: Path | None = None,
+    blocking: Callable[[GateResult], bool] | None = None,
 ) -> list[GateResult]:
     """Dispatch to a single language's directory-mode gate suite.
 
@@ -477,6 +492,8 @@ def _language_suite_on_dir(
         extra["max_workers"] = max_workers
     if log_dir is not None:
         extra["log_dir"] = log_dir
+    if blocking is not None:
+        extra["blocking"] = blocking
     if language == "python":
         from gates.python import run_python_suite_on_dir
         results = run_python_suite_on_dir(directory, fail_fast=fail_fast, config=config, **extra)
@@ -494,7 +511,7 @@ def _language_suite_on_dir(
     return results
 
 
-def _dep_audit_model_result(directory: str) -> GateResult:
+def _dep_audit_model_result(directory: str, config_dir: str | None = None) -> GateResult:
     """Run the dependency-audit gate and adapt its module-local result into the
     shared ``models.GateResult`` shape the suite consumers expect.
 
@@ -504,7 +521,8 @@ def _dep_audit_model_result(directory: str) -> GateResult:
     start = time.monotonic()
     try:
         from gates.dep_audit import run_dep_audit_gate
-        local = run_dep_audit_gate(directory)
+        local = (run_dep_audit_gate(directory, config_dir=config_dir) if config_dir
+                 else run_dep_audit_gate(directory))
         errors = [
             GateError(
                 message=f"{f.package + ': ' if f.package else ''}{f.message}",
@@ -545,6 +563,8 @@ def run_suite_on_dir(
     max_workers: int | None | object = _WORKERS_UNSET,
     log_dir: Path | None = None,
     external_gates: "list[ExternalGateSpec] | None" = None,
+    config_dir: str | None = None,
+    blocking: Callable[[GateResult], bool] | None = None,
 ) -> list[GateResult]:
     """Directory mode: language gates, then coverage and dep-audit phases.
 
@@ -569,11 +589,19 @@ def run_suite_on_dir(
     detected credential short-circuits the whole suite before any language gate
     runs (a leaked secret is the highest-severity defect — fail as early as
     possible); the returned list then holds only the secrets result.
+
+    Ticket 0098: ``config_dir`` is the trusted directory the server read the
+    grading configuration from. When set, the coverage thresholds come from
+    ``standards_path`` (under it) while the coverage sidecar still resolves the
+    active ticket in ``directory``, and dep-audit reads ``harness.config.json``
+    from it. ``blocking`` is the policy's fail-fast predicate: in fail-fast mode
+    only a blocking failure stops the run, and coverage runs unless one exists.
     """
     from gates.frozen_net import run_frozen_net_gate
     from gates.secrets import run_secrets_gate
+    stops = blocking if blocking is not None else _failed
     secrets_result = run_secrets_gate(Path(directory))
-    if fail_fast and not secrets_result.passed:
+    if fail_fast and stops(secrets_result):
         return [secrets_result]
     # The frozen-net gate (ticket 0093) follows secrets with the same fail-fast
     # short-circuit. It adds no result at all when no test-harness manifest
@@ -582,21 +610,25 @@ def run_suite_on_dir(
     net_result = run_frozen_net_gate(directory)
     if net_result is not None:
         leading.append(net_result)
-        if fail_fast and not net_result.passed:
+        if fail_fast and stops(net_result):
             return leading
     results = _language_suite_on_dir(
         language, directory, fail_fast=fail_fast, config=config,
         overrides=overrides, changed_files=changed_files,
-        max_workers=max_workers, log_dir=log_dir,
+        max_workers=max_workers, log_dir=log_dir, blocking=blocking,
     )
     results[0:0] = leading
-    if fail_fast and not all(r.passed for r in results):
+    if fail_fast and any(stops(r) for r in results):
         return results
     # Coverage runs after the language/test gates pass (FR-1), before dep-audit.
-    _append_coverage_gate(results, language, directory, standards_path, base_ref)
+    _append_coverage_gate(
+        results, language, directory, standards_path, base_ref, blocking=blocking,
+        sidecar_standards=(str(Path(directory) / ".tickets" / "_standards.md")
+                           if config_dir else None),
+    )
     from gates.dep_audit import dep_audit_enabled
-    if dep_audit_enabled(directory):
-        results.append(_dep_audit_model_result(directory))
+    if dep_audit_enabled(config_dir or directory):
+        results.append(_dep_audit_model_result(directory, config_dir))
     # SAST runs last so it never blocks lint/typecheck (ticket 0025, FR-7). In
     # fail-fast mode a failing prior gate already short-circuited above — the
     # solution's documented fail-fast bypass.

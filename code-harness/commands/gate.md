@@ -47,24 +47,19 @@ Read each ticket's status via the **Ticket resolution** rule in `${CLAUDE_PLUGIN
    <"clean" if no errors>
    ```
 
-   A gate the run skipped (`skipped: true` in its result) renders with `**Status**: SKIP` and a `**Reason**: <skip_reason>` line (e.g. `no relevant changes`) in place of the error list — it is not a failure and never makes the run non-zero. One section per gate, per language, in the order they ran. Section headings are `## <language> / <gate-name>` when more than one language is detected; with a single language the heading is the bare `## <gate-name>` and the header reads `**Language detected**: <language>` (singular) — this preserves the pre-polyglot single-language report shape. A failure annotated in step 4 carries its `known flaky (X/N)` label inline in the message.
+   A gate the run skipped (`skipped: true` in its result) renders with `**Status**: SKIP` and a `**Reason**: <skip_reason>` line (e.g. `no relevant changes`) in place of the error list. It is not a failure of the code, but the run did not grade it, so the server's `promotion` blocks on it (Step 6). One section per gate, per language, in the order they ran. Section headings are `## <language> / <gate-name>` when more than one language is detected; with a single language the heading is the bare `## <gate-name>` and the header reads `**Language detected**: <language>` (singular) — this preserves the pre-polyglot single-language report shape. A failure annotated in step 4 carries its `known flaky (X/N)` label inline in the message.
 
    **Skipped Tools section (ticket 0043).** A `TOOL_SKIPPED` entry is different from a `skipped: true` gate: it rides on a gate that **passed** because an *optional* tool was not installed (e.g. `staticcheck` for Go, `cargo-audit` for Rust) — distinct from `TOOL_ERROR` (the tool was present but crashed, which fails the gate). Whenever any gate result carries a `TOOL_SKIPPED` entry, the renderer appends a trailing `## Skipped Tools` section listing each absent tool with its gate and one-line message; those warnings are **not** repeated as per-gate findings, so the tool's own gate section still reads `clean`. The section is informational and never makes the run non-zero — provision the missing tools via the ticket 0022 doctor.
 
-6. **Evaluate the promotion policy** instead of an inline "any gate fails" check (ticket 0074). Reconstruct `LanguageResult` objects from the response's per-language `gates` arrays (`global_results=[]` — `/gate` does not run `commit_lint`), load the policy, and evaluate:
+6. **Read the promotion verdict** from the response's `promotion` object (tickets 0074, 0098): `outcome`, `blocking_gates` and `reasons`, computed by the server with the policy from the trusted main checkout. Never recompute it, and treat a response without `promotion` as `block`.
 
-   ```python
-   from gates.policy import load_policy, evaluate_promotion, PolicyConfigError
+   **Untrusted runs.** If any `promotion.reasons` entry starts `untrusted configuration`, report that first (`gate: untrusted — <reason>`): the directory is outside the trusted checkout, so no rerun makes it promote. Then report any failures below as usual; never report such a run as incomplete.
 
-   standards_path = Path(".tickets/_standards.md")
-   text = standards_path.read_text(encoding="utf-8") if standards_path.exists() else ""
-   policy = load_policy(text)  # PolicyConfigError -> treat as CONFIG_ERROR, same as a malformed [gates] block
-   verdict = evaluate_promotion(language_results, [], policy)
-   ```
+   **Scoped runs.** When `changed_files` skipped any gate, the server's outcome is `block` and `blocking_gates` names the skipped gates. If **every** blocking gate is a scope skip (its result has `skipped: true`), report the run as **incomplete** (`gate: incomplete — skipped <gates>; run /gate without a diff scope to grade them`), not as a failure of the code. If any blocking gate actually failed, report the failure as usual and list the skipped gates after it. Either way the run is non-zero.
 
-   **Print summary line**: one `<language>=<PASS|FAIL: gate-names-failing>` token per detected language, e.g. `gate: python=PASS typescript=FAIL: lint`, now driven by `verdict.outcome` instead of an inline "any gate fails" check: `promote` renders as `PASS`; `block`/`pause_for_human` render as `FAIL: <verdict.blocking_gates>`, and for `pause_for_human` additionally note that a `/build` run would halt via `context/flows/build-ticket.md`'s policy-pause step (this manual `/gate` run itself never halts — it only reports). With a single language this collapses to the original `gate: <language>=<PASS|FAIL: gate-names-failing>`. The overall run is non-zero exactly when `outcome != "promote"`.
+   **Print summary line**: one `<language>=<PASS|FAIL: gate-names-failing>` token per detected language, e.g. `gate: python=PASS typescript=FAIL: lint`, driven by `promotion.outcome` instead of an inline "any gate fails" check: `promote` renders as `PASS`; `block`/`pause_for_human` render as `FAIL: <promotion.blocking_gates>`, and for `pause_for_human` additionally note that a `/build` run would halt via `context/flows/build-ticket.md`'s policy-pause step (this manual `/gate` run itself never halts — it only reports). With a single language this collapses to the original `gate: <language>=<PASS|FAIL: gate-names-failing>`. The overall run is non-zero exactly when `outcome != "promote"`.
 
-   If the response is a `CONFIG_ERROR` (a malformed `[gates]` override block) or `load_policy` raised `PolicyConfigError` (a malformed `[policy]` sub-block), report it as a failing run and surface the finding — fail closed, never fall back to defaults.
+   If the response is a `CONFIG_ERROR` (a malformed `[gates]` override or `[policy]` block in the trusted checkout, or a worktree the main checkout no longer lists), report it as a failing run and surface the finding — fail closed, never fall back to defaults.
 
 ## SARIF output (`--sarif`)
 
@@ -72,9 +67,9 @@ SARIF (Static Analysis Results Interchange Format) 2.1.0 is the machine-readable
 
 6. **Emit SARIF (opt-in only)**: after `gate-findings.md` is written, emit a SARIF file when *either* trigger is set:
    - The `--sarif` flag was passed to this command, **or**
-   - `.tickets/_standards.md` (in the harness project root) contains a line matching the regex `^\s*sarif_output\s*:\s*true\s*$`. The value is matched **case-sensitively**: only the exact lowercase `sarif_output: true` enables emission. Python-capitalized `True` / `yes` / `on` / `1` are **intentionally not matched** (no accidental enable from a differently-spelled truthy token). This opt-in is enforced in code by `lib.sarif_output.sarif_optin_enabled(project_root)`, which reads only the harness-root file.
+   - `.tickets/_standards.md` in the trusted directory T (the graded directory's counterpart in the main checkout, ticket 0098) contains a line matching the regex `^\s*sarif_output\s*:\s*true\s*$`. The value is matched **case-sensitively**: only the exact lowercase `sarif_output: true` enables emission. Python-capitalized `True` / `yes` / `on` / `1` are **intentionally not matched** (no accidental enable from a differently-spelled truthy token). This opt-in is enforced in code: the server calls `lib.sarif_output.sarif_optin_enabled(T)`, which reads only T's file.
 
-   **Scope of authority**: only `.tickets/_standards.md` in the *harness project root* enables emission. A `_standards.md` inside the scanned worktree has **no authority** to turn SARIF output on — the project under analysis cannot enable emission of its own findings.
+   **Scope of authority**: only `.tickets/_standards.md` in the trusted directory T enables emission. A `_standards.md` inside the scanned worktree has **no authority** to turn SARIF output on — the project under analysis cannot enable emission of its own findings.
 
    When triggered, pass `emit_sarif=True` to the MCP tool:
    ```

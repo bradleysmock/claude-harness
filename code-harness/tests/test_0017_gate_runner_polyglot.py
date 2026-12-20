@@ -25,6 +25,7 @@ def test_single_explicit_language_backcompat_shape(monkeypatch, tmp_path: Path) 
         lambda stack, directory, **kw: [GateResult("lint", True, [], 1)],
     )
     out = json.loads(server.gate_run_on_dir(str(tmp_path), "python", str(tmp_path)))
+    assert out.pop("promotion")["outcome"] == "promote"  # ticket 0098
     assert out == {"passed": True, "language": "python"}
 
 

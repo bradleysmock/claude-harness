@@ -5,6 +5,7 @@ No API key required. Claude Code is the orchestrator.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import shutil
@@ -24,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mcp.server.fastmcp import FastMCP
 
 import gates.python as python_gates
-from gates import GateTimeoutConfig, run_suite_for, run_suite_on_dir
+from gates import GateTimeoutConfig, _baseline, run_suite_for, run_suite_on_dir
 from gates.commit_lint import CommitLintConfig
 from gates.commit_lint import run as run_commit_lint
 from gates.config import (
@@ -34,8 +35,10 @@ from gates.config import (
     load_parallel_gate_limit,
 )
 from gates.doctor import DoctorError, format_report, run_doctor
+from gates.policy import PolicyConfigError, PolicyRule, evaluate_promotion, load_policy
+from gates.policy import blocks as policy_blocks
 from gates.red_gate import RedGateError, check_red, next_action
-from lib import sarif_output
+from lib import sarif_output, trusted_root
 from lib.dag import DAGResolver
 from lib.memory import SQLiteFailureMemory
 from lib.models import (
@@ -374,7 +377,59 @@ def _config_error_payload(exc: ConfigError, config_path: str) -> str:
         )],
         duration_ms=0,
     )
-    return json.dumps({"passed": False, "gates": [finding.to_dict()]}, indent=2)
+    return json.dumps(
+        _no_verdict({"passed": False, "gates": [finding.to_dict()]}, "CONFIG_ERROR"), indent=2)
+
+
+@functools.cache
+def _anchor() -> trusted_root.Anchor:
+    """The server's trust anchor (ticket 0098), computed once per process."""
+    return trusted_root.anchor()
+
+
+def _read_text(path: Path) -> str:
+    """A configuration file's text; absent means empty (the defaults)."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+
+def _no_verdict(payload: dict[str, Any], cause: str) -> dict[str, Any]:
+    """Attach a blocking ``promotion`` to a payload that carries no gate verdict."""
+    payload["promotion"] = {
+        "outcome": "block", "blocking_gates": [],
+        "reasons": [f"{cause}: no gate verdict was produced"],
+    }
+    return payload
+
+
+def _policy_is_lenient(policy: list[PolicyRule]) -> bool:
+    """True when some rule lets a failure through (``required = false`` or ``warn``)."""
+    return any(not rule.required or rule.on_block == "warn" for rule in policy)
+
+
+def _with_promotion(
+    payload: dict[str, Any],
+    lang_results: list[LanguageResult],
+    policy: list[PolicyRule],
+    *,
+    untrusted: bool,
+) -> dict[str, Any]:
+    """Attach the server's promotion verdict (ticket 0098) to ``payload``.
+
+    A gate a ``changed_files`` run skipped was not graded, so it blocks.
+    """
+    scope_skipped = tuple(
+        f"{lr.language}.{r.gate}" for lr in lang_results for r in lr.results if r.skipped)
+    verdict = evaluate_promotion(
+        lang_results, [], policy, scope_skipped=scope_skipped, untrusted=untrusted)
+    payload["promotion"] = {
+        "outcome": verdict.outcome,
+        "blocking_gates": list(verdict.blocking_gates),
+        "reasons": list(verdict.reasons),
+    }
+    return payload
 
 
 # ── Tools ─────────────────────────────────────────────────────────────────────
@@ -451,20 +506,22 @@ def gate_run_on_dir(
     When any gate was skipped, the outer response also carries "any_skipped": true.
     """
     try:
+        try:
+            trust = trusted_root.resolve(_anchor(), directory)
+        except trusted_root.TrustError as exc:
+            return _config_error_payload(ConfigError(str(exc)), str(Path(directory)))
+        # Ticket 0098: every piece of grading configuration comes from the
+        # trusted directory T (the graded directory's counterpart in the main
+        # checkout), never from the graded tree and never from `project_root`.
+        # Outputs (the coverage sidecar, SARIF) still go to `directory`.
+        trusted_dir = str(trust.t)
+        config_dir = trusted_dir if trust.t != trust.directory else None
         # Cap the diff set: an oversize list degrades to None (run all gates) — a
         # safe-fail that pays full gate time rather than risking a slow match loop.
         if changed_files is not None and len(changed_files) > MAX_CHANGED_FILES:
             changed_files = None
-        config = GateTimeoutConfig.from_directory(Path(directory))
-        # The coverage gate reads its thresholds from `.tickets/_thresholds.yaml`
-        # and writes its `gate-findings.json` sidecar into the active ticket's directory.
-        # Both must resolve against the *directory being gated* (the worktree/branch),
-        # NOT `project_root` (the main repo) — otherwise the sidecar the gate writes
-        # and the branch copy the `/deliver` preflight reads would never coincide.
-        # The same `_standards.md` also carries the operator's [gates] command
-        # overrides. A malformed override block fails closed (CONFIG_ERROR) — it
-        # must never silently fall back to the default commands.
-        standards_path = str(Path(directory) / ".tickets" / "_standards.md")
+        config = GateTimeoutConfig.from_directory(trust.t)
+        standards_path = str(trust.t / ".tickets" / "_standards.md")
         try:
             overrides_map = load_gate_overrides(standards_path)
             # parallel_gate_limit caps concurrent gates (ticket 0036). None => no
@@ -473,11 +530,11 @@ def gate_run_on_dir(
             parallel_limit = load_parallel_gate_limit(standards_path)
             # [external_gates] (ticket 0077) is parsed here, not inside
             # run_suite_on_dir, so a malformed entry reuses this exact
-            # fail-closed CONFIG_ERROR path instead of inheriting the
-            # coverage/dep-audit/sast phases' own degrade-to-warning handling.
+            # fail-closed CONFIG_ERROR path.
             external_gates = load_external_gates(standards_path)
-        except ConfigError as exc:
-            return _config_error_payload(exc, standards_path)
+            policy = load_policy(_read_text(Path(standards_path)))
+        except (ConfigError, PolicyConfigError) as exc:
+            return _config_error_payload(ConfigError(str(exc)), standards_path)
 
         # Normalise to StackName so detected and explicit stacks share one type.
         # An unknown explicit language raises ValueError here (caught below), the
@@ -488,49 +545,65 @@ def gate_run_on_dir(
             # unsupported-stack error naming what was found, never a silent
             # Python default that would emit misleading mypy/pytest errors (FR-1).
             if not stacks:
-                return json.dumps(_unsupported_stack_payload(directory), indent=2)
+                return json.dumps(_no_verdict(
+                    _unsupported_stack_payload(directory), "unsupported stack"), indent=2)
         else:
             stacks = [StackName(language)]
-        missing = _missing_xdist(config, stacks, overrides_map, directory)
+        missing = _missing_xdist(config, stacks, overrides_map, trusted_dir)
         if missing is not None:
-            return _config_error_payload(missing, str(Path(directory) / ".harness.toml"))
+            return _config_error_payload(missing, str(trust.t / ".harness.toml"))
+        lenient = _policy_is_lenient(policy)
+
+        def promoted(payload: dict[str, Any]) -> dict[str, Any]:
+            return _with_promotion(payload, lang_results, policy, untrusted=not trust.trusted)
+
         # Gate every detected stack; a polyglot worktree must not pass by
         # gating only one language (FR-2/FR-4). A single explicit language keeps
         # the original response shape for back-compat with /build (FR-8).
         lang_results: list[LanguageResult] = []
-        for stack in stacks:
-            overrides = overrides_map.get(str(stack))
-            kwargs: dict[str, Any] = dict(
-                fail_fast=fail_fast, standards_path=standards_path,
-                base_ref="main", config=config,
-            )
-            # Forward overrides / parallel limit only when present so suites and
-            # test fakes lacking those parameters keep working (the same "forward
-            # only when set" contract enforced for overrides). Parallel gate
-            # execution is therefore opt-in: absent parallel_gate_limit the suite
-            # stays sequential (preserving every existing gate_run_on_dir test);
-            # setting it to N>=2 fans out independent gates up to N at a time.
-            if overrides:
-                kwargs["overrides"] = overrides
-            # Forward the diff set only when supplied so the same forward-compat
-            # holds and the None default preserves prior behaviour exactly.
-            if changed_files is not None:
-                kwargs["changed_files"] = changed_files
-            if parallel_limit is not None:
-                kwargs["max_workers"] = parallel_limit
-            if external_gates:
-                kwargs["external_gates"] = external_gates
-            results = run_suite_on_dir(stack, directory, **kwargs)
-            lang_results.append(LanguageResult(stack, results))
-            if fail_fast and not all(r.passed for r in results):
-                failed = next(r for r in results if not r.passed)
-                payload = failed.to_dict()
-                payload["language"] = str(stack)
-                # Surface any_skipped so a fail-fast run that skipped a prior gate
-                # still tells the caller a scope skip happened (FR-7).
-                if any(r.skipped for lr in lang_results for r in lr.results):
-                    payload["any_skipped"] = True
-                return json.dumps(payload, indent=2)
+        token = _baseline.TRUST.set(trust)
+        try:
+            for stack in stacks:
+                def blocking(result: GateResult, lang: str = str(stack)) -> bool:
+                    return policy_blocks(lang, result, policy)
+
+                overrides = overrides_map.get(str(stack))
+                kwargs: dict[str, Any] = dict(
+                    fail_fast=fail_fast, standards_path=standards_path,
+                    base_ref="main", config=config,
+                )
+                # Forward optional settings only when present so suites and test
+                # fakes lacking those parameters keep working (the "forward only
+                # when set" contract). Parallel gate execution is opt-in: absent
+                # parallel_gate_limit the suite stays sequential.
+                if overrides:
+                    kwargs["overrides"] = overrides
+                if changed_files is not None:
+                    kwargs["changed_files"] = changed_files
+                if parallel_limit is not None:
+                    kwargs["max_workers"] = parallel_limit
+                if external_gates:
+                    kwargs["external_gates"] = external_gates
+                if config_dir is not None:
+                    kwargs["config_dir"] = config_dir
+                # Under the default policy every failure blocks, which is the
+                # suites' own fail-fast rule, so the predicate is only sent when
+                # the policy lets some failure through (FR-9).
+                if lenient:
+                    kwargs["blocking"] = blocking
+                results = run_suite_on_dir(stack, directory, **kwargs)
+                lang_results.append(LanguageResult(stack, results))
+                first_block = next((r for r in results if blocking(r)), None)
+                if fail_fast and first_block is not None:
+                    payload = first_block.to_dict()
+                    payload["language"] = str(stack)
+                    # Surface any_skipped so a fail-fast run that skipped a prior gate
+                    # still tells the caller a scope skip happened (FR-7).
+                    if any(r.skipped for lr in lang_results for r in lr.results):
+                        payload["any_skipped"] = True
+                    return json.dumps(promoted(payload), indent=2)
+        finally:
+            _baseline.TRUST.reset(token)
 
         tagged = [(lr.language, r) for lr in lang_results for r in lr.results]
         single = len(stacks) == 1
@@ -549,15 +622,14 @@ def gate_run_on_dir(
 
         # Opt-in SARIF emission (FR-2 + FR-10). Two independent triggers: the
         # explicit `emit_sarif` argument (the /gate --sarif flag), OR a
-        # `sarif_output: true` line in the harness-root `.tickets/_standards.md`
-        # (read from `project_root`, never the scanned `directory` -- a worktree's
-        # own _standards.md has no authority to enable emission). The SARIF file is
-        # anchored on the gated `directory` (like the coverage sidecar) and covers
-        # every finding from every detected stack. Computed once here, after the
-        # full run; a write failure never fails the gate -- it only adds a
+        # `sarif_output: true` line in the trusted `.tickets/_standards.md` (T,
+        # ticket 0098 -- a worktree's own _standards.md has no authority to enable
+        # emission). The SARIF file is anchored on the gated `directory` (like the
+        # coverage sidecar) and covers every finding from every detected stack.
+        # A write failure never fails the gate -- it only adds a
         # `sarif_write_failed` marker to whichever payload is returned below.
         sarif_write_failed = False
-        if emit_sarif or sarif_output.sarif_optin_enabled(project_root):
+        if emit_sarif or sarif_output.sarif_optin_enabled(trusted_dir):
             all_results = [r for lr in lang_results for r in lr.results]
             out_path = Path(directory) / ".harness" / "results.sarif"
             doc = sarif_output.build_sarif(all_results, directory)
@@ -578,7 +650,7 @@ def gate_run_on_dir(
                     payload["findings_md"] = _format_polyglot_findings(lang_results, directory)
                 if sarif_write_failed:
                     payload["sarif_write_failed"] = True
-                return json.dumps(payload)
+                return json.dumps(promoted(payload))
             payload = {
                 "passed": True,
                 "languages": [str(s) for s in stacks],
@@ -588,7 +660,7 @@ def gate_run_on_dir(
                 payload["any_skipped"] = True
             if sarif_write_failed:
                 payload["sarif_write_failed"] = True
-            return json.dumps(payload)
+            return json.dumps(promoted(payload))
         if single:
             payload = {
                 "language": str(stacks[0]),
@@ -599,7 +671,7 @@ def gate_run_on_dir(
                 payload["any_skipped"] = True
             if sarif_write_failed:
                 payload["sarif_write_failed"] = True
-            return json.dumps(payload, indent=2)
+            return json.dumps(promoted(payload), indent=2)
         payload = {
             "languages": [str(s) for s in stacks],
             "gates": [{**r.to_dict(), "language": str(st)} for st, r in tagged],
@@ -610,11 +682,11 @@ def gate_run_on_dir(
             payload["any_skipped"] = True
         if sarif_write_failed:
             payload["sarif_write_failed"] = True
-        return json.dumps(payload, indent=2)
+        return json.dumps(promoted(payload), indent=2)
     except ValueError as e:
-        return json.dumps({"error": str(e)})
+        return json.dumps(_no_verdict({"error": str(e)}, "error"))
     except (OSError, ImportError, RuntimeError) as e:
-        return json.dumps({"error": f"Gate execution failed: {e}"})
+        return json.dumps(_no_verdict({"error": f"Gate execution failed: {e}"}, "error"))
 
 
 @mcp.tool()

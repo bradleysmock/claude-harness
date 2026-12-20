@@ -17,7 +17,7 @@ def section(text: str, start: str, end: str) -> str:
 
 def test_step_4f_checks_frozen_net_before_the_outcome() -> None:
     step = section(read("build-ticket.md"), "**f. Integration gate", "**g. Checkpoint")
-    assert step.index("failing `frozen-net` result") < step.index('`verdict.outcome == "promote"`')
+    assert step.index("failing `frozen-net` result") < step.index('`promotion.outcome == "promote"`')
     assert "never repaired" in step
     assert "If a re-run has a failing `frozen-net` result" in step
 

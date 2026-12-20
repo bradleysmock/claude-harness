@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -604,6 +605,7 @@ def _baseline(jest_root: Path, base: str = "main", timeout: int = 180) -> set[st
         compute_fn=_compute_baseline_at,
         read_cache=_bl.read_failing_cache,
         write_cache=_bl.write_failing_cache,
+        language="typescript",
     )
 
 
@@ -672,6 +674,7 @@ def run_typescript_suite_on_dir(
     changed_files: list[str] | None = None,
     max_workers: int | None = None,
     log_dir: Path | None = None,
+    blocking: Callable[[GateResult], bool] | None = None,
 ) -> list[GateResult]:
     """Directory mode: type_check / lint / test via ``GateScheduler``.
 
@@ -694,4 +697,5 @@ def run_typescript_suite_on_dir(
         scope_check=has_scope_match,
         fail_fast=fail_fast, config=config, overrides=overrides,
         changed_files=changed_files, max_workers=max_workers, log_dir=log_dir,
+        blocking=blocking,
     )

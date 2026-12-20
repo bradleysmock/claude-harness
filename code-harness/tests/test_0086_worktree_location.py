@@ -562,7 +562,8 @@ def test_deliver_with_missing_worktree_still_deletes_branch(tmp_path: Path) -> N
 
 def test_documents_use_the_project_dir_where_tickets_live() -> None:
     build = (_ROOT / "context/flows/build-ticket.md").read_text(encoding="utf-8")
-    assert 'standards_path = Path("<project>") / ".tickets" / "_standards.md"' in build
+    # Ticket 0098: the flow no longer reads _standards.md itself; it gates <project>.
+    assert 'gate_run_on_dir("<project>", "auto", project_root)' in build
     assert "set-status XXXX implementing --push   # cwd = <project>" in build
     assert "worktree_dir /" not in build and "worktree_dir/" not in build
     batch = (_ROOT / "context/flows/autopilot-batch.md").read_text(encoding="utf-8")

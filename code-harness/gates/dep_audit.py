@@ -580,14 +580,17 @@ def _write_gate_findings(project_root: str, findings: list[GateError]) -> None:
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
-def run_dep_audit_gate(project_root: str) -> GateResult:
+def run_dep_audit_gate(project_root: str, *, config_dir: str | None = None) -> GateResult:
     """Run the dependency audit gate against ``project_root``.
+
+    ``harness.config.json`` is read from ``config_dir`` when given (the trusted
+    directory, ticket 0098), else from ``project_root``.
 
     Fails closed on every degraded path: the gate blocks (``passed=False``) only
     on a genuine BLOCKER finding, and any error condition becomes a WARNING with
     ``passed=True``. It never raises out of this function.
     """
-    cfg, findings = _read_dep_audit_config(project_root)
+    cfg, findings = _read_dep_audit_config(config_dir or project_root)
 
     ecosystem, eco_warnings = _detect_ecosystem(project_root)
     findings.extend(eco_warnings)

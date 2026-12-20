@@ -380,6 +380,7 @@ def run_coverage_gate(
     *,
     timeout_s: int = 300,
     _runner: Callable[..., Any] = subprocess.run,
+    sidecar_standards: Path | str | None = None,
 ) -> GateResult:
     """Run the coverage gate for ``language`` against ``directory``.
 
@@ -387,8 +388,13 @@ def run_coverage_gate(
     ``gate-findings.json`` sidecar into the active ticket directory. Skip-safe on
     every failure mode except an unparseable-but-real measurement, which is
     fail-closed (``passed=False``).
+
+    Thresholds are read next to ``standards_path``; the sidecar resolves the
+    active ticket next to ``sidecar_standards`` when given (ticket 0098: the
+    graded directory's ``.tickets/``, while ``standards_path`` is the trusted one).
     """
     start = time.monotonic()
+    sidecar = sidecar_standards if sidecar_standards is not None else standards_path
     warnings: list[str] = []
     resolved = str(Path(directory).resolve())  # contain the path before any subprocess
 
@@ -397,7 +403,7 @@ def run_coverage_gate(
         thresholds = load_thresholds(standards_path)
     except CoverageConfigError as exc:
         warnings.append(f"{COVERAGE_CONFIG_ERROR}: {exc}")
-        return _finish(start, standards_path, passed=True, pct=None, delta=None,
+        return _finish(start, sidecar, passed=True, pct=None, delta=None,
                        threshold=None, status="skipped", warnings=warnings,
                        code=COVERAGE_CONFIG_ERROR)
 
@@ -405,14 +411,14 @@ def run_coverage_gate(
     threshold = thresholds.get(key) if key else None
     if threshold is None:
         # No floor configured for this language → skip enforcement (FR-2).
-        return _finish(start, standards_path, passed=True, pct=None, delta=None,
+        return _finish(start, sidecar, passed=True, pct=None, delta=None,
                        threshold=None, status="skipped", warnings=warnings, code=None)
 
     # 2. Tool detection — missing tool skips (FR-6), never blocks.
     tool = _detect_tool(language)
     if tool is None:
         warnings.append(f"{COVERAGE_TOOL_MISSING}: no coverage tool on PATH for {language}")
-        return _finish(start, standards_path, passed=True, pct=None, delta=None,
+        return _finish(start, sidecar, passed=True, pct=None, delta=None,
                        threshold=threshold, status="skipped", warnings=warnings,
                        code=COVERAGE_TOOL_MISSING)
 
@@ -422,12 +428,12 @@ def run_coverage_gate(
         proc = _runner(cmd, capture_output=True, text=True, cwd=resolved, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         warnings.append(f"{COVERAGE_TOOL_TIMEOUT}: coverage run exceeded {timeout_s}s")
-        return _finish(start, standards_path, passed=True, pct=None, delta=None,
+        return _finish(start, sidecar, passed=True, pct=None, delta=None,
                        threshold=threshold, status="skipped", warnings=warnings,
                        code=COVERAGE_TOOL_TIMEOUT)
     except (subprocess.SubprocessError, OSError) as exc:
         warnings.append(f"{COVERAGE_TOOL_MISSING}: coverage tool failed to launch: {exc}")
-        return _finish(start, standards_path, passed=True, pct=None, delta=None,
+        return _finish(start, sidecar, passed=True, pct=None, delta=None,
                        threshold=threshold, status="skipped", warnings=warnings,
                        code=COVERAGE_TOOL_MISSING)
 
@@ -435,7 +441,7 @@ def run_coverage_gate(
     if pct is None:
         # The tool ran but produced no parseable coverage → fail-closed (FR-5b).
         warnings.append(f"{COVERAGE_PARSE_ERROR}: could not parse {tool} coverage output")
-        return _finish(start, standards_path, passed=False, pct=None, delta=None,
+        return _finish(start, sidecar, passed=False, pct=None, delta=None,
                        threshold=threshold, status="error", warnings=warnings,
                        code=COVERAGE_PARSE_ERROR)
 
@@ -445,9 +451,9 @@ def run_coverage_gate(
     # 5. Enforce the floor.
     passed = pct >= threshold
     if passed:
-        return _finish(start, standards_path, passed=True, pct=pct, delta=delta,
+        return _finish(start, sidecar, passed=True, pct=pct, delta=delta,
                        threshold=threshold, status="passed", warnings=warnings, code=None)
     warnings.append(f"{COVERAGE_BELOW_THRESHOLD}: {pct:.1f}% is below the {threshold}% floor")
-    return _finish(start, standards_path, passed=False, pct=pct, delta=delta,
+    return _finish(start, sidecar, passed=False, pct=pct, delta=delta,
                    threshold=threshold, status="failed", warnings=warnings,
                    code=COVERAGE_BELOW_THRESHOLD)

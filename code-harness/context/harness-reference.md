@@ -409,6 +409,37 @@ always the language's declared order, so `gate-findings.md` is unchanged.
 - **Test ids**: when the collected test ids differ between workers (e.g. parametrizing over a `set`), xdist aborts collection, no per-test lines print, and the gate falls back to strict exit-code mode.
 - **Overrides**: a `[gates]` python `test` override replaces the whole command, so `test_workers` is ignored (and no xdist check runs).
 
+### Trusted grading configuration (ticket 0098)
+
+`gate_run_on_dir` never reads grading configuration from the tree it grades.
+`lib/trusted_root.py` defines:
+
+- **R**, the anchor: `$CLAUDE_PROJECT_DIR`, else the server's working
+  directory at startup. `project_root` and `directory` cannot change it.
+- **M**, R's main checkout: the parent of R's git common directory (R's own
+  top level in a bare repository or a submodule).
+- **T**, the trusted directory for a graded `directory`: its counterpart under
+  M at the same offset, found through `git -C M worktree list`, never through
+  the worktree's own `.git` file. A directory outside git maps to itself. A
+  directory in git outside M runs with T = itself, but `promotion` blocks with
+  "untrusted configuration". A directory under M's worktree root that no
+  listed worktree holds (a pruned record), or whose T would land inside
+  another worktree, is a `CONFIG_ERROR`.
+
+Read from T only: `.tickets/_standards.md` (`[gates]` overrides,
+`parallel_gate_limit`, `[external_gates]`, `[policy]`, `sarif_output`),
+`.tickets/_thresholds.yaml`, `.harness.toml` and `harness.config.json`. A T
+that does not exist means defaults. Outputs stay in `directory`: the coverage
+sidecar (via `directory/.tickets/.active`) and `.harness/results.sarif`. The
+test baseline's merge base comes from the worktree's `HEAD` as M records it;
+the baseline worktree is added from M, and the cache lives under
+`<M's git common dir>/harness/test-baselines/<record>/<language>/<run dir>/`.
+
+A ticket that changes its own `_standards.md` (adding a gate override, say)
+is graded by M's copy until the change reaches M. Known limit: a session
+started inside a ticket worktree makes that worktree R, so its `.git` file is
+trusted; start sessions in the main checkout.
+
 ### Data-driven promotion policy (ticket 0074)
 
 `gates/policy.py` centralizes "which gates block delivery, and what happens
@@ -439,9 +470,22 @@ repair loop — that every gate is required and any failure blocks.
   all required gates. `reasons` always lists every evaluated gate's verdict,
   full picture, never suppressed. `blocking_gates` omits a failed gate when a
   gate it `depends_on` also failed (presumed a downstream symptom).
-- **Callers**: `commands/gate.md` Step 6 and `build-ticket.md` Step 4f/7a
-  each load the policy and call `evaluate_promotion` instead of re-deriving
-  pass/fail inline.
+- **Callers**: the server calls `evaluate_promotion` and returns the verdict
+  as `promotion` on every `gate_run_on_dir` payload (ticket 0098);
+  `commands/gate.md` Step 6 and `build-ticket.md` Step 4f/7a and the pause
+  halt read `promotion.*` and never recompute it. A payload without
+  `promotion` counts as `block`. `deliver-ticket.md`'s `commit_lint`
+  evaluation, run from the main checkout, still calls it directly.
+- **Unlisted gates block (ticket 0098).** A failed result whose key the table
+  does not list (an external gate, say) is treated as required with
+  `on_block = "fail"`. A gate a `changed_files` run skipped blocks too: the run
+  did not grade it. Payloads that carry no verdict (an error, an unsupported
+  stack, a `CONFIG_ERROR`) have outcome `block`.
+- **Policy-aware fail-fast (ticket 0098).** In a `fail_fast` run only a
+  blocking failure stops the run; a `warn` or `required = false` failure lets
+  the remaining gates, coverage included, run. A gate skipped because its
+  prerequisite failed still counts as failed, so `warn` on a prerequisite
+  (`type_check`, `build`, `check`) does not let its dependents pass.
 - **Policy pause halt.** On `outcome="pause_for_human"`, the calling flow
   records `memory(..., outcome="escalated", attempt=0)`, prints the same
   lead-facing options framing `autopilot-ticket.md` **Step A** ("Repair
