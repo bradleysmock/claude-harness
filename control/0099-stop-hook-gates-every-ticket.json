@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": null,
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: claimed\nticket: 0099\ntitle: Stop hooks gate every review-ready ticket with the engine's own result and never deadlock\nbranch: ticket/0099-stop-hook-gates-every-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-20\n"
+ },
+ "issue": null,
+ "key": "ecc8bf2871bd4e5384ec500b545aab74",
+ "obsolete": [],
+ "pending": null
+}
