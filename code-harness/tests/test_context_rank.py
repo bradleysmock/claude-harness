@@ -1,8 +1,11 @@
 """Tests for context_rank.py — local context packages (ticket 0076)."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from lib import context_rank
 from lib.context_rank import (
@@ -11,6 +14,10 @@ from lib.context_rank import (
     gather_context,
     get_or_generate_pack,
 )
+
+
+#: ranking needs a real `rg` binary; without one gather_context returns [] by design.
+needs_rg = pytest.mark.skipif(shutil.which("rg") is None, reason="rg binary not on PATH")
 
 
 def _init_repo(tmp_path: Path) -> Path:
@@ -29,6 +36,7 @@ def _commit_all(repo: Path, message: str = "commit") -> None:
 # FR-1/2/3 — ranking, memory.tokenize reuse, determinism
 # ---------------------------------------------------------------------------
 
+@needs_rg
 def test_needle_file_ranks_above_unrelated(tmp_path: Path):
     _init_repo(tmp_path)
     (tmp_path / "needle.py").write_text(
@@ -51,6 +59,7 @@ def test_gather_context_is_deterministic(tmp_path: Path):
     assert first == second
 
 
+@needs_rg
 def test_multi_term_query_uses_one_rg_invocation(tmp_path: Path, monkeypatch):
     """Regression: gather_context previously spawned one `rg` subprocess per
     query term — a real problem statement can yield dozens of terms."""

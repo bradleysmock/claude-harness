@@ -15,7 +15,7 @@ This README is a quick start. The full design is a five-part series in [`docs/de
 
 - **[00-overview.md](docs/design/00-overview.md)** — architecture, design philosophy, the ticket lifecycle, and normal usage end to end
 - **[01-gates-and-hooks.md](docs/design/01-gates-and-hooks.md)** — every hook, every gate, SAST, policy, and the anti-cheat machinery
-- **[02-commands-and-skills.md](docs/design/02-commands-and-skills.md)** — the full command/skill/agent catalog and expert review panels
+- **[02-commands-and-skills.md](docs/design/02-commands-and-skills.md)** — the full command/skill/agent catalog and expert review panels (panels activate through `lib/panel_detect.py` from `context/panels/triggers.md`)
 - **[03-mcp-server.md](docs/design/03-mcp-server.md)** — every MCP tool, the data models, memory, and DAG subsystems
 - **[04-human-in-the-loop.md](docs/design/04-human-in-the-loop.md)** — where the lead fits, how the harness escalates back to a human, and how to dial autonomy up or down
 
@@ -61,7 +61,7 @@ All work follows the same four-stage pipeline. The design stages are skippable f
 /build XXXX        → auto-generates specs if absent → worktree → TDD implementation
                    → gate/repair loop → review until clean → craft polish → review
                    ← review the critic's report; optionally run /review XXXX (interactive)
-                     or /critique <files> (free-form comprehensive)
+                     or /critique <files> (free-form comprehensive); full report in .harness/critiques/
 /deliver XXXX      → merge branch → clean up → record learnings
 ```
 
