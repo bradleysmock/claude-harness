@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "5cdf3effa45f05b5e9a6b3ad1fe12552011e5ba3d1c7779bd8c65f2752cd2e01",
+   "parts": [
+    "5cdf3effa45f05b5e9a6b3ad1fe12552011e5ba3d1c7779bd8c65f2752cd2e01"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    7892535289
+   ],
+   "digest": "c6a3a237d228abf276914fb6beafa814c45890e476c7008a1b0815809ded7990",
+   "parts": [
+    "c6a3a237d228abf276914fb6beafa814c45890e476c7008a1b0815809ded7990"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    7892535627
+   ],
+   "digest": "b67c9d266d55a562c64f01436d5c40d949bbf126b55a96be5a7cfad95f927b26",
+   "parts": [
+    "b67c9d266d55a562c64f01436d5c40d949bbf126b55a96be5a7cfad95f927b26"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0100\ntitle: Welandes Smi\u00f0\u00f0an phase 2: the ledger, its MCP tools and invalidation rules\nbranch: ticket/0100-weland-phase2-ledger\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-20\ntype: feature (inferred)\neffort: large\nmilestone: \n"
@@ -9,36 +37,5 @@
  "issue": 119,
  "key": "f966c05dade64144b62c83d4602e274b",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "5cdf3effa45f05b5e9a6b3ad1fe12552011e5ba3d1c7779bd8c65f2752cd2e01",
-    "parts": [
-     "5cdf3effa45f05b5e9a6b3ad1fe12552011e5ba3d1c7779bd8c65f2752cd2e01"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     7892535289
-    ],
-    "digest": "c6a3a237d228abf276914fb6beafa814c45890e476c7008a1b0815809ded7990",
-    "parts": [
-     "c6a3a237d228abf276914fb6beafa814c45890e476c7008a1b0815809ded7990"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     7892535627
-    ],
-    "digest": "b67c9d266d55a562c64f01436d5c40d949bbf126b55a96be5a7cfad95f927b26",
-    "parts": [
-     "b67c9d266d55a562c64f01436d5c40d949bbf126b55a96be5a7cfad95f927b26"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
