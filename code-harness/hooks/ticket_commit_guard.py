@@ -27,7 +27,17 @@ from pathlib import Path
 # The hook runs as a script from `hooks/`; `lib` lives at the plugin root.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from lib import storage  # noqa: E402  (must follow the sys.path insert above)
+from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    gate_stamp,
+    stop_release,
+    storage,
+)
+
+HOOK = "ticket_commit_guard"
+#: Said with every block: a commit refused by another hook is the lead's call (FR-9).
+NO_WORKAROUND = (
+    "If another hook blocks the commit, stop and report to the lead; do not work around it."
+)
 
 IGNORED = {".tickets/.ticket.lock", ".tickets/.active"}
 # Rename-verify steal temps (ticket 0056): transient, almost always removed
@@ -164,39 +174,61 @@ def _uses_harness(project_root: Path) -> bool:
     return any((r / ".tickets").is_dir() or (r / ".harness.toml").is_file() for r in roots)
 
 
-def main() -> int:
-    try:
-        payload = json.load(sys.stdin)
-    except json.JSONDecodeError:
-        payload = {}
-    project_root = Path(payload.get("cwd") or Path.cwd())
-    if not _uses_harness(project_root):
-        return 0  # not a harness project: nothing to check
+def _message(project_root: Path) -> str:
+    """The block message for this turn; empty when nothing blocks."""
     try:
         storage.check_config(project_root)
         dirty = dirty_ticket_files(project_root)
         unpushed = unpushed_ledger_commits(project_root)
     except storage.StorageError as exc:
-        sys.stderr.write(f"ticket_commit_guard blocked completion — {exc}\n")
-        return 2
-    if not dirty and not unpushed:
-        return 0
+        return f"{HOOK} blocked completion — {exc}\n"
+    parts: list[str] = []
     if dirty:
-        sys.stderr.write(
-            "ticket_commit_guard blocked completion — uncommitted ticket metadata:\n\n"
+        parts.append(
+            f"{HOOK} blocked completion — uncommitted ticket metadata:\n\n"
             + "\n".join(f"  {p}" for p in dirty)
             + "\n\nCommit each ticket's metadata before ending the turn "
-            "(use `ticket set-status <id> <status>` or `ticket publish <id> --message ...`).\n"
+            "(use `ticket set-status <id> <status>` or `ticket publish <id> --message ...`). "
+            + NO_WORKAROUND + "\n"
         )
     if unpushed:
-        sys.stderr.write(
-            f"\nticket_commit_guard blocked completion — {len(unpushed)} unpushed "
+        parts.append(
+            f"\n{HOOK} blocked completion — {len(unpushed)} unpushed "
             f"{TICKETS_BRANCH} ledger commit(s):\n\n"
             + "\n".join(f"  {sha}" for sha in unpushed)
             + "\n\nA local-only ledger mutation reserves nothing and races the next "
-            "writer. Push harness-tickets to origin before ending the turn.\n"
+            "writer. Push harness-tickets to origin before ending the turn. "
+            + NO_WORKAROUND + "\n"
         )
-    return 2
+    return "".join(parts)
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    project_root = Path(payload.get("cwd") or Path.cwd())
+    session = str(payload.get("session_id") or "") or None
+    if not _uses_harness(project_root):
+        return 0  # not a harness project: nothing to check
+    message = _message(project_root)
+    common = gate_stamp.common_dir(project_root) if shutil.which("git") else None
+    if not message:
+        stop_release.clear(HOOK, session, common)
+        return 0
+    # A block that repeats unchanged is released (ticket 0099, FR-8): the turn
+    # can end, and the commit it asks for is still the lead's to resolve.
+    if stop_release.should_block(HOOK, session, message, common):
+        sys.stderr.write(message)
+        return 2
+    sys.stderr.write(
+        f"{HOOK}: notice — the same block as last time, released so the turn can end.\n\n"
+        + message
+    )
+    return 0
 
 
 if __name__ == "__main__":

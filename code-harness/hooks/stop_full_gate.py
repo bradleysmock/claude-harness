@@ -1,72 +1,203 @@
 #!/usr/bin/env python3
-"""Stop hook: full gate suite on review-ready worktrees.
+"""Stop hook: every review-ready ticket must hold a passing gate stamp (ticket 0099).
 
-Session-bound: if `.tickets/.active` exists, gates only that ticket's worktree
-(avoids cross-session collisions when multiple tickets are in-flight). If no
-`.active` file exists, gates ALL review-ready worktrees.
+The hook runs no lint, type or test tool. ``gate_run_on_dir`` records each full
+run's verdict against the exact files it graded (``lib/gate_stamp.py``); this
+hook only checks that record, so it agrees with the gate exactly and finishes
+in seconds.
 
-Polyglot — detects stacks present in the worktree by project-root markers and
-runs the corresponding gate set. Multiple stacks per worktree are supported;
-each is run independently and all failures are aggregated.
-
-No-op outside the harness (no .tickets/ or no review-ready ticket).
+- Project (FR-3): the nearest directory at or above ``cwd`` holding
+  ``.tickets/`` or ``.harness.toml``; failing that, the nearest ancestor holding
+  ``.git`` whose single immediate child holds ``.tickets/``. With none, the hook
+  exits 0 and runs no git command.
+- Candidates (FR-4): from ``git worktree list``. A ``ticket/<slug>`` worktree
+  whose status (read through the backend's ``status_dir``) is ``review-ready``;
+  a ``batch/<lead>`` worktree with a review-ready member in its
+  ``.harness/batch-members`` manifest, gated once in place of its members' own
+  worktrees. A batch worktree without a manifest blocks.
+- Sentinel (FR-5): the main project's ``.tickets/.active`` may narrow gating to
+  one ticket (its slug) or one batch (``batch-<lead>``).
+- Each candidate passes only with a ``promote`` stamp for its current files and
+  grading configuration (FR-6), and no net-new unexplained suppression (FR-7).
+- A block that repeats unchanged is released with a notice (FR-8,
+  ``lib/stop_release.py``); delivery checks the stamp itself.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
-import os
+import re
 import shutil
 import subprocess
 import sys
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Callable
 
-# The hook runs as a script from `hooks/`; `lib.worktrees` lives at the plugin
-# root. Only stdlib-only modules are imported — never the gate suite.
+# The hook runs as a script from `hooks/`; `lib` lives at the plugin root. Only
+# stdlib-only modules are imported, never the gate suite.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    gate_stamp,
+    stop_release,
     storage,
+    trusted_root,
     worktrees,
 )
+from lib.storage.base import InvalidIdentifier  # noqa: E402  (same)
 
-PER_GATE_TIMEOUT_SECONDS = 90
-
-# Vendored / cache / generated directories excluded from recursive source probes
-# (FR-3). Deliberately duplicated from server._SCAN_SKIP: the Stop hook must run
-# standalone (it never imports server, to avoid dragging in the full gate suite),
-# so the constant is copied and pinned identical by a consistency test rather
-# than shared by import.
-_SCAN_SKIP = {"node_modules", ".git", ".venv", "venv", "dist", "target", "__pycache__"}
+HOOK = "stop_full_gate"
+#: Seconds any one git call may take.
+GIT_TIMEOUT = 60
+MANIFEST = Path(".harness") / "batch-members"
+_SLUG = re.compile(r"\d{4}-[A-Za-z0-9._-]+")
 
 
-def _has_source_file(root: Path, suffix: str) -> bool:
-    """True if any file ending in ``suffix`` exists under ``root``, skipping
-    vendored/generated trees (FR-3).
+class BlockError(Exception):
+    """A condition that blocks the turn without naming a candidate's stamp."""
 
-    Uses an ``os.walk`` that prunes every directory in ``_SCAN_SKIP`` from
-    descent, so it never recurses into ``node_modules`` / ``.venv`` / etc. — a
-    bounded walk rather than a full ``rglob`` of vendored trees (NFR-1).
-    """
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in _SCAN_SKIP]
-        if any(name.endswith(suffix) for name in filenames):
-            return True
-    return False
 
+@dataclass(frozen=True)
+class TicketContext:
+    """One candidate: a review-ready ticket's worktree, or a batch's."""
+
+    #: The ticket slug, or ``batch-<lead>`` for a batch.
+    name: str
+    #: Where the ticket's status was read; None for a batch.
+    ticket_dir: Path | None
+    #: The checkout root.
+    worktree_dir: Path
+    #: The project directory inside the checkout (root plus the monorepo offset).
+    project_dir: Path
+
+
+# ── FR-3: the project, found without git ────────────────────────────────────
+
+def find_project(cwd: Path) -> Path | None:
+    """The harness project for ``cwd``, or None. Reads the filesystem only."""
+    cwd = cwd.resolve()
+    for directory in (cwd, *cwd.parents):
+        if (directory / ".tickets").is_dir() or (directory / ".harness.toml").is_file():
+            return directory
+    for directory in (cwd, *cwd.parents):
+        if (directory / ".git").exists():
+            try:
+                children = [c for c in directory.iterdir() if c.is_dir() and (c / ".tickets").is_dir()]
+            except OSError:
+                return None
+            return children[0] if len(children) == 1 else None
+    return None
+
+
+# ── FR-4 / FR-5: candidates ─────────────────────────────────────────────────
+
+def _review_ready(status_dir: Path) -> bool:
+    """Whether ``status_dir/status.md`` says review-ready; absent is not."""
+    path = status_dir / "status.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    except (OSError, UnicodeDecodeError) as exc:
+        raise storage.StorageReadError(f"cannot read {path}: {exc}") from exc
+    return any(line.strip() == "status: review-ready" for line in text.splitlines())
+
+
+def _manifest(project_dir: Path) -> list[str]:
+    path = project_dir / MANIFEST
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise BlockError(
+            f"the batch worktree {project_dir} has no member manifest {path}; "
+            "write it (one member slug per line) as autopilot-batch Step 1 does"
+        ) from exc
+    except (OSError, UnicodeDecodeError) as exc:
+        raise storage.StorageReadError(f"cannot read {path}: {exc}") from exc
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def read_active(main_project: Path) -> str | None:
+    path = main_project / ".tickets" / ".active"
+    try:
+        value = path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+    return value or None
+
+
+def _narrow(found: list[TicketContext], active: str | None) -> list[TicketContext]:
+    """Apply the sentinel (FR-5); an unrecognised value is ignored with a warning."""
+    if active is None:
+        return found
+    if active.startswith("batch-") or _SLUG.fullmatch(active):
+        narrowed = [c for c in found if c.name == active]
+        if narrowed or not found:
+            return narrowed
+        why = "names no review-ready ticket or batch"  # a stale sentinel must not hide the rest
+    else:
+        why = "is neither a ticket slug nor batch-<lead>"
+    sys.stderr.write(
+        f"{HOOK}: ignoring .tickets/.active ({active!r}): it {why}; "
+        "gating every review-ready ticket\n"
+    )
+    return found
+
+
+def discover_tickets_to_gate(project: Path) -> list[TicketContext]:
+    """Every candidate to check this turn, narrowed by the sentinel.
+
+    Raises ``storage.StorageError``, ``worktrees.WorktreeError`` or ``BlockError``
+    when what to gate cannot be established: the caller blocks."""
+    backend = storage.get_backend(project)
+    if gate_stamp.toplevel(project) is None:
+        return []  # no git: no worktrees, so nothing can be review-ready in one
+    entries = worktrees.branch_map(project)
+    main_project = worktrees.main_project_dir(project, entries)
+    offset = worktrees.project_offset(project)
+    tickets: list[tuple[str, worktrees.Entry]] = []
+    batches: list[worktrees.Entry] = []
+    for entry in entries[1:]:
+        # A detached worktree (mid-rebase) has no branch to name it; delivery
+        # still refuses it without a stamp.
+        if entry.prunable or entry.branch is None or not entry.path.is_dir():
+            continue
+        if entry.branch.startswith("ticket/"):
+            tickets.append((entry.branch.removeprefix("ticket/"), entry))
+        elif entry.branch.startswith("batch/"):
+            batches.append(entry)
+
+    found: list[TicketContext] = []
+    members: set[str] = set()
+    for entry in batches:
+        project_dir = entry.path / offset
+        listed = _manifest(project_dir)
+        members.update(listed)
+        statuses = [backend.status_dir(main_project, entry.path, m) for m in listed]
+        if any(_review_ready(s) for s in statuses):
+            name = worktrees.dir_name(entry.branch or "")
+            found.append(TicketContext(name, None, entry.path.resolve(), project_dir.resolve()))
+    for slug, entry in tickets:
+        if slug in members:
+            continue  # gated through its batch worktree
+        try:
+            status_dir = backend.status_dir(main_project, entry.path, slug)
+        except InvalidIdentifier:
+            continue  # not a harness ticket branch
+        if _review_ready(status_dir):
+            found.append(TicketContext(
+                slug, status_dir, entry.path.resolve(), (entry.path / offset).resolve()))
+    return _narrow(found, read_active(main_project))
+
+
+# ── FR-7: repair integrity ──────────────────────────────────────────────────
 
 def _load_repair_integrity() -> ModuleType | None:
-    """Load gates/repair_integrity.py by file path (FR-4).
-
-    Loading by path deliberately bypasses ``gates/__init__.py`` (which imports
-    ``lib.models``) so the Stop hook never drags in the full gate suite.
-    Returns None if the module cannot be found — the suppression section is then
-    simply omitted rather than crashing the hook.
-    """
+    """Load gates/repair_integrity.py by file path, bypassing ``gates/__init__.py``
+    (which imports ``lib.models``) so the hook never loads the gate suite."""
     module_path = Path(__file__).resolve().parent.parent / "gates" / "repair_integrity.py"
     if not module_path.is_file():
         return None
@@ -74,8 +205,7 @@ def _load_repair_integrity() -> ModuleType | None:
     if spec is None or spec.loader is None:
         return None
     module = importlib.util.module_from_spec(spec)
-    # Register before exec: @dataclass resolves cls.__module__ via sys.modules
-    # during class creation (py3.12+), which fails if the module is absent.
+    # Register before exec: @dataclass resolves cls.__module__ via sys.modules.
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
@@ -88,20 +218,16 @@ def worktree_diff_against_main(worktree_dir: Path) -> str:
     try:
         completed = subprocess.run(
             ["git", "-C", str(worktree_dir), "diff", "main"],
-            capture_output=True, text=True, timeout=PER_GATE_TIMEOUT_SECONDS, check=False,
+            capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False,
         )
-    except subprocess.TimeoutExpired:
+    except (OSError, subprocess.TimeoutExpired):
         return ""
     return completed.stdout if completed.returncode == 0 else ""
 
 
 def unexplained_suppressions(worktree_dir: Path) -> list[str]:
-    """Net-new UNEXPLAINED suppression pragmas in the worktree diff (FR-4).
-
-    Reuses gates/repair_integrity's marker detection (single source of the marker
-    list). Returns a one-item report section when any are present, else []. Fails
-    safe: any error (module missing, git failure) yields no section.
-    """
+    """Net-new unexplained suppression pragmas in the worktree diff, as a
+    one-item report section; [] when there are none or on any failure."""
     repair_integrity = _load_repair_integrity()
     if repair_integrity is None:
         return []
@@ -118,439 +244,94 @@ def unexplained_suppressions(worktree_dir: Path) -> list[str]:
     return ["\n".join(lines)]
 
 
-@dataclass(frozen=True)
-class TicketContext:
-    ticket_dir: Path
-    worktree_dir: Path
+# ── FR-6: the stamp ─────────────────────────────────────────────────────────
 
-
-def read_active_slug(tickets_root: Path) -> str | None:
-    active_file = tickets_root / ".active"
-    if not active_file.is_file():
+def stamp_section(candidate: TicketContext, main_project: Path) -> str | None:
+    """Why ``candidate`` has no passing stamp, or None when it has one."""
+    call = f'gate_run_on_dir("{candidate.project_dir}", "auto", "{main_project}")'
+    try:
+        trust = trusted_root.resolve(trusted_root.anchor(main_project), candidate.project_dir)
+    except trusted_root.TrustError as exc:
+        return f"its grading configuration cannot be established: {exc}"
+    verdict = gate_stamp.check(candidate.project_dir, trust.t)
+    if verdict.ok:
         return None
-    slug = active_file.read_text(encoding="utf-8", errors="replace").strip()
-    return slug if slug else None
+    return "\n".join([
+        f"no passing gate stamp: {verdict.reason}",
+        f"  current digest: {verdict.digest or 'unknown'}",
+        f"  stamped digest: {verdict.stamped or 'none'}",
+        f"Run {call} and fix what it reports.",
+    ])
 
 
-def _ticket_worktree(project_root: Path, slug: str) -> Path | None:
-    """The ticket's checkout as git lists it; warns rather than silently skipping."""
+def collect(project: Path) -> tuple[list[str], Path | None]:
+    """The block sections for this turn and the main project (None outside git)."""
+    candidates = discover_tickets_to_gate(project)
+    if not candidates:
+        return [], None
+    main_project = worktrees.main_project_dir(project)
+    sections: list[str] = []
+    for candidate in candidates:
+        parts: list[str] = []
+        stamp = stamp_section(candidate, main_project)
+        if stamp:
+            parts.append(stamp)
+        suppressions = unexplained_suppressions(candidate.worktree_dir)
+        if suppressions:
+            parts.append("=== repair-integrity ===\n" + "\n\n".join(suppressions))
+        if parts:
+            sections.append(f"--- {candidate.name} ---\n" + "\n\n".join(parts))
+    return sections, main_project
+
+
+def _payload() -> dict[str, object]:
     try:
-        return worktrees.find(project_root, f"ticket/{slug}")
-    except RuntimeError as exc:
-        print(f"stop_full_gate: cannot locate the worktree for {slug}: {exc}", file=sys.stderr)
-        return None
-
-
-def discover_tickets_to_gate(project_root: Path) -> list[TicketContext]:
-    """Return the ticket(s) to gate this turn.
-
-    If .tickets/.active names a slug, return only that ticket (if review-ready).
-    Otherwise return every review-ready ticket that has a matching worktree.
-    """
-    # A directory that does not use the harness is left alone: no settings to
-    # check and no git to run.
-    uses_harness = (project_root / ".tickets").is_dir() or (project_root / ".harness.toml").is_file()
-    if not uses_harness:
-        return []
-    backend = storage.get_backend(project_root)
-    if not backend.has_tickets(project_root):
-        return []
-
-    active_slug = read_active_slug(project_root / ".tickets")
-    # A status that exists but cannot be read raises (and blocks): it must not
-    # pass for "nothing to gate".
-    refs = [ref for ref in backend.list_refs(project_root) if not ref.completed]
-
-    if active_slug is not None:
-        refs = [ref for ref in refs if ref.slug == active_slug]
-
-    results: list[TicketContext] = []
-    for ref in refs:
-        if not _is_review_ready(ref.path):
-            continue
-        worktree_dir = _ticket_worktree(project_root, ref.slug)
-        if worktree_dir is not None:
-            results.append(TicketContext(ticket_dir=ref.path, worktree_dir=worktree_dir))
-    return results
-
-
-def _is_review_ready(ticket_dir: Path) -> bool:
-    try:
-        text = (ticket_dir / "status.md").read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return False
-    except (OSError, UnicodeDecodeError) as exc:
-        raise storage.StorageReadError(f"cannot read {ticket_dir / 'status.md'}: {exc}") from exc
-    return "status: review-ready" in text
-
-
-def _python_project_root(worktree_dir: Path) -> Path:
-    """Find the Python project root within the worktree.
-
-    Returns worktree_dir if Python markers (pyproject.toml, etc.) exist there.
-    Otherwise returns the first non-hidden subdirectory that has Python markers.
-    Handles monorepo structures where the Python project lives one level deep.
-    """
-    markers = ("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt")
-    if any((worktree_dir / m).exists() for m in markers):
-        return worktree_dir
-    for child in sorted(worktree_dir.iterdir()):
-        if child.is_dir() and not child.name.startswith(".") and any((child / m).exists() for m in markers):
-            return child
-    return worktree_dir
-
-
-def detect_stacks(worktree_dir: Path) -> list[str]:
-    stacks: list[str] = []
-    if any((worktree_dir / marker).exists() for marker in ("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt")):
-        stacks.append("python")
-    elif _has_source_file(worktree_dir, ".py"):
-        stacks.append("python")
-
-    if (worktree_dir / "package.json").is_file():
-        if (worktree_dir / "tsconfig.json").is_file() or _has_source_file(worktree_dir, ".ts"):
-            stacks.append("typescript")
-        else:
-            stacks.append("javascript")
-
-    if (worktree_dir / "go.mod").is_file():
-        stacks.append("go")
-
-    if (worktree_dir / "Cargo.toml").is_file():
-        stacks.append("rust")
-
-    return stacks
-
-
-def run_gate(
-    executable: str, args: list[str], cwd: Path,
-    skipped: list[str] | None = None,
-) -> tuple[int | None, str]:
-    """Run one gate tool; record (never swallow) a missing executable (ticket 0043).
-
-    When ``executable`` is not on PATH, append its name (deduped) to ``skipped`` if a
-    collector was supplied and return the non-run sentinel code ``None`` — distinct
-    from ``0`` (ran and passed) so a caller can tell "did not run" from "ran clean".
-    The existing ``code not in (0, None)`` failure checks already treat ``None`` as
-    not-a-failure, so a skip is informational and never blocks completion.
-    """
-    if shutil.which(executable) is None:
-        if skipped is not None and executable not in skipped:
-            skipped.append(executable)
-        return None, ""
-    try:
-        completed = subprocess.run(
-            [executable, *args],
-            capture_output=True,
-            text=True,
-            timeout=PER_GATE_TIMEOUT_SECONDS,
-            cwd=str(cwd),
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return -1, f"{executable} timed out after {PER_GATE_TIMEOUT_SECONDS}s"
-    output = (completed.stdout or "") + (completed.stderr or "")
-    return completed.returncode, output.strip()
-
-
-def changed_files(worktree_dir: Path, suffix: str) -> list[str]:
-    if shutil.which("git") is None:
-        return []
-    try:
-        completed = subprocess.run(
-            ["git", "-C", str(worktree_dir), "diff", "--name-only", "main"],
-            capture_output=True, text=True, timeout=PER_GATE_TIMEOUT_SECONDS, check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return []
-    if completed.returncode != 0:
-        return []
-    return [line.strip() for line in completed.stdout.splitlines() if line.strip().endswith(suffix)]
-
-
-# --- Per-stack gate sets ---------------------------------------------------
-
-
-@dataclass
-class StackReport:
-    """One stack's Stop-hook outcome: blocking failures plus skipped tools.
-
-    ``failures`` are the human-readable blocking sections (unchanged shape).
-    ``skipped`` names the optional tools that were not installed this run — visible
-    but non-blocking (ticket 0043). Kept as a small struct so a stack can report a
-    skip *and* a pass in the same run.
-    """
-
-    failures: list[str]
-    skipped: list[str]
-
-
-def gates_python(worktree_dir: Path) -> StackReport:
-    failures: list[str] = []
-    skipped: list[str] = []
-    python_root = _python_project_root(worktree_dir)
-    all_py_files = changed_files(worktree_dir, ".py")
-
-    # Remap paths to be relative to python_root; skip files outside it.
-    # changed_files() returns paths relative to worktree_dir (git root), e.g.
-    # "code-harness/lib/server.py". When python_root is a subdirectory we strip
-    # the prefix so tools run correctly from python_root.
-    if python_root != worktree_dir:
-        rel_prefix = python_root.relative_to(worktree_dir)
-        py_files: list[str] = []
-        for f in all_py_files:
-            try:
-                py_files.append(str(Path(f).relative_to(rel_prefix)))
-            except ValueError:
-                pass  # Outside python_root — skip
-    else:
-        py_files = all_py_files
-
-    if py_files:
-        code, out = run_gate("ruff", ["check", "--output-format", "concise", *py_files], python_root, skipped=skipped)
-        if code not in (0, None) and out:
-            failures.append(f"ruff:\n{out}")
-
-        code, out = run_gate("bandit", ["-ll", "-q", "-f", "txt", *py_files], python_root, skipped=skipped)
-        if code not in (0, None) and "No issues identified" not in out and out:
-            failures.append(f"bandit:\n{out}")
-
-        code, out = run_gate("mypy", ["--no-error-summary", *py_files], python_root, skipped=skipped)
-        if code not in (0, None) and out:
-            failures.append(f"mypy:\n{out}")
-
-    code, out = run_gate("pytest", ["-q", "--no-header", "--no-summary"], python_root, skipped=skipped)
-    if code not in (0, None) and out:
-        tail = "\n".join(out.splitlines()[-40:])
-        failures.append(f"pytest (last 40 lines):\n{tail}")
-
-    return StackReport(failures=failures, skipped=skipped)
-
-
-def gates_javascript_typescript(worktree_dir: Path) -> StackReport:
-    failures: list[str] = []
-    skipped: list[str] = []
-    if (worktree_dir / "node_modules" / ".bin" / "eslint").exists() or shutil.which("eslint") is not None:
-        code, out = run_gate("npx", ["--no-install", "eslint", "--no-color", "."], worktree_dir, skipped=skipped)
-        if code not in (0, None) and out:
-            tail = "\n".join(out.splitlines()[-60:])
-            failures.append(f"eslint:\n{tail}")
-
-    if (worktree_dir / "tsconfig.json").is_file():
-        code, out = run_gate("npx", ["--no-install", "tsc", "--noEmit"], worktree_dir, skipped=skipped)
-        if code not in (0, None) and out:
-            tail = "\n".join(out.splitlines()[-60:])
-            failures.append(f"tsc:\n{tail}")
-
-    if (worktree_dir / "package.json").is_file():
-        code, out = run_gate("npm", ["test", "--silent"], worktree_dir, skipped=skipped)
-        if code not in (0, None) and out:
-            tail = "\n".join(out.splitlines()[-40:])
-            failures.append(f"npm test (last 40 lines):\n{tail}")
-
-    return StackReport(failures=failures, skipped=skipped)
-
-
-def check_migration_conflicts(worktree_dir: Path) -> list[str]:
-    """Detect duplicate numeric prefixes in migrations/. Fast, no compiler needed.
-
-    .up.sql and .down.sql are two halves of the same migration — strip the
-    direction suffix before comparing so they don't false-positive against each
-    other. A real conflict is two different slugs sharing the same number.
-    """
-    migrations_dir = worktree_dir / "migrations"
-    if not migrations_dir.is_dir():
-        return []
-    seen: dict[str, str] = {}  # prefix → canonical name (no direction suffix)
-    conflicts: list[str] = []
-    for f in sorted(migrations_dir.glob("*.sql")):
-        name = f.name
-        for suffix in (".up.sql", ".down.sql"):
-            if name.endswith(suffix):
-                name = name[: -len(suffix)]
-                break
-        parts = name.split("_", 1)
-        if len(parts) < 2:
-            continue
-        prefix = parts[0]
-        if prefix in seen:
-            if seen[prefix] != name:
-                entry = f"  {seen[prefix]}  ←→  {name}"
-                if entry not in conflicts:
-                    conflicts.append(entry)
-        else:
-            seen[prefix] = name
-    if not conflicts:
-        return []
-    return ["migration number conflicts (renumber before merging):\n" + "\n".join(conflicts)]
-
-
-def gates_go(worktree_dir: Path) -> StackReport:
-    failures: list[str] = []
-    skipped: list[str] = []
-
-    # Fast pre-check: migration conflicts break the migrator at test startup,
-    # so skip the compiler gates if any are found.
-    migration_failures = check_migration_conflicts(worktree_dir)
-    if migration_failures:
-        return StackReport(failures=migration_failures, skipped=skipped)
-
-    code, out = run_gate("gofmt", ["-l", "."], worktree_dir, skipped=skipped)
-    if out.strip():
-        failures.append(f"gofmt (unformatted files):\n{out.strip()}")
-
-    code, out = run_gate("go", ["vet", "./..."], worktree_dir, skipped=skipped)
-    if code not in (0, None) and out:
-        failures.append(f"go vet:\n{out}")
-
-    # -race matches the MCP Go gate (gates/go.py runs `go test -race -v ./...`),
-    # so a data race cannot pass the turn-end hook and then fail the MCP gate.
-    code, out = run_gate("go", ["test", "-race", "./..."], worktree_dir, skipped=skipped)
-    if code not in (0, None) and out:
-        tail = "\n".join(out.splitlines()[-40:])
-        failures.append(f"go test (last 40 lines):\n{tail}")
-
-    return StackReport(failures=failures, skipped=skipped)
-
-
-def gates_rust(worktree_dir: Path) -> StackReport:
-    failures: list[str] = []
-    skipped: list[str] = []
-    code, out = run_gate("cargo", ["fmt", "--check"], worktree_dir, skipped=skipped)
-    if code not in (0, None) and out:
-        failures.append(f"cargo fmt --check:\n{out[:600]}")
-
-    code, out = run_gate("cargo", ["clippy", "--", "-D", "warnings"], worktree_dir, skipped=skipped)
-    if code not in (0, None) and out:
-        tail = "\n".join(out.splitlines()[-40:])
-        failures.append(f"cargo clippy:\n{tail}")
-
-    code, out = run_gate("cargo", ["test", "--quiet"], worktree_dir, skipped=skipped)
-    if code not in (0, None) and out:
-        tail = "\n".join(out.splitlines()[-40:])
-        failures.append(f"cargo test (last 40 lines):\n{tail}")
-
-    return StackReport(failures=failures, skipped=skipped)
-
-
-STACK_GATES: dict[str, Callable[[Path], StackReport]] = {
-    "python": gates_python,
-    "javascript": gates_javascript_typescript,
-    "typescript": gates_javascript_typescript,
-    "go": gates_go,
-    "rust": gates_rust,
-}
-
-
-def collect_report(
-    worktree_dir: Path, stacks: list[str] | None = None
-) -> tuple[list[str], list[str]]:
-    """Return ``(failure sections, skip lines)`` for every detected stack.
-
-    Failure sections are the blocking ``=== stack ===`` bodies (unchanged). Skip
-    lines name each optional tool that was not installed, one line per stack, so a
-    missing gate tool is *visible* instead of a silent pass (ticket 0043, FR-2). A
-    skip line never contributes to the blocking decision — it is informational.
-    ``stacks`` may be pre-supplied by the caller (ticket 0047 honest-stack
-    handling); when ``None`` it is detected here.
-    """
-    if stacks is None:
-        stacks = detect_stacks(worktree_dir)
-    failures: list[str] = []
-    skip_lines: list[str] = []
-    seen_dispatchers: set[Callable[[Path], StackReport]] = set()
-    for stack in stacks:
-        gate_runner = STACK_GATES.get(stack)
-        if gate_runner is None or gate_runner in seen_dispatchers:
-            continue
-        seen_dispatchers.add(gate_runner)
-        report = gate_runner(worktree_dir)
-        if report.failures:
-            failures.append(f"=== {stack} ===\n" + "\n\n".join(report.failures))
-        if report.skipped:
-            skip_lines.append(
-                f"{stack}: skipped (not installed) — " + ", ".join(report.skipped)
-            )
-
-    suppression_section = unexplained_suppressions(worktree_dir)
-    if suppression_section:
-        failures.append("=== repair-integrity ===\n" + "\n\n".join(suppression_section))
-    return failures, skip_lines
-
-
-def collect_failures(worktree_dir: Path, stacks: list[str] | None = None) -> list[str]:
-    """Blocking failure sections only. Skip lines are surfaced via ``collect_report``."""
-    return collect_report(worktree_dir, stacks)[0]
+        payload = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
 
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
-    except json.JSONDecodeError:
-        payload = {}
-
-    project_root_str = payload.get("cwd") or ""
-    project_root = Path(project_root_str) if project_root_str else Path.cwd()
-
-    try:
-        tickets = discover_tickets_to_gate(project_root)
-    except storage.StorageError as exc:
-        sys.stderr.write(f"stop_full_gate blocked completion — cannot read tickets: {exc}\n")
+        payload = _payload()
+        cwd = Path(str(payload.get("cwd") or "") or Path.cwd())
+        session = str(payload.get("session_id") or "") or None
+        project = find_project(cwd)
+    except Exception as exc:  # noqa: BLE001 - last resort: exiting 1 would let the turn end unchecked
+        sys.stderr.write(
+            f"{HOOK} blocked completion — cannot read the hook input: {type(exc).__name__}: {exc}\n")
+        traceback.print_exc(file=sys.stderr)
         return 2
-    if not tickets:
+    if project is None:
         return 0
-
-    all_failures: list[tuple[str, list[str]]] = []
-    all_skips: list[tuple[str, list[str]]] = []
-    for ticket in tickets:
-        stacks = detect_stacks(ticket.worktree_dir)
-        # A review-ready worktree with no supported stack yields zero *language*
-        # gate coverage. Print a single honest warning naming it instead of
-        # passing in silence (FR-4), but do NOT skip the ticket: the
-        # stack-independent repair-integrity check inside collect_report still
-        # runs, so a net-new unexplained suppression in an unsupported worktree
-        # still blocks. The warning alone never changes the exit code.
-        if not stacks:
-            sys.stderr.write(
-                f"stop_full_gate: no supported stack detected in worktree "
-                f"'{ticket.worktree_dir.name}' — no gate coverage for this ticket.\n"
+    trace = ""
+    try:
+        sections, _main = collect(project)
+        message = ""
+        if sections:
+            message = (
+                f"{HOOK} blocked completion — review-ready work without a passing gate:\n\n"
+                + "\n\n".join(sections)
+                + "\n\nFix the failures before presenting Checkpoint 2.\n"
             )
-        failures, skips = collect_report(ticket.worktree_dir, stacks=stacks)
-        if failures:
-            all_failures.append((ticket.worktree_dir.name, failures))
-        if skips:
-            all_skips.append((ticket.worktree_dir.name, skips))
-
-    # Build the informational skip note once (non-blocking — ticket 0043, FR-2).
-    skip_note = ""
-    if all_skips:
-        skip_sections = [
-            f"--- {name} ---\n" + "\n".join(skips) for name, skips in all_skips
-        ]
-        skip_note = (
-            "stop_full_gate: gate tools skipped (not installed — provision via "
-            "the ticket 0022 doctor):\n\n" + "\n\n".join(skip_sections)
-        )
-
-    if not all_failures:
-        # Skips only (or nothing): surface any skip note but never block the turn.
-        if skip_note:
-            sys.stderr.write(skip_note + "\n")
+    except (storage.StorageError, worktrees.WorktreeError, BlockError, OSError) as exc:
+        message = f"{HOOK} blocked completion — cannot read tickets: {exc}\n"
+    except Exception as exc:  # noqa: BLE001 - last resort: a Stop hook exiting 1 would let the turn end unchecked
+        message = f"{HOOK} blocked completion — unexpected error: {type(exc).__name__}: {exc}\n"
+        trace = traceback.format_exc()  # shown, but kept out of the message the release compares
+    common = gate_stamp.common_dir(project)
+    if not message:
+        stop_release.clear(HOOK, session, common)
         return 0
-
-    sections: list[str] = []
-    for worktree_name, failures in all_failures:
-        sections.append(f"--- {worktree_name} ---\n\n" + "\n\n".join(failures))
-
-    if skip_note:
-        sections.append(skip_note)
-
+    if stop_release.should_block(HOOK, session, message, common):
+        sys.stderr.write(message + trace)
+        return 2
     sys.stderr.write(
-        "stop_full_gate blocked completion — gate failures detected:\n\n"
-        + "\n\n".join(sections)
-        + "\n\nFix the failures before presenting Checkpoint 2.\n"
+        f"{HOOK}: notice — the same block as last time, released so the turn can end; "
+        "delivery still refuses it.\n\n" + message
     )
-    return 2
+    return 0
 
 
 if __name__ == "__main__":

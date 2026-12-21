@@ -450,10 +450,11 @@ def test_stop_hook_finds_ticket_under_custom_root(tmp_path: Path) -> None:
     project = _init(tmp_path / "r")
     _setting(project, ".custom")
     checkout = worktrees.create(project, "ticket/0001-a", "main")
-    ticket_dir = project / ".tickets" / "0001-a"
-    ticket_dir.mkdir()
+    # The status is read where the backend keeps it: in the worktree (ticket 0099).
+    ticket_dir = checkout / ".tickets" / "0001-a"
+    ticket_dir.mkdir(parents=True)
     (ticket_dir / "status.md").write_text("status: review-ready\n", encoding="utf-8")
-    assert [c.worktree_dir for c in hook.discover_tickets_to_gate(project)] == [checkout]
+    assert [c.worktree_dir for c in hook.discover_tickets_to_gate(project)] == [checkout.resolve()]
 
 
 # ── FR-9/10 content ────────────────────────────────────────────────────────

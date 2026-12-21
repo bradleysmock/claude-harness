@@ -65,10 +65,14 @@ def test_non_git_dir_fails_safe(tmp_path: Path) -> None:
     assert gate.unexplained_suppressions(plain) == []
 
 
-def test_suppression_section_surfaces_in_collect_failures(tmp_path: Path) -> None:
+def test_suppression_section_surfaces_in_the_hook_report(tmp_path: Path, monkeypatch) -> None:
     repo = _repo_with_change(tmp_path, "a = 1\nb = risky()  # noqa\n")
-    failures = gate.collect_failures(repo)
-    assert any("repair-integrity" in f and "suppression" in f for f in failures)
+    candidate = gate.TicketContext("0040-x", None, repo, repo)
+    monkeypatch.setattr(gate, "discover_tickets_to_gate", lambda _project: [candidate])
+    monkeypatch.setattr(gate.worktrees, "main_project_dir", lambda _project: repo)
+    monkeypatch.setattr(gate, "stamp_section", lambda _candidate, _main: None)
+    sections, _main = gate.collect(repo)
+    assert any("repair-integrity" in s and "suppression" in s for s in sections)
 
 
 def test_repair_integrity_loads_without_gates_package(tmp_path: Path) -> None:

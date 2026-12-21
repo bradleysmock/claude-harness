@@ -27,11 +27,12 @@ def _silence_desktop_notifications(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def reviewed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Review whatever is about to be approved or delivered (ticket 0091).
+def reviewed(monkeypatch: pytest.MonkeyPatch, gated: None) -> None:
+    """Review and gate whatever is about to be approved or delivered (tickets 0091, 0099).
 
     For tests about storage and delivery rather than review: just before the real
-    enforcement runs, a clean round is recorded through the real helper.
+    enforcement runs, a clean round is recorded through the real helper, and a
+    passing gate stamp is written for the delivered worktree.
     """
     from review_support import clean_round
 
@@ -44,3 +45,29 @@ def reviewed(monkeypatch: pytest.MonkeyPatch) -> None:
         enforce(repo, loop, slug, branch, members)
 
     monkeypatch.setattr(review_loop, "require_ready", review_first)
+
+
+@pytest.fixture
+def gated(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stamp whatever is about to be delivered (ticket 0099), then enforce for real.
+
+    The stamp is written as a passing ``gate_run_on_dir`` would write it, for the
+    worktree's current files; a dirty or moved worktree is still refused. Many
+    delivery tests deliver a bare branch with no worktree; for those there is no
+    checkout to gate, and the check is skipped (``tests/test_0099_delivery.py``
+    covers that refusal)."""
+    from lib import gate_stamp, ticket, trusted_root, worktrees
+
+    enforce = ticket.delivery_problems
+
+    def gate_first(repo, branch, tip=None):
+        checkout = worktrees.find(repo, branch)
+        if checkout is None:
+            return []
+        project_dir = checkout / worktrees.project_offset(repo)
+        main = worktrees.main_project_dir(repo)
+        trust = trusted_root.resolve(trusted_root.anchor(main), project_dir)
+        gate_stamp.record(project_dir, trust.t, gate_stamp.digest(project_dir), "promote", [])
+        return enforce(repo, branch, tip)
+
+    monkeypatch.setattr(ticket, "delivery_problems", gate_first)

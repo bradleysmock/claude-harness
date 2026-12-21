@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import gates._baseline as _bl
+import gates._outputs as _outputs
 from gates import (
     GateTimeoutConfig,
     ProcessResult,
@@ -82,7 +83,7 @@ def _exec(command: list[str], env: ExecutionEnvironment, timeout: int = 60) -> P
 def _exec_dir(command: list[str], directory: str, timeout: int = 60) -> ProcessResult:
     p = subprocess.run(
         command, capture_output=True, text=True,
-        cwd=directory, timeout=timeout,
+        cwd=directory, timeout=timeout, env=_outputs.env(),
     )
     return ProcessResult(p.stdout, p.stderr, p.returncode)
 
@@ -93,7 +94,7 @@ def _exec_dir_group(command: list[str], directory: str, timeout: int = 60) -> Pr
     the whole group, so pytest-xdist workers never outlive the gate (ticket 0095)."""
     proc = subprocess.Popen(
         command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        cwd=directory, start_new_session=True,
+        cwd=directory, start_new_session=True, env=_outputs.env(),
     )
     try:
         stdout, stderr = proc.communicate(timeout=timeout)

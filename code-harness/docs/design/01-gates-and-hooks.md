@@ -22,11 +22,11 @@ Runs **before** the write lands. Scans the incoming content fragment for hard-ba
 
 ### `post_write_gate.py` — per-file lint + SAST
 
-Runs after every Write/Edit. Resolves the tool for the written file's language and project root (e.g. `eslint` via `npx --no-install` from the nearest `package.json`, matching how the Stop hook resolves it — see the parity table below) and returns structured `file:line` findings. Fast, per-file feedback; doesn't run the full suite.
+Runs after every Write/Edit. Resolves the tool for the written file's language and project root (e.g. `eslint` via `npx --no-install` from the nearest `package.json` — see the parity table below) and returns structured `file:line` findings. Fast, per-file feedback; doesn't run the full suite.
 
-### `stop_full_gate.py` — full suite at turn end
+### `stop_full_gate.py` — gate-stamp check at turn end
 
-Runs the complete gate suite (lint → type-check → tests → security) against a worktree, but **only** when that worktree's ticket is `review-ready` — it doesn't fire on every turn of every ticket, just the ones claiming to be done. Blocks the turn on any failure. Also loads `gates/repair_integrity.py`'s `SUPPRESSION_MARKERS` table directly by file path (not via the full gate-suite import) specifically so the marker list used to flag bare suppressions can never drift out of sync with the craft-polish pass's own check.
+Runs no lint, type or test tool (ticket 0099). Every full `gate_run_on_dir` run records a **gate stamp** — its `promotion` verdict tied to a content digest of the exact files it graded and a hash of the trusted grading files — under the git common directory. At turn end the hook finds every `review-ready` ticket worktree (and any batch worktree, through its `.harness/batch-members` manifest) from `git worktree list`, and blocks unless each holds a `promote` stamp for its current files. The block names the digests and the `gate_run_on_dir` call to run. So the hook can never disagree with the gate, and it finishes in seconds. It still loads `gates/repair_integrity.py`'s `SUPPRESSION_MARKERS` table by file path (not via the full gate-suite import) and blocks on net-new unexplained suppressions. A block that repeats unchanged within a session is released with a notice, so the turn can end; `deliver-commit` checks the stamp itself, so a release is never a bypass.
 
 ### `pre_ticket_diff.py` — display-only, never blocks
 
@@ -34,7 +34,7 @@ Before a Write/Edit/MultiEdit to an existing, non-empty `.tickets/**/*.md` file,
 
 ### `ticket_commit_guard.py` — blocks on uncommitted ticket state
 
-The multi-developer safety net. Blocks turn-end (exit 2) if either condition holds:
+The multi-developer safety net. Blocks turn-end (exit 2) if either condition holds (a block that repeats unchanged within a session is released with a notice, as for `stop_full_gate`; the message tells the session to report a commit another hook blocks rather than work around it):
 
 - **Dirty ticket files.** Discovers every checkout — the main root plus every worktree, via `git rev-parse --git-common-dir` then `git worktree list --porcelain`, with all paths resolved to a canonical form to dodge macOS's `/private/var` vs `/var` aliasing — and runs `git status --porcelain -- .tickets/` in each independently. A branch-only ticket directory that doesn't exist on `main` is correctly never flagged, because `main`'s own status check simply has nothing to report for it. Ignores the lock file, the active-ticket pointer, and stale-lock steal artifacts.
 - **Unpushed ledger commits.** A local `harness-tickets` commit not yet present on `origin/harness-tickets` is a claim or transition that reserves nothing until it's published — the guard blocks rather than let the session end with an unpublished number reservation that would race the next writer.
@@ -45,7 +45,7 @@ Both conditions can fire in the same run, and the guard prints separate, specifi
 
 ## Gate suites by language
 
-Gates run in one of two modes. **Directory mode** validates a real worktree with full project context (used by `stop_full_gate` and the `gate_run_on_dir` MCP tool — the ticket/SDLC path). **Text mode** validates generated code in isolation, no project context (used by `gate_run` — the standalone spec/build path). Each suite is fail-fast: the first failure stops the run.
+Gates run in one of two modes. **Directory mode** validates a real worktree with full project context (used by the `gate_run_on_dir` MCP tool — the ticket/SDLC path). **Text mode** validates generated code in isolation, no project context (used by `gate_run` — the standalone spec/build path). Each suite is fail-fast: the first failure stops the run.
 
 | Language | Directory mode | Text mode |
 |---|---|---|
@@ -56,16 +56,16 @@ Gates run in one of two modes. **Directory mode** validates a real worktree with
 
 ### Hook ↔ MCP gate command parity
 
-The write-time hooks and the full MCP gate run must invoke the *same* commands per language, or the same code could pass one and fail the other:
+The per-write hook and the full MCP gate run must invoke the *same* commands per language, or the same code could pass one and fail the other:
 
-| Language | Per-write hook | Stop hook | MCP gate |
-|---|---|---|---|
-| Python | `ruff check`, `bandit -ll` | + `mypy`, `pytest -q` | `ruff`, `mypy`, `bandit`, `pytest` |
-| JS/TS | `npx --no-install eslint` | + `npx --no-install tsc --noEmit`, `npm test` | `eslint`, `tsc --noEmit` |
-| Go | `gofmt -l` | + `go vet ./...`, `go test -race ./...` | `go vet`, `go test -race -v ./...` |
-| Rust | `rustfmt --check` | + `cargo clippy`, `cargo test` | `cargo check`, `cargo clippy`, `cargo test` |
+| Language | Per-write hook | MCP gate |
+|---|---|---|
+| Python | `ruff check`, `bandit -ll` | `ruff`, `mypy`, `bandit`, `pytest` |
+| JS/TS | `npx --no-install eslint` | `eslint`, `tsc --noEmit` |
+| Go | `gofmt -l` | `go vet`, `go test -race -v ./...` |
+| Rust | `rustfmt --check` | `cargo check`, `cargo clippy`, `cargo test` |
 
-The Go row is the parity case that motivated this table in the first place: both the Stop hook and the MCP gate run `go test -race`, so a data race can't slip past one layer and fail the other.
+The Stop hook is not in this table: it reads the MCP gate's own stamped verdict instead of running a second suite.
 
 ### Baseline-delta testing (all four languages)
 

@@ -2,8 +2,8 @@
 
 Covers the four functional requirements:
 - FR-1: gates.tool_skipped() helper + the go/rust silent-skip sites.
-- FR-2: stop_full_gate accumulates missing executables and reports them per stack
-  (exit 0 when otherwise clean, joined into the blocking report when it exits 2).
+- FR-2 (retired by ticket 0099): the Stop hook no longer runs gate tools; it
+  checks gate stamps, so there is no tool for it to skip.
 - FR-3: the findings renderer emits a Skipped Tools section for TOOL_SKIPPED
   entries (and the doc documents it).
 - FR-4: build-ticket.md Step 1 surfaces the skipped-tool list, citing ticket 0022.
@@ -11,11 +11,8 @@ Covers the four functional requirements:
 
 from __future__ import annotations
 
-import importlib.util
-import io
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import gates.go as go
@@ -25,19 +22,6 @@ from lib import server
 from lib.models import GateError, GateResult, LanguageResult, StackName
 
 ROOT = Path(__file__).parent.parent
-HOOKS = ROOT / "hooks"
-
-
-def _load_hook():
-    spec = importlib.util.spec_from_file_location("stop_full_gate", HOOKS / "stop_full_gate.py")
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["stop_full_gate"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-gate = _load_hook()
 
 
 def _absent(*names: str):
@@ -85,70 +69,6 @@ def test_rust_cargo_audit_absent_yields_tool_skipped(tmp_path: Path, monkeypatch
     assert r.passed is True
     assert [e.code for e in r.errors] == ["TOOL_SKIPPED"]
     assert "cargo-audit" in r.errors[0].message
-
-
-# ── FR-2: the Stop hook accumulates missing executables ─────────────────────
-
-def test_run_gate_records_missing_executable(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(gate.shutil, "which", _absent("phantom-tool"))
-    skipped: list[str] = []
-    code, out = gate.run_gate("phantom-tool", ["--version"], tmp_path, skipped=skipped)
-    assert code is None  # non-run sentinel, distinct from 0 (ran clean)
-    assert out == ""
-    assert skipped == ["phantom-tool"]
-
-
-def test_run_gate_dedupes_missing_executable(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(gate.shutil, "which", _absent("phantom-tool"))
-    skipped: list[str] = []
-    gate.run_gate("phantom-tool", [], tmp_path, skipped=skipped)
-    gate.run_gate("phantom-tool", [], tmp_path, skipped=skipped)
-    assert skipped == ["phantom-tool"]
-
-
-def test_gates_python_reports_absent_pytest(tmp_path: Path, monkeypatch) -> None:
-    # pytest absent, no git repo -> no py files -> only pytest is attempted.
-    monkeypatch.setattr(gate.shutil, "which", _absent("pytest"))
-    report = gate.gates_python(tmp_path)
-    assert report.failures == []
-    assert "pytest" in report.skipped
-
-
-def test_main_skip_only_exits_zero(tmp_path: Path, monkeypatch, capsys) -> None:
-    ctx = gate.TicketContext(ticket_dir=tmp_path, worktree_dir=tmp_path / "0043-wt")
-    monkeypatch.setattr(gate, "discover_tickets_to_gate", lambda _root: [ctx])
-    monkeypatch.setattr(
-        gate, "collect_report",
-        lambda _wt, stacks=None: ([], ["python: skipped (not installed) — pytest"]),
-    )
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
-    rc = gate.main()
-    err = capsys.readouterr().err
-    assert rc == 0  # skips alone never block
-    assert "pytest" in err
-    assert "0022" in err  # cites the doctor remediation path
-
-
-def test_main_failure_plus_skip_exits_two_with_skip_line(tmp_path: Path, monkeypatch, capsys) -> None:
-    ctx = gate.TicketContext(ticket_dir=tmp_path, worktree_dir=tmp_path / "0043-wt")
-    monkeypatch.setattr(gate, "discover_tickets_to_gate", lambda _root: [ctx])
-    monkeypatch.setattr(
-        gate, "collect_report",
-        lambda _wt, stacks=None: (["=== python ===\npytest (last 40 lines):\nE   assert 0"],
-                                  ["python: skipped (not installed) — staticcheck"]),
-    )
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
-    rc = gate.main()
-    err = capsys.readouterr().err
-    assert rc == 2  # real failure blocks
-    assert "blocked completion" in err
-    assert "staticcheck" in err  # skip line joins the blocking report
-
-
-def test_collect_failures_still_returns_failure_sections(tmp_path: Path, monkeypatch) -> None:
-    # The existing list[str] contract of collect_failures is preserved.
-    monkeypatch.setattr(gate, "collect_report", lambda _wt, stacks=None: (["=== python ===\nboom"], ["python: skipped — x"]))
-    assert gate.collect_failures(tmp_path) == ["=== python ===\nboom"]
 
 
 # ── FR-3: the findings renderer surfaces skips ──────────────────────────────

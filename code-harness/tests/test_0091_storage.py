@@ -13,6 +13,9 @@ from test_0089_local_storage import claim_and_design, git, make_repo
 from lib import review_loop, storage, ticket, worktrees
 from lib.review_loop import ReviewNotReady
 
+#: Delivery needs a gate stamp (ticket 0099); these tests are about review.
+pytestmark = pytest.mark.usefixtures("gated")
+
 RECORD = "review-record.json"
 
 

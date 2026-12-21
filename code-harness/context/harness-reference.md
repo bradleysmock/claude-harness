@@ -289,7 +289,7 @@ Three hooks enforce quality at write-time and turn-end:
 |-------------------|-------------------------------|------------------------------|----------------|
 | `pre_write_guard` | Before every Write/Edit       | Per file                     | Forbidden code shapes: eval, hardcoded secrets, `shell=True`, SQL interpolation. **Blocks the write.** |
 | `post_write_gate` | After every Write/Edit        | Per file                     | Lint + SAST (ruff/bandit, eslint, gofmt, rustfmt). Structured `file:line` output. |
-| `stop_full_gate`  | Stop event (turn end)         | Worktree (review-ready only) | Full suite: lint → type-check → tests → security. Blocks the turn. |
+| `stop_full_gate`  | Stop event (turn end)         | Worktree (review-ready only) | Gate-stamp check (ticket 0099): runs no tool; blocks unless the gate promoted these exact files. |
 
 ### Gate suites by language (fail-fast — first failure stops the run)
 
@@ -351,26 +351,25 @@ it.
 
 ### Hook ↔ MCP gate command parity
 
-The write-time hooks and the MCP gate must enforce the **same** commands per
-language, or the same code gets inconsistent signals (e.g. a data race that
-passes the turn-end hook but fails the `-race` MCP gate). The per-language
+The per-write hook and the MCP gate must enforce the **same** commands per
+language, or the same code gets inconsistent signals. The per-language
 commands are documented below and locked by a drift test
 (`tests/test_0052_hook_gate_drift.py`), which parses this table and asserts the
 documented commands still match the hook and gate source. Update this table and
 the source together; the drift test fails if they diverge.
 
-| Language   | Per-write hook (`post_write_gate`) | Stop hook (`stop_full_gate`)                                   | MCP gate (`gates/`)                              |
-|------------|------------------------------------|----------------------------------------------------------------|--------------------------------------------------|
-| Python     | `ruff check`, `bandit -ll`         | `ruff check`, `bandit -ll`, `mypy`, `pytest -q`                 | `ruff`, `mypy`, `bandit`, `pytest`               |
-| JS/TS      | `npx --no-install eslint`          | `npx --no-install eslint`, `npx --no-install tsc --noEmit`, `npm test` | `eslint`, `tsc --noEmit`                  |
-| Go         | `gofmt -l`                         | `gofmt -l`, `go vet ./...`, `go test -race ./...`              | `go vet`, `go test -race -v ./...`               |
-| Rust       | `rustfmt --check`                  | `cargo fmt --check`, `cargo clippy`, `cargo test`             | `cargo check`, `cargo clippy`, `cargo test`      |
+| Language   | Per-write hook (`post_write_gate`) | MCP gate (`gates/`)                              |
+|------------|------------------------------------|--------------------------------------------------|
+| Python     | `ruff check`, `bandit -ll`         | `ruff`, `mypy`, `bandit`, `pytest`               |
+| JS/TS      | `npx --no-install eslint`          | `eslint`, `tsc --noEmit`                         |
+| Go         | `gofmt -l`                         | `go vet`, `go test -race -v ./...`               |
+| Rust       | `rustfmt --check`                  | `cargo check`, `cargo clippy`, `cargo test`      |
 
-The Go row is the parity that motivated this table: both the Stop hook and the
-MCP gate run `go test` with `-race`, so a data race cannot pass one layer and
-fail the other. The per-write hook resolves `eslint` through
-`npx --no-install` from the written file's project root (nearest `package.json`),
-matching the Stop hook, so project-local eslint installs actually lint on write.
+The Stop hook (`stop_full_gate`) runs no gate tool: it checks the gate stamp
+the MCP gate wrote (see "Gate stamps" below), so it can never disagree with the
+gate. The per-write hook resolves `eslint` through `npx --no-install` from the
+written file's project root (nearest `package.json`), so project-local eslint
+installs actually lint on write.
 
 ### Parallel gate execution (`parallel_gate_limit`)
 
@@ -439,6 +438,58 @@ A ticket that changes its own `_standards.md` (adding a gate override, say)
 is graded by M's copy until the change reaches M. Known limit: a session
 started inside a ticket worktree makes that worktree R, so its `.git` file is
 trusted; start sessions in the main checkout.
+
+### Gate stamps (ticket 0099)
+
+An `"auto"` `gate_run_on_dir` run in git digests the graded checkout before and
+after the run (`lib/gate_stamp.py`). When the two match and no gate was skipped
+by `changed_files`, it records a **stamp**: the digest, a hash of T's grading
+files (`.tickets/_standards.md`, `.tickets/_thresholds.yaml`, `.harness.toml`),
+`promotion.outcome`, the blocking gates and the time. The grading hash is the
+one the run started with; if the grading files change during the run, nothing
+is stamped. Stamps live under
+`<git common dir>/harness/gate-stamps/`, outside every graded tree, keyed by
+the checkout's top level and the directory's offset. If files changed during
+the run, or the write fails, the payload carries `stamp_write_failed` instead.
+
+- **Digest.** The git tree id of the checkout's staged, unstaged and
+  untracked-not-ignored files, minus anything under `.tickets/` or `.harness/`
+  and any `gate-findings.md` (gate outputs), built in a temporary index seeded
+  from a copy of the real one. Two checkouts with the same files have the same
+  digest. Each digest writes loose blobs for changed files; `git gc` prunes them.
+- **By-products.** During a run, Python gate subprocesses and coverage runs send
+  `COVERAGE_FILE`, `PYTHONPYCACHEPREFIX`, ruff and mypy caches, and nyc/c8 temp
+  and report directories to a per-run directory under
+  `<git common dir>/harness/gate-runs/`, removed afterwards, so a project that
+  does not ignore them still stamps.
+- **Stop hook.** `stop_full_gate` finds its project without git (the nearest
+  directory with `.tickets/` or `.harness.toml`, else the nearest `.git`
+  ancestor's single child with `.tickets/`). Candidates come from
+  `git worktree list`: a `ticket/<slug>` worktree whose status (read through
+  the backend's `status_dir`) is `review-ready`, and a `batch/<lead>` worktree
+  with a review-ready member in `<batch project>/.harness/batch-members`,
+  gated once in place of its members (no manifest blocks). The main project's
+  `.tickets/.active` may narrow gating to one slug or `batch-<lead>`. Each
+  candidate needs a `promote` stamp matching its current digest and grading
+  hash, and no net-new unexplained suppression. The block names the digests and
+  the `gate_run_on_dir` call to run.
+- **Release.** Each Stop hook (`stop_full_gate`, `ticket_commit_guard`)
+  remembers the hash of its last block message per session under
+  `<git common dir>/harness/stop-hooks/` (pruned after 7 days). The same
+  message again is released with a notice; anything else blocks; a passing run
+  forgets. Without a `session_id` every block blocks.
+- **Delivery.** `deliver-commit` and `deliver-batch` refuse unless the
+  delivered worktree is clean outside `.tickets/`, `.harness/` and
+  `gate-findings.md` (a staged rename counts both paths), its `HEAD` is the
+  delivered tip, the tip contains the commit it is delivered onto, and its
+  project directory holds a matching `promote` stamp. Files marked
+  assume-unchanged or skip-worktree cannot be digested, so they never stamp. `ticket preflight deliver` reports the same. A rebase therefore needs
+  a fresh gate run.
+
+Limits: a stamp is a plain file, so anything with a shell can forge one; it
+records what the gate saw and is not a signature. The hook computes T from the
+main checkout, so a server anchored elsewhere (a session started inside a
+worktree) writes stamps the hook reads as "changed grading files".
 
 ### Data-driven promotion policy (ticket 0074)
 

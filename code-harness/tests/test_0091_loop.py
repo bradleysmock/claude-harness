@@ -13,6 +13,9 @@ from review_support import blocker, clean_round, report
 from lib import review_loop, settings, ticket
 from lib.review_loop import Loop, RecordRejected, ReviewError, ReviewNotReady
 
+#: Delivery needs a gate stamp (ticket 0099); these tests are about review.
+pytestmark = pytest.mark.usefixtures("gated")
+
 SLUG = "0001-alpha"
 
 

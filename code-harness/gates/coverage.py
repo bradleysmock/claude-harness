@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from gates import _outputs
 from lib import storage
 from lib.models import GateError, GateResult
 
@@ -150,10 +151,11 @@ def _build_command(language: str, directory: str, tool: str) -> list[str]:
     if language == "python":
         # `pytest <dir> --cov=. --cov-report=term-missing` run with cwd=<dir>.
         return [sys.executable, "-m", "pytest", directory, "--cov=.",
-                "--cov-report=term-missing", "-q"]
+                "--cov-report=term-missing", "-q", "-p", "no:cacheprovider"]
     if language in ("typescript", "javascript"):
         # nyc/c8 wrap the project's own test command; --cwd scopes measurement.
-        return [tool, "--reporter=text-summary", "--cwd", directory, "npm", "test", "--silent"]
+        return [tool, "--reporter=text-summary", *_outputs.node_coverage_flags(tool),
+                "--cwd", directory, "npm", "test", "--silent"]
     if language == "rust":
         return ["cargo", "llvm-cov", "--summary-only",
                 "--manifest-path", str(Path(directory) / "Cargo.toml")]
@@ -201,7 +203,8 @@ def _base_measure(
     """Measure coverage in a base-branch worktree; None if it cannot be measured."""
     cmd = _build_command(language, directory, tool)
     try:
-        proc = _runner(cmd, capture_output=True, text=True, cwd=str(directory), timeout=timeout_s)
+        proc = _runner(cmd, capture_output=True, text=True, cwd=str(directory), timeout=timeout_s,
+                       **_outputs.env_kwargs())
     except (subprocess.SubprocessError, OSError):
         return None
     return _parse_coverage(language, _proc_output(proc))
@@ -425,7 +428,8 @@ def run_coverage_gate(
     # 3. Measure current coverage.
     cmd = _build_command(language, resolved, tool)
     try:
-        proc = _runner(cmd, capture_output=True, text=True, cwd=resolved, timeout=timeout_s)
+        proc = _runner(cmd, capture_output=True, text=True, cwd=resolved, timeout=timeout_s,
+                       **_outputs.env_kwargs())
     except subprocess.TimeoutExpired:
         warnings.append(f"{COVERAGE_TOOL_TIMEOUT}: coverage run exceeded {timeout_s}s")
         return _finish(start, sidecar, passed=True, pct=None, delta=None,

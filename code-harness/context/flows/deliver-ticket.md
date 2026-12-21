@@ -228,8 +228,10 @@ In **all** conflict cases, do **not** proceed to Step 3.
 When the rebase succeeded (2b-4 path), pass this note to the Step 3 confirmation block:
 
 ```
-Note: gates ran on the pre-rebase branch — consider re-running /build XXXX to re-validate before merging.
+Note: gates ran on the pre-rebase branch — re-run the gate before merging.
 ```
+
+A rebase changes the files the gate stamp vouched for, so `deliver-commit` refuses until the gate runs again (ticket 0099). Run `gate_run_on_dir("<project>", "auto", project_root, fail_fast=False)` on the rebased worktree; it must promote with no `stamp_write_failed`. If it blocks, stop delivery and tell the lead to run `/build XXXX`.
 
 ## gh_guard (named block)
 

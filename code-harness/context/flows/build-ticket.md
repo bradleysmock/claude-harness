@@ -315,13 +315,14 @@ Print only a compact summary of each report — header, verdict, and the BLOCKER
 **A rejection stands.** `/review` findings are not recorded in the loop, so `ready` does not answer them. Whatever has changed since (a change may predate the rejection), a ticket that arrived at `changes-requested` needs the lead's word first: do not polish, do not write `review-ready`, and do not record `resolve-pause` until then. Ask the lead what was raised and show what has changed. Continue only if the lead says it is answered, or that the code is acceptable as it is; if something still needs fixing, fix it, commit, and return to `next`. Without that (always under autopilot), stop and leave the status at `changes-requested`.
 
 1. **Craft polish (once).** Run Step 7b.5. If it committed anything, return to `next`: the polished code has not been reviewed.
-2. When `next` says `ready` and no polish is left to run, set `status.md` to `status: review-ready` and publish it **in the worktree** (branch-local — it must not touch `main`):
+2. **Gate stamp (ticket 0099).** Right before writing `review-ready`, with everything committed, run `gate_run_on_dir("<project>", "auto", project_root, fail_fast=False)` once more. It records a gate stamp for exactly these files, which the Stop hook and `deliver-commit` check instead of running gates of their own. Its `promotion.outcome` must be `"promote"` and the payload must carry no `stamp_write_failed`; otherwise fix what it reports, commit, and return to `next`. Write nothing into the worktree after this run except under `.tickets/` or `.harness/`: any other change stales the stamp.
+3. When `next` says `ready`, no polish is left to run and the stamp run promoted, set `status.md` to `status: review-ready` and publish it **in the worktree** (branch-local — it must not touch `main`):
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" control set XXXX status review-ready
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" publish XXXX --message "chore(ticket): XXXX → review-ready"
    ```
-3. **Audit record (ticket 0075).** If Step 1 set `resumed_pause = True`, record `audit.record("resolve-pause", "XXXX", "resumed /build past changes-requested", root=project_root)` (`from lib import audit`).
-4. Go to Step 7c.
+4. **Audit record (ticket 0075).** If Step 1 set `resumed_pause = True`, record `audit.record("resolve-pause", "XXXX", "resumed /build past changes-requested", root=project_root)` (`from lib import audit`).
+5. Go to Step 7c.
 
 ### Step 7b.5 — Craft polish pass (gate-locked, behaviour-preserving)
 

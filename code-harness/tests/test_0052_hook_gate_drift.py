@@ -9,8 +9,9 @@ satisfy the check, so the guard actually bites when a hook command loses a
 documented flag (e.g. Go's -race) even though an explanatory comment still
 mentions it.
 
-All twelve documented cells (four languages x per-write / stop / MCP) are
-enforced, each mapped to the source file that implements it.
+All eight documented cells (four languages x per-write / MCP) are enforced,
+each mapped to the source file that implements it. (Ticket 0099 removed the
+Stop-hook column: the Stop hook runs no gate tool; it checks gate stamps.)
 """
 
 from __future__ import annotations
@@ -27,20 +28,16 @@ REFERENCE = ROOT / "context" / "harness-reference.md"
 # Every documented (language, column) cell -> the source file implementing it.
 LAYER_SOURCE = {
     ("Python", "per_write"): "hooks/post_write_gate.py",
-    ("Python", "stop"): "hooks/stop_full_gate.py",
     ("Python", "mcp"): "gates/python.py",
     ("JS/TS", "per_write"): "hooks/post_write_gate.py",
-    ("JS/TS", "stop"): "hooks/stop_full_gate.py",
     ("JS/TS", "mcp"): "gates/typescript.py",
     ("Go", "per_write"): "hooks/post_write_gate.py",
-    ("Go", "stop"): "hooks/stop_full_gate.py",
     ("Go", "mcp"): "gates/go.py",
     ("Rust", "per_write"): "hooks/post_write_gate.py",
-    ("Rust", "stop"): "hooks/stop_full_gate.py",
     ("Rust", "mcp"): "gates/rust.py",
 }
 
-COLUMNS = ("per_write", "stop", "mcp")
+COLUMNS = ("per_write", "mcp")
 
 
 # --- reference-table parsing ----------------------------------------------
@@ -60,7 +57,7 @@ def _parse_table() -> dict[str, dict[str, list[str]]]:
         if not line.strip().startswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != 4:
+        if len(cells) != 3:
             continue
         lang = cells[0]
         if lang in ("Language", "") or set(lang) <= {"-", ":", " "}:
@@ -115,10 +112,8 @@ def test_table_lists_all_languages():
     assert {"Python", "JS/TS", "Go", "Rust"} <= set(PARITY), f"parity table missing languages: {PARITY.keys()}"
 
 
-def test_go_race_documented_on_both_layers():
-    go = PARITY["Go"]
-    assert any("-race" in c for c in go["stop"]), "Stop-hook Go command must document -race"
-    assert any("-race" in c for c in go["mcp"]), "MCP-gate Go command must document -race"
+def test_go_race_documented_on_the_mcp_gate():
+    assert any("-race" in c for c in PARITY["Go"]["mcp"]), "MCP-gate Go command must document -race"
 
 
 def test_all_documented_cells_match_source():
@@ -132,21 +127,20 @@ def test_all_documented_cells_match_source():
             _assert_command_in_constants(command, constants_cache[rel], rel)
 
 
-def test_race_is_a_real_constant_in_both_go_sources():
+def test_race_is_a_real_constant_in_the_go_gate():
     # Not a comment mention — an actual argument constant.
-    for rel in ("hooks/stop_full_gate.py", "gates/go.py"):
-        consts = _code_string_constants((ROOT / rel).read_text(encoding="utf-8"))
-        assert any("-race" in c for c in consts), f"{rel} must pass -race as a real command argument"
+    consts = _code_string_constants((ROOT / "gates" / "go.py").read_text(encoding="utf-8"))
+    assert any("-race" in c for c in consts), "gates/go.py must pass -race as a real command argument"
 
 
 def test_guard_bites_on_command_regression_despite_comment():
     """Realistic regression: -race dropped from the command list but still named
     in the explanatory comment above it. The guard must still fail."""
-    source = (ROOT / "hooks" / "stop_full_gate.py").read_text(encoding="utf-8")
-    doctored = source.replace('"test", "-race", "./..."', '"test", "./..."')
+    source = (ROOT / "gates" / "go.py").read_text(encoding="utf-8") + "\n# go test -race\n"
+    doctored = source.replace('"-race", ', "")
     assert doctored != source, "fixture precondition: the Go test command literal must be present"
     assert "-race" in doctored, "the comment mention of -race must survive the doctoring"
     consts = _code_string_constants(doctored)
     with pytest.raises(AssertionError):
-        for command in PARITY["Go"]["stop"]:
+        for command in PARITY["Go"]["mcp"]:
             _assert_command_in_constants(command, consts, "doctored")

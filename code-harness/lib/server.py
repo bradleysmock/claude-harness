@@ -5,6 +5,7 @@ No API key required. Claude Code is the orchestrator.
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import json
@@ -25,7 +26,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mcp.server.fastmcp import FastMCP
 
 import gates.python as python_gates
-from gates import GateTimeoutConfig, _baseline, run_suite_for, run_suite_on_dir
+from gates import (
+    GateTimeoutConfig,
+    _baseline,
+    _outputs,
+    run_suite_for,
+    run_suite_on_dir,
+)
 from gates.commit_lint import CommitLintConfig
 from gates.commit_lint import run as run_commit_lint
 from gates.config import (
@@ -38,7 +45,7 @@ from gates.doctor import DoctorError, format_report, run_doctor
 from gates.policy import PolicyConfigError, PolicyRule, evaluate_promotion, load_policy
 from gates.policy import blocks as policy_blocks
 from gates.red_gate import RedGateError, check_red, next_action
-from lib import sarif_output, trusted_root
+from lib import gate_stamp, sarif_output, trusted_root
 from lib.dag import DAGResolver
 from lib.memory import SQLiteFailureMemory
 from lib.models import (
@@ -504,7 +511,82 @@ def gate_run_on_dir(
     Returns JSON. Pass: {"passed": true, "language": ...}.
     Fail+fast: the failing gate result. Fail+full: {"passed": false, "language": ..., "gates": [...]}.
     When any gate was skipped, the outer response also carries "any_skipped": true.
+
+    Gate stamp (ticket 0099): an ``"auto"`` run in git that skipped no gate
+    records its ``promotion`` against the checkout's content digest, taken before
+    and after the run, under the git common directory. ``stamp_write_failed``
+    says why no stamp was written (files changed during the run, or a write error).
     """
+    path = Path(directory)
+    top = gate_stamp.toplevel(path)
+    stamp_top = top if language == "auto" else None
+    start = _stamp_start(path, stamp_top) if stamp_top is not None else None
+    problem: str | None = None
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(
+                _outputs.run_outputs(gate_stamp.common_dir(path) if top is not None else None))
+        except OSError as exc:
+            # No run directory: by-products may land in the tree, so nothing is stamped.
+            problem = f"no per-run output directory: {exc}"
+        result = _gate_run_on_dir(
+            directory, language, project_root, fail_fast, changed_files, emit_sarif)
+    if stamp_top is None:
+        return result
+    if problem is None:
+        problem = _write_stamp(result, path, stamp_top, start)
+    if problem is None:
+        return result
+    payload = json.loads(result)
+    payload["stamp_write_failed"] = problem
+    return json.dumps(payload, indent=2 if "\n" in result else None)
+
+
+def _stamp_start(directory: Path, top: Path) -> tuple[str, str] | str:
+    """The digest and grading-file hash a run starts from, or why they are unknown."""
+    try:
+        trust = trusted_root.resolve(_anchor(), directory)
+        return gate_stamp.digest(top), gate_stamp.config_hash(trust.t)
+    except (gate_stamp.StampError, trusted_root.TrustError) as exc:
+        return str(exc)
+
+
+def _write_stamp(
+    result: str, directory: Path, top: Path, start: tuple[str, str] | str | None,
+) -> str | None:
+    """Record ``result``'s promotion for ``directory``; why not, or None (FR-1)."""
+    payload = json.loads(result)
+    if payload.get("any_skipped"):
+        return None  # a scoped run graded only part of the tree: keep the earlier stamp
+    if not isinstance(start, tuple):
+        return f"the checkout could not be digested before the run: {start}"
+    before, config = start
+    promotion = payload.get("promotion") or {}
+    try:
+        after = gate_stamp.digest(top)
+        if after != before:
+            changed = gate_stamp.changed_paths(top, before, after)
+            return "files changed during the run: " + ", ".join(changed)
+        trust = trusted_root.resolve(_anchor(), directory)
+        if gate_stamp.config_hash(trust.t) != config:
+            return "the grading files changed during the run"
+    except (gate_stamp.StampError, trusted_root.TrustError) as exc:
+        return str(exc)
+    return gate_stamp.record(
+        directory, trust.t, after, str(promotion.get("outcome", "block")),
+        [str(g) for g in promotion.get("blocking_gates", [])], config=config,
+    )
+
+
+def _gate_run_on_dir(
+    directory: str,
+    language: str,
+    project_root: str,
+    fail_fast: bool,
+    changed_files: list[str] | None,
+    emit_sarif: bool,
+) -> str:
+    """``gate_run_on_dir`` without the stamp: the run and its JSON payload."""
     try:
         try:
             trust = trusted_root.resolve(_anchor(), directory)

@@ -224,7 +224,13 @@ def _dispatch(verb: str, repo: Path, args: list[str]) -> int:
     if verb == "preflight":
         if args[0] not in PHASES:
             raise IndexError(args[0])
-        return _report(backend.preflight(repo, check_ident(args[1]), args[0]))
+        problems = backend.preflight(repo, check_ident(args[1]), args[0])
+        if args[0] == "deliver":
+            from lib import review_loop, ticket  # they import this module
+
+            slug = review_loop.slug_of(backend, repo, args[1])
+            problems = problems + ticket.delivery_problems(repo, f"ticket/{slug}")
+        return _report(problems)
     if verb == "read-at":
         text = backend.read_at(repo, args[0], args[1], args[2])
         if text is None:

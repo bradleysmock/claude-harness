@@ -23,11 +23,13 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    gate_stamp,
     gitio,
     review_loop,
     settings,
     storage,
     ticket_cli,
+    trusted_root,
     worktrees,
 )
 from lib.gitio import (  # noqa: E402  (same)
@@ -469,6 +471,53 @@ def _refuse_frozen_net(repo: Path, tip: str, verb: str) -> None:
         raise RuntimeError(f"{verb}: refusing to deliver ({codes}): {details}. Nothing was merged.")
 
 
+def delivery_problems(repo: Path, branch: str, tip: str | None = None) -> list[str]:
+    """Why `branch` may not be delivered yet (ticket 0099, FR-10); [] when it may.
+
+    Delivery merges the committed tip, so the files a gate stamp vouches for must
+    be exactly those: the branch's worktree must be clean (outside `.tickets/`,
+    `.harness/` and `gate-findings.md`), its `HEAD` must be the tip, the tip must
+    contain the commit it lands on, and its project directory must hold a
+    `promote` stamp for its current files and grading configuration."""
+    checkout = worktrees.find(repo, branch)
+    if checkout is None:
+        return [f"no worktree holds {branch!r}: delivery needs the checkout its gate ran in"]
+    project_dir = checkout / worktrees.project_offset(repo)
+    main_project = worktrees.main_project_dir(repo)
+    call = f'gate_run_on_dir("{project_dir}", "auto", "{main_project}")'
+    problems: list[str] = []
+    try:
+        dirty = gate_stamp.uncommitted(checkout)
+        if dirty:
+            problems.append(f"{checkout} has uncommitted changes: {', '.join(dirty)}")
+        head = git(checkout, "rev-parse", "HEAD").stdout.strip()
+        tip = tip or _branch_tip(repo, branch)
+        if head != tip:
+            problems.append(f"{checkout} is at {head}, not the delivered tip {tip} of {branch!r}")
+        # The squash lands on this checkout's HEAD: unless the tip already holds
+        # it, the delivered tree is one the gate never graded (main moved on).
+        target = git(repo, "rev-parse", "HEAD").stdout.strip()
+        if git(repo, "merge-base", "--is-ancestor", target, tip, check=False).returncode != 0:
+            problems.append(
+                f"{branch!r} does not contain {target}, the commit it would be delivered "
+                "onto; rebase it, then gate it again")
+        trust = trusted_root.resolve(trusted_root.anchor(main_project), project_dir)
+    except (gate_stamp.StampError, trusted_root.TrustError, RuntimeError) as exc:
+        return problems + [str(exc)]
+    verdict = gate_stamp.check(project_dir, trust.t)
+    if not verdict.ok:
+        problems.append(
+            f"{project_dir} has no passing gate stamp ({verdict.reason}); run {call}")
+    return problems
+
+
+def _refuse_ungated(repo: Path, branch: str, tip: str, verb: str) -> None:
+    """Refuse, before anything is merged, a branch without a passing gate stamp."""
+    problems = delivery_problems(repo, branch, tip)
+    if problems:
+        raise RuntimeError(f"{verb}: refusing to deliver: {'; '.join(problems)}. Nothing was merged.")
+
+
 def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, str]:
     """Squash-merge `branch`, fold the `→ done` transition + `completed/` archive
     into that one commit. Leaves the branch and worktree untouched — this is the
@@ -489,6 +538,7 @@ def deliver_commit(repo: Path, branch: str, slug: str, title: str) -> dict[str, 
     review_loop.require_ready(repo, "code", slug, branch)
     tip = _branch_tip(repo, branch)
     _refuse_frozen_net(repo, tip, "deliver_commit")
+    _refuse_ungated(repo, branch, tip, "deliver_commit")
     # 0. Record the pre-merge SHA (used by a post-merge smoke-test revert report;
     #    distinct from the merge-commit SHA captured below).
     pre_merge_sha = git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -739,6 +789,7 @@ def deliver_squash_batch(
     tip = tip or _branch_tip(repo, batch_branch)
     ticket_dirs = _check_batch(repo, batch_branch, members, tip)
     _refuse_frozen_net(repo, tip, "deliver_squash_batch")
+    _refuse_ungated(repo, batch_branch, tip, "deliver_squash_batch")
     top = Path(git(repo, "rev-parse", "--show-toplevel").stdout.strip())
 
     subjects: list[str] = []

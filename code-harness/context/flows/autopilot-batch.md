@@ -68,7 +68,10 @@ Every member has been confirmed at `status: solution`.
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" worktree create batch/<lead-slug> --base main
 echo 'batch-<lead-slug>' > .tickets/.active
+mkdir -p <project>/.harness && printf '%s\n' XXXX-<slug> YYYY-<slug> > <project>/.harness/batch-members
 ```
+
+The last line writes the **batch manifest** (ticket 0099): every member's `XXXX-<slug>`, one per line, in build order, at `<project>/.harness/batch-members` inside the batch worktree. The Stop hook reads it to gate the batch worktree once in place of its members' own worktrees; a batch worktree without it blocks the turn.
 
 ## Step 2 — Build each member into the integration worktree (in order)
 
@@ -102,7 +105,7 @@ When the loop first says `ready`, run the craft polish once: `build-ticket.md` S
   ```
   git -C <worktree> rev-parse HEAD
   ```
-- **`ready`** → set each member's `status.md` to `review-ready` on the batch branch (only now), then go to Step 5.
+- **`ready`** → with everything committed, run `gate_run_on_dir("<project>", "auto", project_root, fail_fast=False)` on the batch `<project>` right before the status write (ticket 0099: it records the gate stamp the Stop hook and `deliver-batch` check). It must promote with no `stamp_write_failed`; otherwise repair as in Step 7a and return to the loop. Then set each member's `status.md` to `review-ready` on the batch branch (only now), and go to Step 5.
 - **`escalate`** with cause `recurrence` or `cap` → follow `repair-escalation.md` once, with `--loop batch`. Any other cause, or an exhausted escalation → go to Step 4. Autopilot never accepts.
 
 Members touched by a `/refine`-style semantic scope change are out of scope for autopilot batch — this flow only auto-delivers clean, mechanically-repaired builds.
