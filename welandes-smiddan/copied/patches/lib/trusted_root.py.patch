@@ -1,0 +1,20 @@
+--- a/lib/trusted_root.py
++++ b/lib/trusted_root.py
+@@ -30,7 +30,7 @@
+ GIT_TIMEOUT = 30
+ #: Base branches, as full refs read in M.
+ BASE_REFS = ("refs/heads/main", "refs/heads/master")
+-#: Worktree roots the harness uses when none is configured.
++#: Worktree roots Weland uses when none is configured.
+ _DEFAULT_ROOTS = (DEFAULT_ROOT, FALLBACK_ROOT)
+ 
+ 
+@@ -193,7 +193,7 @@
+     if own.path == a.main and d != a.main:
+         # A directory M holds but that is not M's own project: a worktree whose
+         # record was pruned, under a default, configured or detected root. Worktree
+-        # roots are git-ignored (the harness adds them to info/exclude), so an
++        # roots are git-ignored (Weland adds them to info/exclude), so an
+         # ignored path is refused too; a new, untracked project is not ignored.
+         # (Chosen over the `ls-tree` check in solution.md: an untracked new
+         # project, or an unborn HEAD, must still grade normally.)

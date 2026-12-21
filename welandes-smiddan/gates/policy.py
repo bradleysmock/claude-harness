@@ -62,6 +62,9 @@ _FIXED_PAUSE_GATES: frozenset[str] = frozenset({"frozen-net"})
 #: Outcome severity ordering — the worst one across all required gates wins.
 _SEVERITY_RANK: dict[str, int] = {"promote": 0, "pause_for_human": 1, "block": 2}
 
+#: Reason key for a run whose configuration came from the graded tree (0098).
+_UNTRUSTED = "untrusted configuration"
+
 _POLICY_FIELDS = frozenset({"required", "on_block", "depends_on"})
 
 
@@ -191,10 +194,35 @@ def load_policy(standards_text: str) -> list[PolicyRule]:
     return list(rules_by_gate.values())
 
 
+def _rule_for(key: str, policy_by_gate: dict[str, PolicyRule]) -> PolicyRule:
+    """The policy rule for ``key``, or the implicit required/fail rule (ticket 0098).
+
+    A gate the table does not list (an external gate, or one added after the
+    policy was written) is never ignored: its failure blocks.
+    """
+    rule = policy_by_gate.get(key)
+    return rule if rule is not None else PolicyRule(gate=key, required=True, on_block="fail")
+
+
+def blocks(language: str, result: GateResult, policy: list[PolicyRule]) -> bool:
+    """True when ``result`` is a failure the policy does not let a run continue past.
+
+    Used as the fail-fast predicate: a passed or skipped result never blocks, nor
+    does a failure whose rule is ``required = false`` or ``on_block = "warn"``.
+    """
+    if result.passed or result.skipped:
+        return False
+    rule = _rule_for(f"{language}.{result.gate}", {r.gate: r for r in policy})
+    return rule.required and rule.on_block != "warn"
+
+
 def evaluate_promotion(
     language_results: list[LanguageResult],
     global_results: list[GateResult],
     policy: list[PolicyRule],
+    *,
+    scope_skipped: tuple[str, ...] = (),
+    untrusted: bool = False,
 ) -> PromotionVerdict:
     """Evaluate gate results against ``policy``. Pure — no I/O, no subprocess.
 
@@ -204,6 +232,11 @@ def evaluate_promotion(
     downstream symptom, not an independent root cause) — ``outcome`` severity
     is computed from every required gate's disposition regardless, so
     suppression never hides a real block/pause.
+
+    A failure the table does not list blocks (ticket 0098). ``scope_skipped``
+    names gates a ``changed_files`` run skipped: the run did not grade them, so
+    each one blocks. ``untrusted`` marks a run whose grading configuration came
+    from the graded tree itself: it blocks.
     """
     policy_by_gate = {rule.gate: rule for rule in policy}
 
@@ -211,14 +244,10 @@ def evaluate_promotion(
     for language_result in language_results:
         for result in language_result.results:
             key = f"{language_result.language}.{result.gate}"
-            rule = policy_by_gate.get(key)
-            if rule is not None:
-                entries.append((key, rule, result))
+            entries.append((key, _rule_for(key, policy_by_gate), result))
     for result in global_results:
         key = f"global.{result.gate}"
-        rule = policy_by_gate.get(key)
-        if rule is not None:
-            entries.append((key, rule, result))
+        entries.append((key, _rule_for(key, policy_by_gate), result))
 
     reasons: list[str] = []
     severities: dict[str, str] = {}
@@ -238,6 +267,13 @@ def evaluate_promotion(
             severities[key] = "pause_for_human"
         # "warn" contributes no severity.
 
+    for key in scope_skipped:
+        reasons.append(f"{key}: block (skipped by changed_files; not graded)")
+        severities[key] = "block"
+    if untrusted:
+        reasons.append(f"{_UNTRUSTED}: the graded directory is not under the trusted checkout")
+        severities[_UNTRUSTED] = "block"
+
     outcome: Literal["promote", "block", "pause_for_human"] = "promote"
     for severity in severities.values():
         if _SEVERITY_RANK[severity] > _SEVERITY_RANK[outcome]:
@@ -245,7 +281,9 @@ def evaluate_promotion(
 
     blocking_gates: list[str] = []
     for key in severities:
-        rule = policy_by_gate[key]
+        if key == _UNTRUSTED:
+            continue
+        rule = _rule_for(key, policy_by_gate)
         if any(dep in failed_keys for dep in rule.depends_on):
             continue
         blocking_gates.append(key)

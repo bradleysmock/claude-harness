@@ -1,0 +1,30 @@
+--- a/tests/repo_support.py
++++ b/tests/repo_support.py
+@@ -1,5 +1,5 @@
+ """Shared repository builders for ticket 0098's tests: a repo whose top level holds
+-the project ``app/``, with ticket worktrees under ``<main>/app/.worktrees/<slug>``."""
++the project ``app/``, with ticket worktrees under ``<main>/app/.weland-worktrees/<slug>``."""
+ from __future__ import annotations
+ 
+ import subprocess
+@@ -17,16 +17,16 @@
+     root.mkdir(parents=True)
+     subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+     app = root / "app"
+-    (app / ".tickets").mkdir(parents=True)
+-    (app / ".tickets" / "_standards.md").write_text("trusted\n")
++    (app / ".weland").mkdir(parents=True)
++    (app / ".weland" / "_standards.md").write_text("trusted\n")
+     (app / "mod.py").write_text("X = 1\n")
+-    (root / ".gitignore").write_text("app/.worktrees/\n")
++    (root / ".gitignore").write_text("app/.weland-worktrees/\n")
+     git(root, "add", "-A")
+     git(root, "commit", "-qm", "seed")
+     return app
+ 
+ 
+ def worktree(app: Path, slug: str = "w", where: Path | None = None) -> Path:
+-    path = where if where is not None else app / ".worktrees" / slug
++    path = where if where is not None else app / ".weland-worktrees" / slug
+     git(app, "worktree", "add", "-q", "-b", f"ticket/{slug}", str(path))
+     return path / "app"

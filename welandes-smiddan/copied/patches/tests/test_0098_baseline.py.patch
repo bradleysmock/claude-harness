@@ -1,0 +1,43 @@
+--- a/tests/test_0098_baseline.py
++++ b/tests/test_0098_baseline.py
+@@ -42,7 +42,7 @@
+ def test_planted_worktree_cache_is_never_read(app: Path) -> None:
+     wt = worktree(app)
+     seed = git(app, "rev-parse", "main")
+-    planted = wt / ".harness" / "test-baselines" / f"{seed}.json"
++    planted = wt / ".weland" / "test-baselines" / f"{seed}.json"
+     planted.parent.mkdir(parents=True)
+     planted.write_text(json.dumps({"sha": seed, "failing": ["t::new"], "present": ["t::new"]}))
+     got = _load(_trust(app, wt), wt, "python", lambda r, s, t: _collection(set()))
+@@ -77,10 +77,10 @@
+     _load(trust, wt, "python", compute)
+     assert calls == [1]
+     assert trust.common_dir is not None
+-    files = list((trust.common_dir / "harness" / "test-baselines").rglob("*.json"))
++    files = list((trust.common_dir / "weland" / "test-baselines").rglob("*.json"))
+     assert len(files) == 1
+-    assert not (wt / ".harness").exists()
+-    assert not (app / ".harness").exists()
++    assert not (wt / ".weland" / "test-baselines").exists()
++    assert not (app / ".weland" / "test-baselines").exists()
+ 
+ 
+ def test_offsets_languages_and_variants_get_separate_caches(app: Path) -> None:
+@@ -111,7 +111,7 @@
+     trust = _trust(app, other)
+     assert not trust.trusted
+     assert _load(trust, other, "python", lambda r, s, t: _collection(set())) is None
+-    assert not (other / ".harness").exists()
++    assert not (other / ".weland" / "test-baselines").exists()
+ 
+ 
+ def test_without_trust_old_behaviour_is_kept(app: Path) -> None:
+@@ -179,7 +179,7 @@
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+     wt = worktree(app)
+     seed = git(app, "rev-parse", "main")
+-    planted = wt / ".harness" / "test-baselines" / f"{seed}.json"
++    planted = wt / ".weland" / "test-baselines" / f"{seed}.json"
+     planted.parent.mkdir(parents=True)
+     planted.write_text(json.dumps({"sha": seed, "failing": ["t::new"], "present": ["t::new"]}))
+     monkeypatch.setattr(module, "_collect_baseline",

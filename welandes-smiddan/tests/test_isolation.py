@@ -39,7 +39,12 @@ def scanned_files() -> list[Path]:
     manifest = tomllib.loads((PLUGIN_ROOT / "copied.toml").read_text(encoding="utf-8"))
     copied = [PLUGIN_ROOT / entry["dest"] for entry in manifest["file"]
               if entry["dest"].endswith(".py") and not entry["dest"].startswith("tests/")]
-    return sorted({*copied, PLUGIN_ROOT / "bin" / "weland-server", *PLUGIN_ROOT.glob("commands/*.md")})
+    # weland_paths.py names code-harness's state on purpose, to reserve it; the
+    # other owned modules (the ledger) must not mention it.
+    owned = [PLUGIN_ROOT / entry["path"] for entry in manifest["owned"]
+             if entry["path"].startswith("lib/") and entry["path"].endswith(".py")
+             and entry["path"] != "lib/weland_paths.py"]
+    return sorted({*copied, *owned, PLUGIN_ROOT / "bin" / "weland-server", *PLUGIN_ROOT.glob("commands/*.md")})
 
 
 def test_token_scan_finds_only_allowed_occurrences() -> None:
@@ -119,6 +124,15 @@ AUDIT_SCRIPT = textwrap.dedent('''
         settings.load_worktree_dir(sample)
         worktrees.worktree_root(sample)
         worktrees.scan_exclusions(sample)
+        import asyncio
+        from lib import ledger, ledger_tools
+        _, tokens = ledger.Ledger(sample, "audit").init([{"covers": "c", "command": ["true"]}])
+        added = json.loads(asyncio.run(ledger_tools.ledger_research(
+            str(sample), "audit", tokens["research"], "finding.add",
+            {"claim": "c", "source": {"kind": "file", "ref": "src/mod.py"}, "confidence": "low"})))
+        assert added["ok"] is True, added
+        view = json.loads(asyncio.run(ledger_tools.ledger_read(str(sample), "audit", tokens["design"])))
+        assert [e["id"] for e in view["entries"]] == ["C1", "F1"], view
     print(json.dumps(hits))
 ''')
 
@@ -169,6 +183,7 @@ def test_weland_tools_never_touch_code_harness_state(tmp_path: Path) -> None:
     after = sentinel.stat()
     assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
     assert (sample / ".weland" / "memory.db").is_file()
+    assert (sample / ".weland" / "runs" / "audit" / "ledger.jsonl").is_file()
 
 
 def test_code_harness_worktrees_are_neither_adopted_nor_returned(tmp_path: Path) -> None:

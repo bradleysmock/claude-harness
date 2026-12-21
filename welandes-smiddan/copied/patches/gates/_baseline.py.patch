@@ -9,11 +9,12 @@
  throwaway detached worktree), and fail only on the remainder. This module extracts
  that mechanism so Python, Go, Rust, and TypeScript all share one implementation; the
  *only* language-specific input is a callback that runs a suite and reports its test
-@@ -25,10 +25,11 @@
+@@ -28,11 +28,11 @@
  from pathlib import Path
  from typing import Callable, TypeVar
  
-+from lib import weland_paths
+-from lib import trusted_root
++from lib import trusted_root, weland_paths
  from lib.models import GateError, GateResult
  
  #: Where per-SHA baseline caches live, relative to the gate's config root.
@@ -21,4 +22,13 @@
 +BASELINE_SUBDIR = Path(weland_paths.TEST_BASELINES_DIR)
  
  T = TypeVar("T")
+ 
+@@ -155,7 +155,7 @@
+     assert trust.common_dir is not None and trust.checkout is not None
+     where = hashlib.sha256(run_offset.as_posix().encode("utf-8")).hexdigest()[:16]
+     name = f"{sha}-{variant}" if variant else sha
+-    return (trust.common_dir / "harness" / "test-baselines" / trust.checkout.record
++    return (trust.common_dir / "weland" / "test-baselines" / trust.checkout.record
+             / (language or "unknown") / where / f"{name}.json")
+ 
  

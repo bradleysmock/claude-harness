@@ -72,25 +72,25 @@
      project_root = tmp_path / "harness"
      worktree = tmp_path / "worktree"
      project_root.mkdir()
-@@ -291,7 +291,7 @@
-     worktree.mkdir()
-     _write_standards(project_root, "sarif_output: true\n")
-     server.gate_run_on_dir(str(worktree), "python", str(project_root), fail_fast=False)
+@@ -301,7 +301,7 @@
+     main, worktree = _repo_with_worktree(tmp_path, monkeypatch)
+     _write_standards(main, "sarif_output: true\n")
+     server.gate_run_on_dir(str(worktree), "python", str(worktree), fail_fast=False)
 -    assert (worktree / ".harness" / "results.sarif").exists()
 +    assert (worktree / ".weland" / "results.sarif").exists()
  
  
  def test_worktree_optin_does_not_emit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-@@ -303,7 +303,7 @@
-     worktree.mkdir()
+@@ -310,7 +310,7 @@
+     main, worktree = _repo_with_worktree(tmp_path, monkeypatch)
      _write_standards(worktree, "sarif_output: true\n")  # no authority
-     server.gate_run_on_dir(str(worktree), "python", str(project_root), fail_fast=False)
+     server.gate_run_on_dir(str(worktree), "python", str(main), fail_fast=False)
 -    assert not (worktree / ".harness" / "results.sarif").exists()
 +    assert not (worktree / ".weland" / "results.sarif").exists()
  
  
  def test_ac5_sarif_tools_can_ingest_output(tmp_path: Path) -> None:
-@@ -319,7 +319,7 @@
+@@ -326,7 +326,7 @@
          [GateResult("ruff", False, [GateError("boom", "a.py", 7, 1, "E501", "error")], 1)],
          str(tmp_path),
      )

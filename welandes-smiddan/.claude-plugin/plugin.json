@@ -5,7 +5,7 @@
   "author": {
     "name": "Bradley Smock"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Weland's smithy: code-harness's polyglot gates, failure memory and review panels as a standalone plugin with its own state in .weland/. Phase 1 scaffold. No API key required.",
   "license": "MIT",
   "keywords": ["gates", "repair", "memory", "panels", "mcp"],

@@ -1,6 +1,6 @@
 --- a/gates/scheduler.py
 +++ b/gates/scheduler.py
-@@ -200,7 +200,7 @@
+@@ -208,7 +208,7 @@
                  self._writer.write(gate, self._log_content(result))
              except OSError:
                  # Per-gate logs are advisory (FR-3): a filesystem fault writing one

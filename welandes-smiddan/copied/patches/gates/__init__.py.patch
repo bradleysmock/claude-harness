@@ -46,7 +46,7 @@
          if not path.exists():
              return None
          return cls.load(path)
-@@ -357,7 +358,7 @@
+@@ -358,7 +359,7 @@
        caps in-flight gates at that value.
  
      Logs (``log_dir``): when unset, per-gate logs are written under
@@ -55,7 +55,7 @@
      ``<log_namespace>`` (the language) keeps a polyglot run's same-named gates —
      e.g. python and typescript ``test`` — in separate files (NFR-2).
      """
-@@ -377,7 +378,7 @@
+@@ -378,7 +379,7 @@
          # Auto: concurrent for non-fail-fast (/gate), sequential for fail-fast (/build).
          effective_workers = None if not fail_fast else 1
      if log_dir is None:
@@ -64,28 +64,31 @@
  
      order = [name for name, _ in gate_defs]
      scheduler = GateScheduler(
-@@ -421,6 +422,7 @@
+@@ -428,6 +429,7 @@
      directory: str,
      standards_path: str | None,
      base_ref: str,
 +    run_dir: str | Path | None = None,
- ) -> None:
-     """Append one coverage GateResult after the language gates, when applicable.
- 
-@@ -436,7 +438,7 @@
-         return
-     from gates.coverage import run_coverage_gate
+     *,
+     blocking: Callable[[GateResult], bool] | None = None,
+     sidecar_standards: str | None = None,
+@@ -450,7 +452,8 @@
+     if sidecar_standards is not None:
+         extra["sidecar_standards"] = sidecar_standards
      try:
--        results.append(run_coverage_gate(directory, language, standards_path, base_ref))
-+        results.append(run_coverage_gate(directory, language, standards_path, base_ref, run_dir=run_dir))
+-        results.append(run_coverage_gate(directory, language, standards_path, base_ref, **extra))
++        results.append(run_coverage_gate(directory, language, standards_path, base_ref,
++                                         run_dir=run_dir, **extra))
      except (OSError, ValueError, RuntimeError) as exc:
          results.append(GateResult(
              gate="coverage", passed=True,
-@@ -545,8 +547,12 @@
+@@ -563,10 +566,14 @@
      max_workers: int | None | object = _WORKERS_UNSET,
      log_dir: Path | None = None,
      external_gates: "list[ExternalGateSpec] | None" = None,
 +    run_dir: str | Path | None = None,
+     config_dir: str | None = None,
+     blocking: Callable[[GateResult], bool] | None = None,
  ) -> list[GateResult]:
      """Directory mode: language gates, then coverage and dep-audit phases.
 +
@@ -94,12 +97,25 @@
  
      After the language-specific phases pass, a coverage gate is appended when
      ``standards_path`` is provided (see :func:`_append_coverage_gate`), followed by
-@@ -593,7 +599,7 @@
-     if fail_fast and not all(r.passed for r in results):
+@@ -592,8 +599,8 @@
+ 
+     Ticket 0098: ``config_dir`` is the trusted directory the server read the
+     grading configuration from. When set, the coverage thresholds come from
+-    ``standards_path`` (under it) while the coverage sidecar still resolves the
+-    active ticket in ``directory``, and dep-audit reads ``harness.config.json``
++    ``standards_path`` (under it) while the coverage sidecar still goes to
++    ``run_dir``, and dep-audit reads ``harness.config.json``
+     from it. ``blocking`` is the policy's fail-fast predicate: in fail-fast mode
+     only a blocking failure stops the run, and coverage runs unless one exists.
+     """
+@@ -622,8 +629,8 @@
          return results
      # Coverage runs after the language/test gates pass (FR-1), before dep-audit.
--    _append_coverage_gate(results, language, directory, standards_path, base_ref)
-+    _append_coverage_gate(results, language, directory, standards_path, base_ref, run_dir)
+     _append_coverage_gate(
+-        results, language, directory, standards_path, base_ref, blocking=blocking,
+-        sidecar_standards=(str(Path(directory) / ".tickets" / "_standards.md")
++        results, language, directory, standards_path, base_ref, run_dir, blocking=blocking,
++        sidecar_standards=(str(weland_paths.under(directory, weland_paths.STANDARDS_FILE))
+                            if config_dir else None),
+     )
      from gates.dep_audit import dep_audit_enabled
-     if dep_audit_enabled(directory):
-         results.append(_dep_audit_model_result(directory))

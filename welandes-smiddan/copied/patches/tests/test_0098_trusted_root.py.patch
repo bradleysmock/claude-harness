@@ -1,0 +1,29 @@
+--- a/tests/test_0098_trusted_root.py
++++ b/tests/test_0098_trusted_root.py
+@@ -1,7 +1,7 @@
+ """Ticket 0098 FR-1/FR-2 — the trusted directory comes from M, not the graded tree.
+ 
+ Layout: a repository whose top level holds the project ``app/``; ticket
+-worktrees live under ``<main>/app/.worktrees/<slug>`` and are graded at
++worktrees live under ``<main>/app/.weland-worktrees/<slug>`` and are graded at
+ ``<worktree>/app``.
+ """
+ from __future__ import annotations
+@@ -120,7 +120,7 @@
+ 
+ def test_untracked_nested_dir_inside_a_worktree_is_a_trust_error(app: Path) -> None:
+     wt = worktree(app)
+-    nested = wt / ".worktrees" / "w" / "app"
++    nested = wt / ".weland-worktrees" / "w" / "app"
+     nested.mkdir(parents=True)
+     with pytest.raises(tr.TrustError, match="inside the worktree"):
+         tr.resolve(tr.anchor(app), nested)
+@@ -205,7 +205,7 @@
+ 
+ 
+ def test_ignored_directory_in_main_is_a_trust_error(app: Path) -> None:
+-    (app.parent / ".gitignore").write_text("app/.worktrees/\nbuild/\n")
++    (app.parent / ".gitignore").write_text("app/.weland-worktrees/\nbuild/\n")
+     stray = app.parent / "build" / "out"
+     stray.mkdir(parents=True)
+     with pytest.raises(tr.TrustError):

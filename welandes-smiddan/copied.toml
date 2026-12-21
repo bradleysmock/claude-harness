@@ -31,6 +31,14 @@ path = "commands/weland-gate.md"
 reason = "Weland's own command"
 
 [[owned]]
+path = "lib/ledger.py"
+reason = "the run ledger, its rules and the lead CLI (ticket 0100)"
+
+[[owned]]
+path = "lib/ledger_tools.py"
+reason = "the ledger's MCP tools (ticket 0100)"
+
+[[owned]]
 path = "lib/weland_paths.py"
 reason = "every Weland state path, branch name and environment variable, in one module"
 
@@ -47,12 +55,36 @@ path = "tests/conftest.py"
 reason = "puts only this plugin's root on sys.path"
 
 [[owned]]
+path = "tests/ledger_support.py"
+reason = "ledger tests (ticket 0100)"
+
+[[owned]]
 path = "tests/test_drift.py"
 reason = "tests tools/drift.py"
 
 [[owned]]
 path = "tests/test_isolation.py"
 reason = "proves Weland never touches code-harness state"
+
+[[owned]]
+path = "tests/test_ledger_docs.py"
+reason = "ledger tests (ticket 0100)"
+
+[[owned]]
+path = "tests/test_ledger_format.py"
+reason = "ledger tests (ticket 0100)"
+
+[[owned]]
+path = "tests/test_ledger_io.py"
+reason = "ledger tests (ticket 0100)"
+
+[[owned]]
+path = "tests/test_ledger_rules.py"
+reason = "ledger tests (ticket 0100)"
+
+[[owned]]
+path = "tests/test_ledger_tools.py"
+reason = "ledger tests (ticket 0100)"
 
 [[owned]]
 path = "tests/test_scaffold.py"
@@ -289,14 +321,14 @@ dest_sha256 = "5a2c4165c3969abf2bfb5d37d9128f20db03d38e49521b54d19bccc3bc80c293"
 [[file]]
 dest = "gates/__init__.py"
 source = "gates/__init__.py"
-source_blob = "37a0ea95f22a7c4a7abd96c9856acb0c3e1bc68f"
-dest_sha256 = "b1ed606799ef6ed77c69091566db1e0188fb474292fdb4c1b5891cb26bf12de3"
+source_blob = "28edce5fffcadd868c287cf4e4344fb624a2ed7d"
+dest_sha256 = "e650085c1a437bcea4dcf6e97ab3c71f1c6b515f3d1be2c2b2bfe980c294764f"
 
 [[file]]
 dest = "gates/_baseline.py"
 source = "gates/_baseline.py"
-source_blob = "da62ae37135beff8cad51f8ab9dcd17fc5e5e3ec"
-dest_sha256 = "70599cafd2d5bd0c10fea16cac809f5e7fd111a0d9e3386060eda32b9a2c04c6"
+source_blob = "702f36e0fa364262667ba644581d0ebbb1b4e0b5"
+dest_sha256 = "555792c8848fa2c6649e0e28e73bfed5f923fa3b8794b9c3d7c50d186b45527a"
 
 [[file]]
 dest = "gates/_scope.py"
@@ -325,8 +357,8 @@ dest_sha256 = "46590c4d09bbff2428cc7de5fa1d0b9f3058298232c943b91349840ee8ead4e0"
 [[file]]
 dest = "gates/coverage.py"
 source = "gates/coverage.py"
-source_blob = "7a97d2bb5dd8a2643063646c869fcaa4909b805a"
-dest_sha256 = "b974e9fe485a6bb0bd2e96ca712600da671af84848fc019236631fdea6532dd4"
+source_blob = "c16177d9bd068bdbb6097675bd9e91d15914b219"
+dest_sha256 = "19436f449d77f6a3500dd28a2110926ec7ea153b6c2d9dedc3f1be5878f1e5c3"
 
 [[file]]
 dest = "gates/critic_finding_parser.py"
@@ -343,8 +375,8 @@ dest_sha256 = "f85307d65b421d9153ced87a5b49259032790d0298560c89e7bf42d33edd117b"
 [[file]]
 dest = "gates/dep_audit.py"
 source = "gates/dep_audit.py"
-source_blob = "b6fed5462c165edd7be9f392cbab515f3fea3e64"
-dest_sha256 = "7a4a5c0353f9163848f92a16de463542c73e69ec8a99316b8a5c2c9bcd033b17"
+source_blob = "2e97642325aed12a2d0cc02056fa741322bcc92c"
+dest_sha256 = "f5c10ccfcb326d84c51030061e8a1a2a9a02d0f33d0da73358227543e5b66c4a"
 
 [[file]]
 dest = "gates/doctor.py"
@@ -385,8 +417,8 @@ dest_sha256 = "dbd3acc8e3cd9076cb1e5cf306031994f16d5c7ddc18f651ee647241eaa74998"
 [[file]]
 dest = "gates/go.py"
 source = "gates/go.py"
-source_blob = "74299dc9b9a3eae12068ac35767acd2bd3537d11"
-dest_sha256 = "f7960227d41a06c176b82ae71f621b9c92594e8aa455348ef4c8019b015adf59"
+source_blob = "b2d4287176a1a84ac193d3c44197a0bea0e2add5"
+dest_sha256 = "c3be7890cf2673df061ddda37e52833d93946f6587c0a28e14430e71cedecd14"
 
 [[file]]
 dest = "gates/incremental_scope.py"
@@ -403,8 +435,8 @@ dest_sha256 = "96024ba6cfddd592971c8c4c3178b479d67e35e823cf7579eb80f1374545f37a"
 [[file]]
 dest = "gates/policy.py"
 source = "gates/policy.py"
-source_blob = "2ef27279f7795a69266d3ddb3ab248faea0e060b"
-dest_sha256 = "4cb39ccfc061bfde36cf71298d2e8133aa1cfe10c039b0d38ffae07e831d303c"
+source_blob = "1f498abbe0f1a915b8978b6ba8019c612bc8fb92"
+dest_sha256 = "e96d32b220c65a9acef971b706b5c6a9f252215d3d54edd0fdb1e85faeaa5a19"
 
 [[file]]
 dest = "gates/pr_commenter.py"
@@ -421,8 +453,8 @@ dest_sha256 = "ee0bb46f6e32823d6f2e5726622f209d18106e35841cb0b657baa0a4009c0426"
 [[file]]
 dest = "gates/python.py"
 source = "gates/python.py"
-source_blob = "7d87a1862cb8680cf849107b2969ef24872cb3c9"
-dest_sha256 = "9df9430d6b063890206b0dc75614ee59f70810d9e232e6e0492e0f272107ddb0"
+source_blob = "4a2859aa05ebe1eef863491549fc56cdd6a2e4c2"
+dest_sha256 = "6b1ab42a82a3fec057606877364c65ade5f1db70145efc433bc0d964e54f9503"
 
 [[file]]
 dest = "gates/red_gate.py"
@@ -439,8 +471,8 @@ dest_sha256 = "f88a9f576bfee5f0275eacf1112757b7079294db38cdd2138affae9aa4bdd14a"
 [[file]]
 dest = "gates/rust.py"
 source = "gates/rust.py"
-source_blob = "16232bdc42bcd324332df122357a2436c3e384fa"
-dest_sha256 = "2520b261849b5855eeb030998dcc71bb1d811a02bed4d7daa3b11a7d2efb140f"
+source_blob = "8ee894b06fc050a105c01edca4e7eb661a4f6b02"
+dest_sha256 = "e6e93ac52548da23434085cc38e83dbd92016394485526ab6e8c6ad527bf58be"
 
 [[file]]
 dest = "gates/sast.py"
@@ -475,8 +507,8 @@ dest_sha256 = "cc1d02e0b21912b515822e7e2e6dc0152286aa9bfeaf0053ce85ec13e455e099"
 [[file]]
 dest = "gates/scheduler.py"
 source = "gates/scheduler.py"
-source_blob = "03b3b94756aeba7480f29670d51a50c8cdff8605"
-dest_sha256 = "5a542feac26be4f659ef6bd1120726ec43cd3e186c5d4aed65912aaeb94bf48d"
+source_blob = "6c5655b359701d18cf7976b7c82896f1196d3032"
+dest_sha256 = "6807045e706066f256025914a253046631facda63d7b2aa0d0c90d65641cbc79"
 
 [[file]]
 dest = "gates/secrets.py"
@@ -493,8 +525,8 @@ dest_sha256 = "d62a461b259484f745b53fb06b93dbb95be4e3025d3e65112c74dc2385061c1c"
 [[file]]
 dest = "gates/typescript.py"
 source = "gates/typescript.py"
-source_blob = "05b03052728a77357f5fcc8558c1be6e29d9e35c"
-dest_sha256 = "0f1034b0589f91825ded42553998b5c9b954d3faee1d09152407383cf1aab7cd"
+source_blob = "8121e8ba392c03ff1917b6b3d0636f1b931ac001"
+dest_sha256 = "da53240a196abeec286622fc412a3b7d83b77a919ca75ed04c9f4bb3646d58f3"
 
 [[file]]
 dest = "lib/__init__.py"
@@ -529,8 +561,8 @@ dest_sha256 = "8fd9d7aede7c1d8851977110eae0c9cbaed8b74ef5497559c5abb51f13a94080"
 [[file]]
 dest = "lib/server.py"
 source = "lib/server.py"
-source_blob = "09e8a824ac452ff00d8f707add2387d4dd2fa468"
-dest_sha256 = "08e5c3c25ca9e3a686b6530d7b362e16a56430d0bf1680c34f3c6815a34240cc"
+source_blob = "d06ee297372a5a790ce750200ac74da3108d91d7"
+dest_sha256 = "8cbe0a5861f751d537d3d4893e107e02cd9ddef0aa6c2fc4ae083f0866966488"
 
 [[file]]
 dest = "lib/settings.py"
@@ -545,6 +577,12 @@ source_blob = "9f226235d958fca10596442ae599ae4d0d3ac3fc"
 dest_sha256 = "96acb39d7b1e94d5056967eeacd4ce18f1043235a00a952fa1ebb1fbe60942bb"
 
 [[file]]
+dest = "lib/trusted_root.py"
+source = "lib/trusted_root.py"
+source_blob = "af128dd825f586dd61095f9aecb623387432c44d"
+dest_sha256 = "32103a70320646e343a875d16d89cb2544c9d340545c15494adff36596db0901"
+
+[[file]]
 dest = "lib/worktrees.py"
 source = "lib/worktrees.py"
 source_blob = "91315c2fa6fd0979845ecd6558c08a485a90a042"
@@ -555,6 +593,12 @@ dest = "tests/fixtures/bandit_1_9_4_report.json"
 source = "tests/fixtures/bandit_1_9_4_report.json"
 source_blob = "620171ac0c34a2e53e74ffe830b697b4b0c0077b"
 dest_sha256 = "cfdc1e35eab6bab03e983a8aac570b7396465f3c9051934442c4fa2311cf2880"
+
+[[file]]
+dest = "tests/repo_support.py"
+source = "tests/repo_support.py"
+source_blob = "1fe4bf9a60950ecc7201d7c2b9568ccd74e8c3ba"
+dest_sha256 = "4078491eb7efb9f0345b80fd24a9cfb30d0d256fafaed3ba0cd89b3529f32a0f"
 
 [[file]]
 dest = "tests/test_0009_gate_timeout_config.py"
@@ -589,8 +633,8 @@ dest_sha256 = "886258b815ae4d05682b1570a46171e24b6ecc5b7f708a47d5352a08096de454"
 [[file]]
 dest = "tests/test_0017_gate_runner_polyglot.py"
 source = "tests/test_0017_gate_runner_polyglot.py"
-source_blob = "b1efd140c0e60d547f32f47a83827c0c53038f12"
-dest_sha256 = "3ac23cb2e6d8b7ebf5773450102b79b5c94ecaad18fbb2139290070b9ade8bd5"
+source_blob = "f4aaa302a801fea947703aeef4ebafa42ac58acc"
+dest_sha256 = "57a2b020dd3a62d1646f0641638b907f89009f7684f0f96c70ef9051dea34a60"
 
 [[file]]
 dest = "tests/test_0017_models.py"
@@ -743,6 +787,36 @@ source_blob = "a6518d297cd7d038cb596cb20a3c06ebf6c111d2"
 dest_sha256 = "2f0ce87d1e9cb5b02e94fec5700f1cbf06584b0acf6a0b4d3ca6932e11077161"
 
 [[file]]
+dest = "tests/test_0098_baseline.py"
+source = "tests/test_0098_baseline.py"
+source_blob = "aa0ab55f77fc2df0e4fd9b2c249990e0e23a8295"
+dest_sha256 = "26c81c30275b4e971ab514dd7029d086cdb2b268cbee65b93a1ec0c9b93cca7c"
+
+[[file]]
+dest = "tests/test_0098_gates.py"
+source = "tests/test_0098_gates.py"
+source_blob = "dce32be8a6fdd2871b46a29e5b3f90960efe7c1d"
+dest_sha256 = "8acfe5900616afc91f11493de59607a240df7ff60327c042bb1c6af15ab7e559"
+
+[[file]]
+dest = "tests/test_0098_policy.py"
+source = "tests/test_0098_policy.py"
+source_blob = "8d96e7dacd49dcbf1153a2f8fc13c48344160ca6"
+dest_sha256 = "2e0e2e0213945f99c53cb24fa6c3bcddf2b27f9ec8d9f39a36fd69008cf11a03"
+
+[[file]]
+dest = "tests/test_0098_server.py"
+source = "tests/test_0098_server.py"
+source_blob = "e1787fdbe42fec7dee40dfdb8958cc78ad95b809"
+dest_sha256 = "482b90c72c5b6f5d6dab7cf0abb3df139f57c2159eb5ed49025408e0833ffd6d"
+
+[[file]]
+dest = "tests/test_0098_trusted_root.py"
+source = "tests/test_0098_trusted_root.py"
+source_blob = "6beaaf0df57a4757defb75db2d2e40c228e824be"
+dest_sha256 = "5f623d54f1e331c5ff417fa9e4428c2ea17817d2552beaff7d3affab466905f5"
+
+[[file]]
 dest = "tests/test_coverage_gate.py"
 source = "tests/test_coverage_gate.py"
 source_blob = "dcce33af7a0da254fc273b5487e587c1c6e6d2c6"
@@ -811,8 +885,8 @@ dest_sha256 = "0a75dc5e7ba88d37ab3fb8ca949f2dd9f8c72bae4ad9aef1351e6e44ea67a633"
 [[file]]
 dest = "tests/test_sarif.py"
 source = "tests/test_sarif.py"
-source_blob = "56e9a135838da1fa26ae38e8c7cc2260068c3f65"
-dest_sha256 = "aa20c74090e73caa12931dc9eea30ae6d07ed98ce5a5d98ace1c0578e5c229ea"
+source_blob = "d1826d648b0fc80b6bc06827791f40998a980262"
+dest_sha256 = "af90cd2bd0c3b2073233bfa24c8156dae74687a18f8a4e55502cd0c54fc53ea7"
 
 [[file]]
 dest = "tests/test_spec_remediate.py"

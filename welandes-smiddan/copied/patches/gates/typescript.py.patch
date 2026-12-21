@@ -1,6 +1,6 @@
 --- a/gates/typescript.py
 +++ b/gates/typescript.py
-@@ -590,7 +590,7 @@
+@@ -591,7 +591,7 @@
  def _baseline(jest_root: Path, base: str = "main", timeout: int = 180) -> set[str] | None:
      """Failing-test-ID set at the merge base with ``base``; None → run strict.
  

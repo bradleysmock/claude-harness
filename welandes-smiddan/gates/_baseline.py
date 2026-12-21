@@ -15,7 +15,10 @@ testable without any compiler installed.
 """
 from __future__ import annotations
 
+import contextvars
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -25,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TypeVar
 
-from lib import weland_paths
+from lib import trusted_root, weland_paths
 from lib.models import GateError, GateResult
 
 #: Where per-SHA baseline caches live, relative to the gate's config root.
@@ -127,13 +130,45 @@ def baseline_cache_path(root: Path, sha: str, variant: str = "") -> Path:
     return Path(root) / BASELINE_SUBDIR / f"{name}.json"
 
 
-def _write_cache(path: Path, payload: dict[str, object]) -> None:
+#: The grading run's trust record (ticket 0098), set by the server around a
+#: ``gate_run_on_dir`` run. The gate scheduler copies context variables into
+#: its worker threads, so every language's test gate sees it. When it is set,
+#: the merge base, the baseline worktree and the cache all come from M.
+TRUST: contextvars.ContextVar[trusted_root.Trust | None] = contextvars.ContextVar(
+    "gate_trust", default=None)
+
+
+def _run_offset(trust: trusted_root.Trust, root: Path) -> Path | None:
+    """Where ``root`` (the suite's run directory) sits relative to M's top level."""
+    if trust.offset is None:
+        return None
     try:
-        p = Path(path)
+        return trust.offset / Path(root).resolve().relative_to(trust.directory)
+    except ValueError:
+        return None
+
+
+def trusted_cache_path(
+    trust: trusted_root.Trust, language: str, run_offset: Path, sha: str, variant: str = "",
+) -> Path:
+    """The cache file under M's common dir: per checkout, language and run directory."""
+    assert trust.common_dir is not None and trust.checkout is not None
+    where = hashlib.sha256(run_offset.as_posix().encode("utf-8")).hexdigest()[:16]
+    name = f"{sha}-{variant}" if variant else sha
+    return (trust.common_dir / "weland" / "test-baselines" / trust.checkout.record
+            / (language or "unknown") / where / f"{name}.json")
+
+
+def _write_cache(path: Path, payload: dict[str, object]) -> None:
+    """Write atomically: a reader sees the old file or the new one, never a torn one."""
+    p = Path(path)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(payload), encoding="utf-8")
+        tmp.write_text(json.dumps(payload), encoding="utf-8")
+        os.replace(tmp, p)
     except OSError:
-        pass  # a cache we cannot persist just recomputes next run — never fatal
+        tmp.unlink(missing_ok=True)  # a cache we cannot persist just recomputes next run
 
 
 def read_failing_cache(path: Path) -> set[str] | None:
@@ -180,6 +215,7 @@ def load_baseline(
     read_cache: Callable[[Path], T | None],
     write_cache: Callable[[Path, str, T], None],
     cache_variant: str = "",
+    language: str = "",
 ) -> T | None:
     """Resolve the merge-base baseline, computing on cache miss.
 
@@ -192,13 +228,33 @@ def load_baseline(
 
     ``merge_base_fn`` and ``compute_fn`` are injected (not module globals) so a caller
     can route them through its own monkeypatchable seams.
+
+    Under a server run (:data:`TRUST` set, ticket 0098) ``merge_base_fn`` is not
+    used (it stays for direct callers that grade without the server, and as the
+    tests' seam): the merge base is read in M from the checkout's recorded ``HEAD``, and
+    the cache lives under M's common dir, keyed by checkout record, ``language``,
+    run directory and variant. Without a checkout record (no M, or a directory
+    outside it) there is no baseline: the gate runs strict.
     """
     if shutil.which("git") is None:
         return None
-    sha = merge_base_fn(root, base)
-    if not sha:
-        return None
-    cache = baseline_cache_path(root, sha, cache_variant)
+    trust = TRUST.get()
+    if trust is not None:
+        offset = _run_offset(trust, root)
+        if trust.checkout is None or not trust.checkout.record or offset is None:
+            return None
+        try:
+            sha = trusted_root.base_commit(trust)
+        except trusted_root.TrustError:
+            return None
+        if not sha:
+            return None
+        cache = trusted_cache_path(trust, language, offset, sha, cache_variant)
+    else:
+        sha = merge_base_fn(root, base)
+        if not sha:
+            return None
+        cache = baseline_cache_path(root, sha, cache_variant)
     if cache.exists():
         # A present-but-corrupt cache is a dirty cache → strict fallback (None).
         return read_cache(cache)
@@ -241,12 +297,23 @@ def run_in_detached_baseline_worktree(
     ``run_suite`` returns, or None when the worktree cannot be established or the suite
     times out — the caller then falls back to full-suite strictness.
     """
-    prefix = repo_prefix(root)
+    trust = TRUST.get()
+    if trust is not None:
+        # Ticket 0098: the worktree is added from M and the suite runs at the
+        # trusted offset; the graded tree's own git is never consulted.
+        offset = _run_offset(trust, root)
+        if trust.main is None or offset is None:
+            return None
+        git_root = trust.main
+        prefix = "" if offset == Path(".") else offset.as_posix()
+    else:
+        git_root = Path(root)
+        prefix = repo_prefix(root)
     tmp = Path(tempfile.mkdtemp(prefix=tmp_prefix))
     wt = tmp / "wt"
     try:
         add = subprocess.run(
-            ["git", "-C", str(root), "worktree", "add", "--detach", str(wt), sha],
+            ["git", "-C", str(git_root), "worktree", "add", "--detach", str(wt), sha],
             capture_output=True, text=True, timeout=60,
         )
         if add.returncode != 0:
@@ -262,7 +329,7 @@ def run_in_detached_baseline_worktree(
         return None
     finally:
         subprocess.run(
-            ["git", "-C", str(root), "worktree", "remove", "--force", str(wt)],
+            ["git", "-C", str(git_root), "worktree", "remove", "--force", str(wt)],
             capture_output=True, text=True, timeout=60,
         )
         shutil.rmtree(tmp, ignore_errors=True)

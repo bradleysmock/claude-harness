@@ -1,0 +1,53 @@
+--- a/tests/test_0098_gates.py
++++ b/tests/test_0098_gates.py
+@@ -35,21 +35,26 @@
+ 
+ 
+ def test_coverage_thresholds_from_standards_sidecar_from_graded(tmp_path: Path, monkeypatch) -> None:
++    # Weland: thresholds come from the trusted standards; the sidecar goes only
++    # into run_dir (code-harness resolves the graded ticket from sidecar_standards).
+     seen: dict[str, Path] = {}
+ 
+-    def fake_active(standards: Path | str) -> Path | None:
+-        seen["sidecar"] = Path(standards)
+-        return None
++    def fake_thresholds(standards: Path | str) -> dict[str, int]:
++        seen["thresholds"] = Path(standards)
++        return {}
+ 
+-    monkeypatch.setattr(coverage, "_active_ticket_dir", fake_active)
+-    trusted = tmp_path / "trusted" / ".tickets"
++    monkeypatch.setattr(coverage, "load_thresholds", fake_thresholds)
++    trusted = tmp_path / "trusted" / ".weland"
+     trusted.mkdir(parents=True)
+-    graded = tmp_path / "graded"
+-    graded.mkdir()
++    graded = tmp_path / "graded" / ".weland"
++    graded.mkdir(parents=True)  # where a sidecar resolved from sidecar_standards would land
++    run = tmp_path / "run"
+     coverage.run_coverage_gate(
+-        str(graded), "python", str(trusted / "_standards.md"), "main",
+-        sidecar_standards=str(graded / ".tickets" / "_standards.md"))
+-    assert seen["sidecar"] == graded / ".tickets" / "_standards.md"
++        str(graded.parent), "python", str(trusted / "_standards.md"), "main",
++        run_dir=run, sidecar_standards=str(graded / "_standards.md"))
++    assert seen["thresholds"] == trusted / "_standards.md"
++    written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("gate-findings.*"))
++    assert written == ["run/gate-findings.json", "run/gate-findings.md"]
+ 
+ 
+ def test_coverage_runs_after_non_blocking_failure_only(monkeypatch) -> None:
+@@ -127,11 +132,11 @@
+         return _ok("coverage")
+ 
+     monkeypatch.setattr(coverage, "run_coverage_gate", fake_cov)
+-    std = str(trusted / ".tickets" / "_standards.md")
++    std = str(trusted / ".weland" / "_standards.md")
+     results = gates.run_suite_on_dir("python", str(graded), standards_path=std, config_dir=str(trusted))
+     assert [r.gate for r in results] == ["secrets", "test", "coverage", "dep-audit"]
+     assert seen["dep"] == (str(graded), str(trusted))
+-    assert seen["cov"] == (std, str(graded / ".tickets" / "_standards.md"))
++    assert seen["cov"] == (std, str(graded / ".weland" / "_standards.md"))
+ 
+ 
+ def test_scheduler_latches_on_a_blocking_prerequisite_skip() -> None:

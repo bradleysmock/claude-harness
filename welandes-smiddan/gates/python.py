@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -668,6 +669,7 @@ def _baseline(
         merge_base_fn=_merge_base_sha, compute_fn=compute,
         read_cache=_bl.read_collection_cache, write_cache=_bl.write_collection_cache,
         cache_variant="" if workers is None else f"xdist-{workers}",
+        language="python",
     )
 
 
@@ -747,6 +749,7 @@ def run_python_suite_on_dir(
     changed_files: list[str] | None = None,
     max_workers: int | None = None,
     log_dir: Path | None = None,
+    blocking: Callable[[GateResult], bool] | None = None,
 ) -> list[GateResult]:
     """Directory mode: lint / type_check / test / security via ``GateScheduler``.
 
@@ -772,4 +775,5 @@ def run_python_suite_on_dir(
         scope_check=has_scope_match,
         fail_fast=fail_fast, config=config, overrides=overrides,
         changed_files=changed_files, max_workers=max_workers, log_dir=log_dir,
+        blocking=blocking,
     )

@@ -1,6 +1,6 @@
 --- a/lib/server.py
 +++ b/lib/server.py
-@@ -1,17 +1,15 @@
+@@ -1,18 +1,16 @@
  """
 -code-harness MCP server.
 -Provides mechanical tools — gates (text + directory mode), files, memory, DAG — for Claude.
@@ -11,6 +11,7 @@
  """
  from __future__ import annotations
  
+ import functools
 -import hashlib
  import json
  import shutil
@@ -21,22 +22,22 @@
  from datetime import UTC, datetime
  from pathlib import Path
  from typing import Any
-@@ -25,8 +23,6 @@
+@@ -26,8 +24,6 @@
  
  import gates.python as python_gates
- from gates import GateTimeoutConfig, run_suite_for, run_suite_on_dir
+ from gates import GateTimeoutConfig, _baseline, run_suite_for, run_suite_on_dir
 -from gates.commit_lint import CommitLintConfig
 -from gates.commit_lint import run as run_commit_lint
  from gates.config import (
      ConfigError,
      load_external_gates,
-@@ -35,20 +31,16 @@
- )
- from gates.doctor import DoctorError, format_report, run_doctor
+@@ -38,20 +34,16 @@
+ from gates.policy import PolicyConfigError, PolicyRule, evaluate_promotion, load_policy
+ from gates.policy import blocks as policy_blocks
  from gates.red_gate import RedGateError, check_red, next_action
--from lib import sarif_output
+-from lib import sarif_output, trusted_root
 -from lib.dag import DAGResolver
-+from lib import sarif_output, weland_paths
++from lib import ledger_tools, sarif_output, trusted_root, weland_paths
  from lib.memory import SQLiteFailureMemory
  from lib.models import (
      GateError,
@@ -53,7 +54,7 @@
  
  #: Upper bound on the ``changed_files`` list gate_run_on_dir will scope with. A
  #: larger diff degrades to "run all gates" (treated as None) so the
-@@ -60,24 +52,8 @@
+@@ -63,24 +55,8 @@
  
  # ── Helpers ───────────────────────────────────────────────────────────────────
  
@@ -79,7 +80,7 @@
  
  
  def _memory(project_root: str) -> SQLiteFailureMemory:
-@@ -87,7 +63,7 @@
+@@ -90,7 +66,7 @@
  
  
  def _find_artifact(run_id: str, project_root: str) -> Path | None:
@@ -88,7 +89,7 @@
      exact = results_dir / f"{run_id}.json"
      if exact.exists():
          return exact
-@@ -98,7 +74,7 @@
+@@ -101,7 +77,7 @@
  
  def _apply_patch(implementation: str, diff: str) -> tuple[str, str | None]:
      """Apply a unified diff via `patch`. Returns (patched_text, error_or_None)."""
@@ -97,7 +98,7 @@
      try:
          target = tmpdir / "implementation"
          target.write_text(implementation, encoding="utf-8")
-@@ -111,39 +87,6 @@
+@@ -114,39 +90,6 @@
          return target.read_text(encoding="utf-8"), None
      finally:
          shutil.rmtree(tmpdir, ignore_errors=True)
@@ -137,7 +138,7 @@
  
  
  # Manifest files that mark each stack. Detection is manifest-only (FR-1): loose
-@@ -351,7 +294,7 @@
+@@ -354,7 +297,7 @@
      if python_gates.xdist_available():
          return None
      return ConfigError(
@@ -146,7 +147,7 @@
          "runs the Python test gate with pytest-xdist, which is not installed in the "
          "gate interpreter. Fix: install pytest-xdist (the plugin's requirements.txt "
          "lists it), or unset test_workers to run the tests serially."
-@@ -380,47 +323,6 @@
+@@ -435,47 +378,6 @@
  # ── Tools ─────────────────────────────────────────────────────────────────────
  
  @mcp.tool()
@@ -194,7 +195,7 @@
  def gate_run_on_dir(
      directory: str,
      language: str,
-@@ -428,15 +330,18 @@
+@@ -483,15 +385,18 @@
      fail_fast: bool = True,
      changed_files: list[str] | None = None,
      emit_sarif: bool = False,
@@ -214,62 +215,62 @@
  
      changed_files (ticket 0030): optional list of changed relative paths (e.g. from
      `git diff --name-only HEAD`). When provided, a gate whose file-scope patterns
-@@ -456,15 +361,12 @@
+@@ -521,7 +426,12 @@
          if changed_files is not None and len(changed_files) > MAX_CHANGED_FILES:
              changed_files = None
-         config = GateTimeoutConfig.from_directory(Path(directory))
--        # The coverage gate reads its thresholds from `.tickets/_thresholds.yaml`
--        # and writes its `gate-findings.json` sidecar into the active ticket's directory.
--        # Both must resolve against the *directory being gated* (the worktree/branch),
--        # NOT `project_root` (the main repo) — otherwise the sidecar the gate writes
--        # and the branch copy the `/deliver` preflight reads would never coincide.
+         config = GateTimeoutConfig.from_directory(trust.t)
+-        standards_path = str(trust.t / ".tickets" / "_standards.md")
 +        # The coverage gate reads its thresholds from `.weland/_thresholds.yaml`
-+        # in the *directory being gated*, and writes its sidecar only into `run_dir`.
-         # The same `_standards.md` also carries the operator's [gates] command
-         # overrides. A malformed override block fails closed (CONFIG_ERROR) — it
-         # must never silently fall back to the default commands.
--        standards_path = str(Path(directory) / ".tickets" / "_standards.md")
-+        standards_path = str(weland_paths.under(directory, weland_paths.STANDARDS_FILE))
++        # in the trusted directory T, and writes its sidecar only into `run_dir`.
++        # The same `_standards.md` also carries the operator's [gates] command
++        # overrides. A malformed override block fails closed (CONFIG_ERROR) — it
++        # must never silently fall back to the default commands.
++        standards_path = str(weland_paths.under(trust.t, weland_paths.STANDARDS_FILE))
          try:
              overrides_map = load_gate_overrides(standards_path)
              # parallel_gate_limit caps concurrent gates (ticket 0036). None => no
-@@ -493,7 +395,7 @@
+@@ -551,7 +461,7 @@
              stacks = [StackName(language)]
-         missing = _missing_xdist(config, stacks, overrides_map, directory)
+         missing = _missing_xdist(config, stacks, overrides_map, trusted_dir)
          if missing is not None:
--            return _config_error_payload(missing, str(Path(directory) / ".harness.toml"))
-+            return _config_error_payload(missing, str(weland_paths.under(directory, weland_paths.CONFIG_FILE)))
-         # Gate every detected stack; a polyglot worktree must not pass by
-         # gating only one language (FR-2/FR-4). A single explicit language keeps
-         # the original response shape for back-compat with /build (FR-8).
-@@ -520,6 +422,8 @@
-                 kwargs["max_workers"] = parallel_limit
-             if external_gates:
-                 kwargs["external_gates"] = external_gates
-+            if run_dir is not None:
-+                kwargs["run_dir"] = run_dir
-             results = run_suite_on_dir(stack, directory, **kwargs)
-             lang_results.append(LanguageResult(stack, results))
-             if fail_fast and not all(r.passed for r in results):
-@@ -549,7 +453,7 @@
+-            return _config_error_payload(missing, str(trust.t / ".harness.toml"))
++            return _config_error_payload(missing, str(weland_paths.under(trust.t, weland_paths.CONFIG_FILE)))
+         lenient = _policy_is_lenient(policy)
+ 
+         def promoted(payload: dict[str, Any]) -> dict[str, Any]:
+@@ -586,6 +496,8 @@
+                     kwargs["external_gates"] = external_gates
+                 if config_dir is not None:
+                     kwargs["config_dir"] = config_dir
++                if run_dir is not None:
++                    kwargs["run_dir"] = run_dir
+                 # Under the default policy every failure blocks, which is the
+                 # suites' own fail-fast rule, so the predicate is only sent when
+                 # the policy lets some failure through (FR-9).
+@@ -622,16 +534,16 @@
  
          # Opt-in SARIF emission (FR-2 + FR-10). Two independent triggers: the
          # explicit `emit_sarif` argument (the /gate --sarif flag), OR a
--        # `sarif_output: true` line in the harness-root `.tickets/_standards.md`
-+        # `sarif_output: true` line in the project-root `.weland/_standards.md`
-         # (read from `project_root`, never the scanned `directory` -- a worktree's
-         # own _standards.md has no authority to enable emission). The SARIF file is
-         # anchored on the gated `directory` (like the coverage sidecar) and covers
-@@ -559,7 +463,7 @@
+-        # `sarif_output: true` line in the trusted `.tickets/_standards.md` (T,
+-        # ticket 0098 -- a worktree's own _standards.md has no authority to enable
+-        # emission). The SARIF file is anchored on the gated `directory` (like the
+-        # coverage sidecar) and covers every finding from every detected stack.
+-        # A write failure never fails the gate -- it only adds a
++        # `sarif_output: true` line in the trusted `.weland/_standards.md` (T,
++        # code-harness ticket 0098 -- a worktree's own _standards.md has no authority
++        # to enable emission). The SARIF file is anchored on the gated `directory`
++        # (like the coverage sidecar) and covers every finding from every detected
++        # stack. A write failure never fails the gate -- it only adds a
+         # `sarif_write_failed` marker to whichever payload is returned below.
          sarif_write_failed = False
-         if emit_sarif or sarif_output.sarif_optin_enabled(project_root):
+         if emit_sarif or sarif_output.sarif_optin_enabled(trusted_dir):
              all_results = [r for lr in lang_results for r in lr.results]
 -            out_path = Path(directory) / ".harness" / "results.sarif"
 +            out_path = weland_paths.under(directory, weland_paths.SARIF_FILE)
              doc = sarif_output.build_sarif(all_results, directory)
              sarif_write_failed = not sarif_output.write_sarif(doc, out_path)
  
-@@ -674,59 +578,6 @@
+@@ -746,59 +658,6 @@
  
  
  @mcp.tool()
@@ -329,7 +330,7 @@
  def context_fetch(reference_files: list[str], target_file: str, project_root: str) -> str:
      """
      Read reference_files and the directory listing adjacent to target_file.
-@@ -771,7 +622,7 @@
+@@ -843,7 +702,7 @@
      notes: str = "",
  ) -> str:
      """
@@ -338,7 +339,7 @@
  
      action="save": persist a run. Required: spec_id, implementation, tests, outcome, attempts, gate_results. Returns run_id.
      action="load": read artifact by run_id. Returns full artifact JSON.
-@@ -782,7 +633,7 @@
+@@ -854,7 +713,7 @@
      if action == "save":
          ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
          new_run_id = f"{spec_id}-{ts}"
@@ -347,7 +348,7 @@
          results_dir.mkdir(parents=True, exist_ok=True)
          data: dict[str, Any] = {
              "run_id": new_run_id,
-@@ -798,7 +649,7 @@
+@@ -870,7 +729,7 @@
          (results_dir / f"{new_run_id}.json").write_text(json.dumps(data, indent=2))
          return new_run_id
      if action == "load":
@@ -356,7 +357,7 @@
          exact = results_dir / f"{run_id}.json"
          if exact.exists():
              return exact.read_text()
-@@ -906,143 +757,6 @@
+@@ -978,143 +837,6 @@
  
  
  @mcp.tool()
@@ -500,3 +501,14 @@
  def doctor(project_root: str = "") -> str:
      """
      Diagnose gate-tool readiness for a project (ticket 0022).
+@@ -1137,5 +859,10 @@
+     return json.dumps({"output": format_report(report), "any_missing": report.any_missing})
+ 
+ 
++# The run ledger's tools (Weland ticket 0100): one write tool per lane and a read tool.
++for _ledger_tool in ledger_tools.TOOLS:
++    mcp.tool()(_ledger_tool)
++
++
+ if __name__ == "__main__":
+     mcp.run()

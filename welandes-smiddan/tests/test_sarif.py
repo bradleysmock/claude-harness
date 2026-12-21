@@ -282,27 +282,34 @@ def test_optin_scope_worktree_standards_has_no_authority(tmp_path: Path) -> None
     assert sarif_optin_enabled(str(project_root)) is True
 
 
+def _repo_with_worktree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """Ticket 0098: the opt-in is read from the trusted main checkout, so these
+    tests need a real repository and a linked worktree to grade."""
+    from repo_support import make_repo, worktree
+
+    from lib import trusted_root
+
+    app = make_repo(tmp_path / "repo")
+    anchor = trusted_root.anchor(app)
+    monkeypatch.setattr(server, "_anchor", lambda: anchor)
+    return app, worktree(app)
+
+
 def test_standards_optin_emits_sarif_without_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # FR-2 wiring: a harness-root opt-in emits SARIF even with emit_sarif=False.
+    # FR-2 wiring: a trusted opt-in emits SARIF even with emit_sarif=False.
     monkeypatch.setattr(server, "run_suite_on_dir", _fake_suite_with_findings)
-    project_root = tmp_path / "harness"
-    worktree = tmp_path / "worktree"
-    project_root.mkdir()
-    worktree.mkdir()
-    _write_standards(project_root, "sarif_output: true\n")
-    server.gate_run_on_dir(str(worktree), "python", str(project_root), fail_fast=False)
+    main, worktree = _repo_with_worktree(tmp_path, monkeypatch)
+    _write_standards(main, "sarif_output: true\n")
+    server.gate_run_on_dir(str(worktree), "python", str(worktree), fail_fast=False)
     assert (worktree / ".weland" / "results.sarif").exists()
 
 
 def test_worktree_optin_does_not_emit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # FR-2 scope wiring: an opt-in inside the scanned worktree does NOT emit.
     monkeypatch.setattr(server, "run_suite_on_dir", _fake_suite_with_findings)
-    project_root = tmp_path / "harness"
-    worktree = tmp_path / "worktree"
-    project_root.mkdir()
-    worktree.mkdir()
+    main, worktree = _repo_with_worktree(tmp_path, monkeypatch)
     _write_standards(worktree, "sarif_output: true\n")  # no authority
-    server.gate_run_on_dir(str(worktree), "python", str(project_root), fail_fast=False)
+    server.gate_run_on_dir(str(worktree), "python", str(main), fail_fast=False)
     assert not (worktree / ".weland" / "results.sarif").exists()
 
 

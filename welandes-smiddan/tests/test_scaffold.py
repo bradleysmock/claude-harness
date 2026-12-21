@@ -45,7 +45,7 @@ needs_source = pytest.mark.skipif(not source_available(), reason="source reposit
 
 def test_plugin_manifest() -> None:
     data = json.loads((PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    assert (data["name"], data["displayName"], data["version"]) == ("welandes-smiddan", "Welandes Smiððan", "0.1.0")
+    assert (data["name"], data["displayName"], data["version"]) == ("welandes-smiddan", "Welandes Smiððan", "0.2.0")
     assert data["mcpServers"] == {"weland": {"command": "bash", "args": ["${CLAUDE_PLUGIN_ROOT}/bin/weland-server"]}}
     assert "hooks" not in data
     assert (PLUGIN_ROOT / "bin" / "weland-server").stat().st_mode & 0o111
@@ -271,13 +271,19 @@ def test_manifest_schema_and_patches() -> None:
 # --------------------------------------------------------------------------- FR-4
 
 
+LEDGER_TOOLS = {"ledger_research", "ledger_design", "ledger_build", "ledger_read"}
+
+
 def test_server_exposes_exactly_seven_tools() -> None:
+    """The seven phase-1 tools, beside the ledger's four (ticket 0100): eleven in all."""
     from lib import server
 
     assert server.mcp.name == "weland"
     names = {tool.name for tool in server.mcp._tool_manager.list_tools()}
-    assert names == {"gate_run_on_dir", "gate_run_red_check", "repair_run", "artifact", "memory",
-                     "context_fetch", "doctor"}
+    assert names - LEDGER_TOOLS == {"gate_run_on_dir", "gate_run_red_check", "repair_run", "artifact",
+                                    "memory", "context_fetch", "doctor"}
+    assert LEDGER_TOOLS <= names
+    assert len(names) == 11
     text = (PLUGIN_ROOT / "lib" / "server.py").read_text(encoding="utf-8")
     assert "lib.dag" not in text and "spec_load" not in text
 

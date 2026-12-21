@@ -1,0 +1,60 @@
+--- a/tests/test_0098_server.py
++++ b/tests/test_0098_server.py
+@@ -15,7 +15,7 @@
+ from lib import trusted_root as tr
+ from lib.models import GateError, GateResult
+ 
+-STD = ".tickets/_standards.md"
++STD = ".weland/_standards.md"
+ 
+ 
+ def _gates(text: str) -> str:
+@@ -112,10 +112,10 @@
+ 
+ def test_harness_toml_comes_from_main(app: Path, wt: Path, monkeypatch) -> None:
+     calls = _capture(monkeypatch)
+-    (wt / ".harness.toml").write_text("test_timeout_seconds = 1\n")
++    (wt / ".weland" / "config.toml").write_text("test_timeout_seconds = 1\n")
+     _run(wt)
+     assert calls[-1]["config"] is None
+-    (app / ".harness.toml").write_text("test_timeout_seconds = 77\n")
++    (app / ".weland" / "config.toml").write_text("test_timeout_seconds = 77\n")
+     _run(wt)
+     assert isinstance(calls[-1]["config"], GateTimeoutConfig)
+     assert calls[-1]["config"].test_timeout_seconds == 77
+@@ -125,10 +125,10 @@
+     _capture(monkeypatch)
+     (wt / STD).write_text("sarif_output: true\n")
+     _run(wt, fail_fast=False)
+-    assert not (wt / ".harness" / "results.sarif").exists()
++    assert not (wt / ".weland" / "results.sarif").exists()
+     (app / STD).write_text("sarif_output: true\n")
+     _run(wt, fail_fast=False)
+-    assert (wt / ".harness" / "results.sarif").exists()
++    assert (wt / ".weland" / "results.sarif").exists()
+ 
+ 
+ def test_missing_trusted_dir_means_defaults_and_creates_nothing(app: Path, wt: Path, monkeypatch) -> None:
+@@ -136,7 +136,7 @@
+     new = wt.parent / "newproj"
+     new.mkdir()
+     (new / "pyproject.toml").write_text("[project]\nname='n'\nversion='0'\n")
+-    (new / ".tickets").mkdir()
++    (new / ".weland").mkdir()
+     (new / STD).write_text(_gates('python.test = "true"'))
+     payload = _run(new)
+     assert payload["passed"] is True
+@@ -250,11 +250,11 @@
+ 
+ def test_promotion_on_xdist_config_error(app: Path, monkeypatch) -> None:
+     _capture(monkeypatch)
+-    (app / ".harness.toml").write_text("test_workers = 4\n")
++    (app / ".weland" / "config.toml").write_text("test_workers = 4\n")
+     monkeypatch.setattr(server.python_gates, "xdist_available", lambda: False)
+     payload = _run(app)
+     assert payload["gates"][0]["errors"][0]["code"] == "CONFIG_ERROR"
+-    assert payload["gates"][0]["errors"][0]["file"] == str(app.resolve() / ".harness.toml")
++    assert payload["gates"][0]["errors"][0]["file"] == str(app.resolve() / ".weland" / "config.toml")
+     assert payload["promotion"]["outcome"] == "block"
+ 
+ 
