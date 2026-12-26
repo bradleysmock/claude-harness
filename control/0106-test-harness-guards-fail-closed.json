@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"code\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"e329bbfc47dea1ca7e8b4ea4196116363733b978\",\n     \"commit\": \"c6059ce33e27a11774a5581268dab17eadc5009c\",\n     \"design\": \"df4337f9d4dadb0ca4ee52033ad7d2258c5b417d2dfcd7c009dbe76a81c45b3d\",\n     \"members\": [],\n     \"tree\": \"13a0f8eec9f469d2df7474eb912bf7c46d25eefdd1c4af38a3caf5c6d57c0e9d\"\n    },\n    \"token\": \"105987340c8f1489\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: implementing\nticket: 0106\ntitle: test-harness safeguards must run and fail closed\nbranch: ticket/0106-test-harness-guards-fail-closed\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
  "issue": 125,
