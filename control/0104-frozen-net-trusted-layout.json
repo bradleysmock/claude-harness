@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"code\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"e329bbfc47dea1ca7e8b4ea4196116363733b978\",\n     \"commit\": \"5c3f5136fa964abab01dd219e417df2fa7f75722\",\n     \"design\": \"bb4c0f3263f5de13c3d548a59005f1db7c8b5bc2a9c89bb32ca3ba96a2cf965c\",\n     \"members\": [],\n     \"tree\": \"3a6b6522117c9d3150cf558d0df58e0e7e2a65c1843859caf04bd86e37158004\"\n    },\n    \"token\": \"fa9bb65caab3deb6\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: implementing\nticket: 0104\ntitle: Frozen-net grading reads the repository layout from the trusted checkout; stamps go stale after an engine upgrade\nbranch: ticket/0104-frozen-net-trusted-layout\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
  "issue": 123,
