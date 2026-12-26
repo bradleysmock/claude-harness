@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0104\ntitle: Frozen-net grading reads the repository layout from the trusted checkout; stamps go stale after an engine upgrade\nbranch: ticket/0104-frozen-net-trusted-layout\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
+  "status.md": "status: solution\nticket: 0104\ntitle: Frozen-net grading reads the repository layout from the trusted checkout; stamps go stale after an engine upgrade\nbranch: ticket/0104-frozen-net-trusted-layout\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
  "issue": 123,
  "key": "eb2dbc339c994b9d9ccd5a00c094a676",
