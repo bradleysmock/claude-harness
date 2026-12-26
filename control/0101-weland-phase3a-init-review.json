@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "8458db6e1938e1aa9756b644e39cd623cc68b187b3736638e5bfcfffc19a6bb1",
+   "parts": [
+    "8458db6e1938e1aa9756b644e39cd623cc68b187b3736638e5bfcfffc19a6bb1"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    8096994108
+   ],
+   "digest": "123c8ff4c6c057ec432d1e36ccb8908432c7c66065e97c46b966f57a4af441c8",
+   "parts": [
+    "123c8ff4c6c057ec432d1e36ccb8908432c7c66065e97c46b966f57a4af441c8"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    8096994667
+   ],
+   "digest": "13d87f062a2e9816b1081407e907e7665dd2e0498b2fcd7d6fba37753a3ceb90",
+   "parts": [
+    "13d87f062a2e9816b1081407e907e7665dd2e0498b2fcd7d6fba37753a3ceb90"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0101\ntitle: Welandes Smi\u00f0\u00f0an phase 3a: /weland-init, the copied agents, review loop and hooks\nbranch: ticket/0101-weland-phase3a-init-review\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\ntype: feature (inferred)\neffort: large\n"
@@ -9,36 +37,5 @@
  "issue": 120,
  "key": "b00adab9caf0402599e759e9e1f98914",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "8458db6e1938e1aa9756b644e39cd623cc68b187b3736638e5bfcfffc19a6bb1",
-    "parts": [
-     "8458db6e1938e1aa9756b644e39cd623cc68b187b3736638e5bfcfffc19a6bb1"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8096994108
-    ],
-    "digest": "123c8ff4c6c057ec432d1e36ccb8908432c7c66065e97c46b966f57a4af441c8",
-    "parts": [
-     "123c8ff4c6c057ec432d1e36ccb8908432c7c66065e97c46b966f57a4af441c8"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8096994667
-    ],
-    "digest": "13d87f062a2e9816b1081407e907e7665dd2e0498b2fcd7d6fba37753a3ceb90",
-    "parts": [
-     "13d87f062a2e9816b1081407e907e7665dd2e0498b2fcd7d6fba37753a3ceb90"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
