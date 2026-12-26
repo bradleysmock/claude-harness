@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "2140393ace4155cf8d567d6aadf60c88ba5c0856c76b743ec68ca5b0519e49cb",
+   "parts": [
+    "2140393ace4155cf8d567d6aadf60c88ba5c0856c76b743ec68ca5b0519e49cb"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    8097203846
+   ],
+   "digest": "40068d666349b4cfd50f7c7dd4a47290df7529dbb59719e51fea441f77dc82b0",
+   "parts": [
+    "40068d666349b4cfd50f7c7dd4a47290df7529dbb59719e51fea441f77dc82b0"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    8097204290
+   ],
+   "digest": "3600680a045fc6092a4ec9523a3c25215ce694eceadb7f8ee0c87f82db93dd98",
+   "parts": [
+    "3600680a045fc6092a4ec9523a3c25215ce694eceadb7f8ee0c87f82db93dd98"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0106\ntitle: test-harness safeguards must run and fail closed\nbranch: ticket/0106-test-harness-guards-fail-closed\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
@@ -9,36 +37,5 @@
  "issue": 125,
  "key": "694b4c03c77f4dd99d39fc389ba3899c",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "2140393ace4155cf8d567d6aadf60c88ba5c0856c76b743ec68ca5b0519e49cb",
-    "parts": [
-     "2140393ace4155cf8d567d6aadf60c88ba5c0856c76b743ec68ca5b0519e49cb"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8097203846
-    ],
-    "digest": "40068d666349b4cfd50f7c7dd4a47290df7529dbb59719e51fea441f77dc82b0",
-    "parts": [
-     "40068d666349b4cfd50f7c7dd4a47290df7529dbb59719e51fea441f77dc82b0"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8097204290
-    ],
-    "digest": "3600680a045fc6092a4ec9523a3c25215ce694eceadb7f8ee0c87f82db93dd98",
-    "parts": [
-     "3600680a045fc6092a4ec9523a3c25215ce694eceadb7f8ee0c87f82db93dd98"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
