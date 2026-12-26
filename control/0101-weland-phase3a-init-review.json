@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: claimed\nticket: 0101\ntitle: Welandes Smi\u00f0\u00f0an phase 3a: /weland-init, the copied agents, review loop and hooks\nbranch: ticket/0101-weland-phase3a-init-review\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
- "issue": null,
+ "issue": 120,
  "key": "b00adab9caf0402599e759e9e1f98914",
  "obsolete": [],
  "pending": null
