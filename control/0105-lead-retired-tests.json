@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: claimed\nticket: 0105\ntitle: Let the lead retire tests a ticket deletes on purpose, so the gate does not need a one-off acceptance\nbranch: ticket/0105-lead-retired-tests\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
- "issue": null,
+ "issue": 124,
  "key": "722f2927dfe24898b71cd6e82c83947b",
  "obsolete": [],
  "pending": null
