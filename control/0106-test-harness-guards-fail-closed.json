@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: claimed\nticket: 0106\ntitle: test-harness safeguards must run and fail closed\nbranch: ticket/0106-test-harness-guards-fail-closed\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
- "issue": null,
+ "issue": 125,
  "key": "694b4c03c77f4dd99d39fc389ba3899c",
  "obsolete": [],
  "pending": null
