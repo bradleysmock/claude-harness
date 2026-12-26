@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "3728fa2ec8dc81cd9dafa82e80de37f1ca9252c30a6aa6f9476966cd534e7870",
+   "parts": [
+    "3728fa2ec8dc81cd9dafa82e80de37f1ca9252c30a6aa6f9476966cd534e7870"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    8097196372
+   ],
+   "digest": "6e92b11f19bd47f4ca6075e6ba83a52532a3fe19a46853c19a2ec5067d427e48",
+   "parts": [
+    "6e92b11f19bd47f4ca6075e6ba83a52532a3fe19a46853c19a2ec5067d427e48"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    8097196814
+   ],
+   "digest": "9f8a370a3b1768e72415e3d7ddd540f79a69acc17408537c1f750d71fce3747b",
+   "parts": [
+    "9f8a370a3b1768e72415e3d7ddd540f79a69acc17408537c1f750d71fce3747b"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0105\ntitle: Let the lead retire tests a ticket deletes on purpose, so the gate does not need a one-off acceptance\nbranch: ticket/0105-lead-retired-tests\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
@@ -9,36 +37,5 @@
  "issue": 124,
  "key": "722f2927dfe24898b71cd6e82c83947b",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "3728fa2ec8dc81cd9dafa82e80de37f1ca9252c30a6aa6f9476966cd534e7870",
-    "parts": [
-     "3728fa2ec8dc81cd9dafa82e80de37f1ca9252c30a6aa6f9476966cd534e7870"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8097196372
-    ],
-    "digest": "6e92b11f19bd47f4ca6075e6ba83a52532a3fe19a46853c19a2ec5067d427e48",
-    "parts": [
-     "6e92b11f19bd47f4ca6075e6ba83a52532a3fe19a46853c19a2ec5067d427e48"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8097196814
-    ],
-    "digest": "9f8a370a3b1768e72415e3d7ddd540f79a69acc17408537c1f750d71fce3747b",
-    "parts": [
-     "9f8a370a3b1768e72415e3d7ddd540f79a69acc17408537c1f750d71fce3747b"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
