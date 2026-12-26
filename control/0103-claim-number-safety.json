@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "a9d1350c10e1f2bb4a3ac25918b4b77a4c5c2aabf39d5433b4172381dac9f809",
+   "parts": [
+    "a9d1350c10e1f2bb4a3ac25918b4b77a4c5c2aabf39d5433b4172381dac9f809"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    8097179144
+   ],
+   "digest": "fe08c360e1364e00472044ec084387d2b96da1d7079215f18bfaa35773868abd",
+   "parts": [
+    "fe08c360e1364e00472044ec084387d2b96da1d7079215f18bfaa35773868abd"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    8097179674
+   ],
+   "digest": "d3df421eff1c7eecbe894ea24e7bdf1d91eaf7e87c5e5fbfe879ef5109804b1d",
+   "parts": [
+    "d3df421eff1c7eecbe894ea24e7bdf1d91eaf7e87c5e5fbfe879ef5109804b1d"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0103\ntitle: Ticket claims push the ledger, count every holder of a number, lock per repository and leave no partial claim\nbranch: ticket/0103-claim-number-safety\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
@@ -9,36 +37,5 @@
  "issue": 122,
  "key": "9c9e57fb95d84d41a6b0641e40af0585",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "a9d1350c10e1f2bb4a3ac25918b4b77a4c5c2aabf39d5433b4172381dac9f809",
-    "parts": [
-     "a9d1350c10e1f2bb4a3ac25918b4b77a4c5c2aabf39d5433b4172381dac9f809"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8097179144
-    ],
-    "digest": "fe08c360e1364e00472044ec084387d2b96da1d7079215f18bfaa35773868abd",
-    "parts": [
-     "fe08c360e1364e00472044ec084387d2b96da1d7079215f18bfaa35773868abd"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8097179674
-    ],
-    "digest": "d3df421eff1c7eecbe894ea24e7bdf1d91eaf7e87c5e5fbfe879ef5109804b1d",
-    "parts": [
-     "d3df421eff1c7eecbe894ea24e7bdf1d91eaf7e87c5e5fbfe879ef5109804b1d"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
