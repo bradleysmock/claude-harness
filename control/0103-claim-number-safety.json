@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"code\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"e329bbfc47dea1ca7e8b4ea4196116363733b978\",\n     \"commit\": \"5d8eef3607b1fc56eb49aea189a7f7d56ced4fb3\",\n     \"design\": \"2780e6ebda5a8474969c7aa7d9f4e52edebdbf9bb35e42b0f2aa611c23d13126\",\n     \"members\": [],\n     \"tree\": \"4a400ff84d275f884f10dfbfe2b7d7c44782d8d059c7805756ec430aa54b64a6\"\n    },\n    \"token\": \"93eeea248e1ae9f6\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: implementing\nticket: 0103\ntitle: Ticket claims push the ledger, count every holder of a number, lock per repository and leave no partial claim\nbranch: ticket/0103-claim-number-safety\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
  "issue": 122,
