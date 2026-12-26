@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"AI-LLM\",\n     \"Core\",\n     \"Python\",\n     \"Testing\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"50ce196ccd614d76da8e86c1c291c03d8dc6680452c5849447a6916ebd1d285e\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"0aa02c118244bc29\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0102\ntitle: Welandes Smi\u00f0\u00f0an phase 3b: /weland-start and the three lanes, run in turn\nbranch: ticket/0102-weland-phase3b-start-lanes\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\ntype: feature (inferred)\neffort: large\ndepends-on: 0101\n"
  },
  "issue": 121,
