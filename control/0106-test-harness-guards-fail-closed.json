@@ -32,7 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: solution\nticket: 0106\ntitle: test-harness safeguards must run and fail closed\nbranch: ticket/0106-test-harness-guards-fail-closed\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
+  "status.md": "status: implementing\nticket: 0106\ntitle: test-harness safeguards must run and fail closed\nbranch: ticket/0106-test-harness-guards-fail-closed\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
  "issue": 125,
  "key": "694b4c03c77f4dd99d39fc389ba3899c",
