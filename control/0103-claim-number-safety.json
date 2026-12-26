@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0103\ntitle: Ticket claims push the ledger, count every holder of a number, lock per repository and leave no partial claim\nbranch: ticket/0103-claim-number-safety\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
+  "status.md": "status: solution\nticket: 0103\ntitle: Ticket claims push the ledger, count every holder of a number, lock per repository and leave no partial claim\nbranch: ticket/0103-claim-number-safety\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-26\n"
  },
  "issue": 122,
  "key": "9c9e57fb95d84d41a6b0641e40af0585",
