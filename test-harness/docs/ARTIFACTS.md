@@ -147,7 +147,7 @@ Retires: none
 
 ## frozen-net/1
 
-File: `.test-harness/frozen-net.txt`, written by `scripts/freeze-net.sh`, read by `scripts/net-guard.sh`.
+File: `.test-harness/frozen-net.txt`, written by `scripts/freeze-net.sh` (append-only) and `scripts/unfreeze-net.sh`, read by `scripts/net-guard.sh` and `scripts/verify-net.sh`, all through `scripts/frozen_net_manifest.py`. Commit it: verify-net compares it with its copy at the merge base. None of this is a boundary against an agent with a shell; review of the branch diff is. Paths are absolute, so a manifest only verifies in a checkout at the path where it was frozen (a clone elsewhere, such as CI, fails verify-net until the net is re-frozen there); a relative-path format is a planned follow-up.
 
 ```text
 # format: frozen-net/1
@@ -156,7 +156,8 @@ File: `.test-harness/frozen-net.txt`, written by `scripts/freeze-net.sh`, read b
 ```
 
 - Lines starting with `#` are comments; blank lines are ignored.
-- Each entry is `<absolute path><TAB><sha256>`, the sha256 64 lowercase hex digits; no path appears twice.
+- At most one `# format:` line.
+- Each entry is `<absolute path><TAB><sha256>`, the sha256 64 lowercase hex digits; no path appears twice; every path lies under the project (the directory holding `.test-harness/`). A path cannot contain a tab or newline.
 
 ## assessment/1
 

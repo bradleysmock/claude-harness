@@ -13,4 +13,4 @@ Use the **generator** agent. Generate characterization tests at the stable seams
 
 **Gate (X):** run the suite against UNMODIFIED source; it must be green.
 
-**Freeze:** once green, run `scripts/freeze-net.sh <test-file-glob>` to record the net's files + checksums in `.test-harness/frozen-net.txt`. From now the net is immutable — the PreToolUse hook will block any edit to it. Log every `possibly-incorrect` marker for the Phase 4 oracle review.
+**Freeze:** once green, run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/freeze-net.sh" <test-file-glob>` on the main checkout to add the net's files + checksums to `.test-harness/frozen-net.txt`, then commit the manifest on the base branch. From now the net is immutable — the PreToolUse hook blocks file-tool edits to it and the mutation gate fails if a frozen file changes. Re-freezing a changed file is refused; only the lead unfreezes (`/test-harness:unfreeze-net`). Log every `possibly-incorrect` marker for the Phase 4 oracle review.

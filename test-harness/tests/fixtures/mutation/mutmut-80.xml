@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites><testsuite name="mutmut" tests="6" failures="1" errors="0" skipped="1">
+<testcase classname="" name="Mutant #1" file="src.py" line="1"/>
+<testcase classname="" name="Mutant #2" file="src.py" line="2"/>
+<testcase classname="" name="Mutant #3" file="src.py" line="3"/>
+<testcase classname="" name="Mutant #4" file="src.py" line="4"/>
+<testcase classname="" name="Mutant #5" file="src.py" line="5"><failure message="bad_survived" type="failure">X = 2</failure></testcase>
+<testcase classname="" name="Mutant #6" file="src.py" line="6"><skipped message="untested"/></testcase>
+</testsuite></testsuites>

@@ -1,0 +1,7 @@
+{"schemaVersion": "1", "thresholds": {"high": 80, "low": 60},
+ "files": {"src/a.ts": {"language": "typescript", "source": "", "mutants": [
+   {"id": "1", "mutatorName": "Arith", "status": "Killed", "location": {}},
+   {"id": "2", "mutatorName": "Arith", "status": "Timeout", "location": {}},
+   {"id": "3", "mutatorName": "Arith", "status": "Survived", "location": {}},
+   {"id": "4", "mutatorName": "Arith", "status": "NoCoverage", "location": {}},
+   {"id": "5", "mutatorName": "Arith", "status": "CompileError", "location": {}}]}}}

@@ -61,6 +61,7 @@ Assess a path without writing tests with `/test-harness:assess <path>` (seam map
 | `unit-tests` | P4 · refactor + sourced assertions | X · V · human |
 | `contract-tests` | P5 · lock seams | V |
 | `mutation-gate` | P6 · binding adversarial loop | X · V |
+| `unfreeze-net` | lead only: remove files from the frozen net, on the base branch | human |
 | `quality-audit` | Q1–Q6 two-axis scorecard | V |
 
 ## Agents
@@ -70,15 +71,19 @@ Assess a path without writing tests with `/test-harness:assess <path>` (seam map
 
 ## Mechanical enforcement (the hook)
 
-`hooks/hooks.json` registers a `PreToolUse` guard (`scripts/net-guard.sh`) that **blocks any edit to a frozen characterization-net file**. `scripts/freeze-net.sh` records the net's files + checksums into `.test-harness/frozen-net.txt`; after that, the generator physically cannot edit the net to make a test pass — it must escalate.
+`hooks/hooks.json` registers a `PreToolUse` guard (`scripts/net-guard.sh`) that **blocks any Write, Edit, MultiEdit or NotebookEdit of a frozen characterization-net file**, in the checkout or in a linked worktree, and of the manifest itself; once a manifest applies, any error is a denial. `scripts/freeze-net.sh` adds the net's files + checksums to `.test-harness/frozen-net.txt` on the main checkout (commit it); it never re-hashes a frozen file. `scripts/verify-net.sh` (run by the mutation gate) fails when a frozen file changed or the manifest differs from its merge-base copy, which catches shell edits. Only the lead unfreezes, with `/test-harness:unfreeze-net` on the base branch.
+
+**Limits.** None of this is a boundary against an agent with a shell: it could rewrite and commit the manifest or run `unfreeze-net.sh` itself. Review of the branch diff remains the control. Manifest paths are absolute, so verify-net passes only in a checkout at the path where the net was frozen. If the guard itself crashes, it denies the edit.
 
 ## X-side scripts (deterministic)
 
 | Script | Role |
 |---|---|
 | `net-guard.sh` | the PreToolUse net-immutability hook |
-| `freeze-net.sh` | freeze a characterization net |
-| `mutation-diff.sh` | diff-scoped mutation run (Stryker / PIT / mutmut), new-code ratchet |
+| `freeze-net.sh` | freeze a characterization net (append-only) |
+| `verify-net.sh` | check the frozen net against its merge-base manifest |
+| `unfreeze-net.sh` | the lead's removal of frozen files, on the base branch |
+| `mutation-diff.sh` | diff-scoped mutation run (Stryker / PIT via Maven / mutmut 2.x), new-code ratchet; fails when nothing is measured |
 | `harvest-bugfix.sh` | mine bug-fix + revert commits as high-independence oracles |
 | `refactor-probe.sh` | Q4 Tier-1 behavior-preserving probe (warn-only) |
 

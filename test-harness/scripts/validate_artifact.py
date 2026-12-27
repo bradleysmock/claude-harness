@@ -23,6 +23,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import frozen_net_manifest  # noqa: E402 - the scripts directory is not a package
+
 KINDS = (
     "seam-map", "risk-backlog", "oracle-ledger", "claims", "frozen-net", "assessment", "packet",
 )
@@ -52,8 +55,6 @@ HIGH_SEAM_COSTS = ("medium", "high", "unknown")
 
 _MD_MARKER = re.compile(r"^<!-- test-harness-artifact: ([a-z-]+)/(\d+) -->$")
 _FORMAT = re.compile(r"^([a-z-]+)/(\d+)$")
-_NET_FORMAT = re.compile(r"^# format: (\S+)$")
-_NET_ENTRY = re.compile(r"^(/[^\t]+)\t([0-9a-f]{64})$")
 _SEPARATOR_CELL = re.compile(r"^:?-{3,}:?$")
 _PIPE = re.compile(r"(?<!\\)\|")
 _INT = re.compile(r"^\d+$")
@@ -635,28 +636,16 @@ def _supersedes_rules(claims: list[Claim], out: list[Violation]) -> None:
 
 
 def parse_frozen_net(text: str) -> tuple[list[tuple[str, str]] | None, list[Violation]]:
-    out: list[Violation] = []
-    entries: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    for line_number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
-        if line.startswith("#"):
-            fmt = _NET_FORMAT.match(line)
-            match = _FORMAT.match(fmt.group(1)) if fmt else None
-            if fmt and (match is None or match.group(1) != "frozen-net"):
-                out.append(Violation(line_number, f"format {fmt.group(1)!r} is not frozen-net/1"))
-            elif match and match.group(2) != "1":
-                raise UsageError(f"unknown frozen-net format version {match.group(2)}")
-            continue
-        entry = _NET_ENTRY.match(line)
-        if entry is None:
-            out.append(Violation(line_number, "entry must be <absolute path><TAB><64 lowercase hex sha256>"))
-            continue
-        if entry.group(1) in seen:
-            out.append(Violation(line_number, f"duplicate path {entry.group(1)}"))
-        seen.add(entry.group(1))
-        entries.append((entry.group(1), entry.group(2)))
+    """Syntax of a frozen-net manifest, read by the shared parser (ticket 0106)."""
+    found = frozen_net_manifest.scan(text)
+    out = [Violation(number, problem) for number, problem in found.problems]
+    if found.declared is not None:
+        match = _FORMAT.match(found.declared)
+        if match is None or match.group(1) != "frozen-net":
+            out.insert(0, Violation(found.declared_at, f"format {found.declared!r} is not frozen-net/1"))
+        elif match.group(2) != "1":
+            raise UsageError(f"unknown frozen-net format version {match.group(2)}")
+    entries = [(line.path, line.sha256) for line in found.entries]
     return (entries if not out else None), out
 
 
