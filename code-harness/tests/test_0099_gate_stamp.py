@@ -157,14 +157,14 @@ def test_a_corrupt_stamp_is_no_stamp(tmp_path: Path) -> None:
 def test_the_grading_hash_reads_the_trusted_files(tmp_path: Path) -> None:
     trusted = tmp_path / "t"
     (trusted / ".tickets").mkdir(parents=True)
-    base = gate_stamp.config_hash(trusted)
+    base = gate_stamp.config_hash(trusted, branch=None)
     for rel in (".tickets/_standards.md", ".tickets/_thresholds.yaml", ".harness.toml"):
         (trusted / rel).write_text("x\n")
-        changed = gate_stamp.config_hash(trusted)
+        changed = gate_stamp.config_hash(trusted, branch=None)
         assert changed != base
         base = changed
     (trusted / "other.txt").write_text("y\n")
-    assert gate_stamp.config_hash(trusted) == base
+    assert gate_stamp.config_hash(trusted, branch=None) == base
 
 
 def test_writes_are_atomic(tmp_path: Path) -> None:

@@ -47,6 +47,8 @@ class Checkout:
     record: str
     #: The checkout's ``HEAD`` as M's records hold it (None when unborn or detached-unknown).
     head: str | None
+    #: The branch it has checked out, from M's list (None when detached; ticket 0105).
+    branch: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,12 @@ class Trust:
     checkout: Checkout | None = None
     main: Path | None = None
     common_dir: Path | None = None
+
+    @property
+    def branch(self) -> str | None:
+        """The graded checkout's branch, whose retired tests the gate drops and
+        the stamp covers (ticket 0105); None without a checkout or when detached."""
+        return self.checkout.branch if self.checkout is not None else None
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -152,7 +160,9 @@ def checkouts(a: Anchor) -> list[Checkout]:
             head = fields.get("HEAD") or None
             if head is not None and not head.strip("0"):
                 head = None  # an unborn worktree reports the all-zero object id
-            found.append(Checkout(path=path, record=record, head=head))
+            ref = fields.get("branch", "")
+            branch = ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else None
+            found.append(Checkout(path=path, record=record, head=head, branch=branch))
         fields = {}
     found.sort(key=lambda c: c.path != a.main)
     return found

@@ -23,8 +23,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib import (  # noqa: E402  (must follow the sys.path insert above)
+    audit,
     gate_stamp,
     gitio,
+    retired_tests,
     review_loop,
     settings,
     storage,
@@ -507,7 +509,7 @@ def delivery_problems(repo: Path, branch: str, tip: str | None = None) -> list[s
                 problems.append(
                     f"{branch!r} does not contain {target}, the commit it would be delivered "
                     "onto; rebase it, then gate it again")
-            verdict = gate_stamp.check(project_dir, trust.t)
+            verdict = gate_stamp.check(project_dir, trust.t, branch=trust.branch)
     except (gate_stamp.StampError, trusted_root.TrustError, RuntimeError) as exc:
         return problems + [str(exc)]
     if not verdict.ok:
@@ -676,6 +678,7 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
         _append_lifecycle(repo, "delivered", number, {"sha": sha})
     _backend(repo).close_finalize(repo, slug, "delivered")
     _cleanup_delivered(repo, branch)
+    _clear_retired(repo, slug, [branch])
 
 
 def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
@@ -845,6 +848,8 @@ def deliver_squash_batch(
     _cleanup_delivered(repo, batch_branch)
     for member in members:
         _cleanup_delivered(repo, f"ticket/{member['slug']}")
+    _clear_retired(repo, members[0]["slug"],
+                   [batch_branch, *(f"ticket/{member['slug']}" for member in members)])
     return subjects
 
 
@@ -912,7 +917,121 @@ def _terminate(repo: Path, ident: str, event: str, *, push: bool = True) -> int:
     backend.ledger_close(repo, line, docs, push=push)
     backend.close_finalize(repo, full_slug, outcome)
     _remove_branch_and_worktree(repo, branch, push=push)
+    _clear_retired(repo, full_slug, [branch])
     return number
+
+
+# ── retired tests (ticket 0105) ─────────────────────────────────────────────
+
+def _retired_root(repo: Path) -> Path:
+    """T: the main checkout's project directory, where the retired-tests file lives."""
+    return worktrees.main_project_dir(repo)
+
+
+def _clear_retired(repo: Path, ident: str, branches: list[str]) -> None:
+    """Remove ``branches``' retirements after a delivery or close. The ticket is
+    already closed by then, so a failure is reported, never raised."""
+    try:
+        t = _retired_root(repo)
+        for branch in dict.fromkeys(branches):
+            if retired_tests.clear(t, branch):
+                audit.record("retire-tests", ident, f"cleared {branch}", root=t)
+    except (retired_tests.RetiredTestsError, worktrees.WorktreeError, OSError) as exc:
+        print(f"ticket: could not clear the retired tests of {', '.join(branches)}: {exc}; "
+              f"run `ticket.py retire-tests {ident} --clear`", file=sys.stderr)
+
+
+def _baseline_ids(t: Path, branch: str) -> dict[str, set[str]]:
+    """The ids the merge-base baseline cache records for ``branch``'s checkout."""
+    from gates import _baseline  # deferred: the gates package is heavy
+
+    anchor = trusted_root.anchor(t)
+    checkout = next((c for c in trusted_root.checkouts(anchor) if c.branch == branch), None)
+    if checkout is None or not checkout.record:
+        raise retired_tests.RetiredTestsError(f"no checkout of {branch!r} is listed; run the gate first")
+    offset = worktrees.project_offset(t)
+    trust = trusted_root.resolve(anchor, checkout.path / offset)
+    sha = trusted_root.base_commit(trust)
+    found = (_baseline.cached_present(trust.common_dir, checkout.record, sha)
+             if sha and trust.common_dir is not None else {})
+    if not found:
+        raise retired_tests.RetiredTestsError(
+            f"no merge-base baseline is cached for {branch!r}; run the gate on it first")
+    return found
+
+
+def retire_tests(repo: Path, ident: str, patterns: list[str], reason: str,
+                 branch: str | None = None) -> list[retired_tests.Entry]:
+    """Retire the concrete ids ``patterns`` name in ``branch``'s baseline
+    (default: the ticket's branch), for the lead (FR-1)."""
+    record = _resolve_claim(repo, ident)
+    full_slug = _full_slug_of(record)
+    branch = branch or _branch_of(record, full_slug)
+    reason = retired_tests.check_reason(reason)
+    t = _retired_root(repo)
+    ids = retired_tests.expand_cached(patterns, _baseline_ids(t, branch))
+    retired_tests.ensure_ignored(t)
+    added = retired_tests.add(t, branch, ids, reason, owner(repo))
+    audit.record("retire-tests", full_slug,
+                 f"retired {len(added)} test(s) on {branch}: {reason}", root=t)
+    return added
+
+
+def _retire_cli(repo: Path, args: list[str]) -> int:
+    usage = ("usage: ticket retire-tests <id> [--branch <name>] "
+             "(--reason <text> <test>... | --list | --clear)")
+    values: dict[str, str] = {}
+    flags: set[str] = set()
+    positional: list[str] = []
+    rest = list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg in ("--reason", "--branch"):
+            if not rest or arg in values:
+                print(usage, file=sys.stderr)
+                return 2
+            values[arg] = rest.pop(0)
+        elif arg in ("--list", "--clear"):
+            flags.add(arg)
+        elif arg.startswith("--"):
+            print(usage, file=sys.stderr)
+            return 2
+        else:
+            positional.append(arg)
+    if not positional:
+        print(usage, file=sys.stderr)
+        return 2
+    ident, tests = positional[0], positional[1:]
+    reason = values.get("--reason")
+    if flags and (tests or reason is not None or len(flags) > 1):
+        print(usage, file=sys.stderr)
+        return 2
+    if not flags and (not tests or reason is None or not reason.strip()):
+        print(usage, file=sys.stderr)
+        return 2
+    try:
+        record = _resolve_claim(repo, ident)
+        full_slug = _full_slug_of(record)
+        branch = values.get("--branch") or _branch_of(record, full_slug)
+        t = _retired_root(repo)
+        if "--list" in flags:
+            for test, why in sorted(retired_tests.for_branch(retired_tests.load(t), branch).items()):
+                print(f"{test}\t{why}")
+            return 0
+        if "--clear" in flags:
+            cleared = retired_tests.clear(t, branch)
+            audit.record("retire-tests", full_slug, f"cleared {branch} ({cleared})", root=t)
+            print(f"cleared {cleared} retired test(s) on {branch}")
+            return 0
+        added = retire_tests(repo, ident, tests, reason or "", branch)
+    except (retired_tests.RetiredTestsError, trusted_root.TrustError, worktrees.WorktreeError,
+            FileNotFoundError) as exc:
+        print(f"retire-tests: {exc}", file=sys.stderr)
+        return 1
+    for entry in added:
+        print(f"retired {entry.test} on {entry.branch}")
+    print("re-run the gate so the stamp covers the retirements")
+    return 0
 
 
 def cancel(repo: Path, ident: str, *, push: bool = True) -> int:
@@ -1190,7 +1309,7 @@ def _run(argv: list[str]) -> int:
         print(
             "usage: ticket <claim|set-status|owner|cancel|abandon|reopen|deliver|"
             "deliver-commit|deliver-publish|deliver-batch|ensure-branch|migrate|"
-            "next-number|list-json|worktree|"
+            "next-number|list-json|worktree|retire-tests|"
             + "|".join(ticket_cli.VERBS) + "> ...",
             file=sys.stderr,
         )
@@ -1204,6 +1323,8 @@ def _run(argv: list[str]) -> int:
         repo = Path.cwd()
     if cmd == "worktree":
         return _worktree_cli(repo, argv[1:])
+    if cmd == "retire-tests":
+        return _retire_cli(repo, argv[1:])
     if cmd in ticket_cli.VERBS:
         return ticket_cli.run(cmd, repo, argv[1:])
     if cmd == "owner":

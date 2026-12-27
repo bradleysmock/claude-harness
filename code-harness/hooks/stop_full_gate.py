@@ -260,7 +260,7 @@ def stamp_section(candidate: TicketContext, main_project: Path) -> str | None:
         return f"its grading configuration cannot be established: {exc}"
     try:
         with gate_stamp.pinned_for(trust):  # never through the checkout's own .git (0104)
-            verdict = gate_stamp.check(candidate.project_dir, trust.t)
+            verdict = gate_stamp.check(candidate.project_dir, trust.t, branch=trust.branch)
     except gate_stamp.StampError as exc:
         return f"its gate stamp cannot be read: {exc}"
     if verdict.ok:

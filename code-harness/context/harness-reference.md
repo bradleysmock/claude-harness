@@ -331,6 +331,37 @@ delta failure is later repaired, the flow records it via
 `memory(action="record", gate="test", outcome="passed", resolution=…)` so the fix
 joins the failure corpus.
 
+**Retired tests (ticket 0105).** A ticket that deletes tests on purpose (a test
+replaced by a better one, a removed feature) fails with `TEST_REMOVED` until the
+lead retires those ids for its branch:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" retire-tests XXXX --reason "<why>" [--branch batch/<lead>] <test>...
+python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" retire-tests XXXX [--branch <name>] --list | --clear
+```
+
+Each `<test>` is expanded, against the merge-base baseline the gate cached for that
+branch, to the concrete ids it names (Python: an id, `<id>[...]` cases, or a file
+or directory; Go: `<pkg>.<Test>` and its `/…` subtests; Rust: an exact id). Only
+those ids are stored, so a test deleted later still fails. The list lives in the
+main checkout's `.harness/retired-tests.json` (git-ignored; the command adds
+`.harness/` to `info/exclude` when needed), keyed by branch, and every change is
+audited. The gate reads it only through the server's trust context, for the graded
+checkout's branch; the result reports `retired_tests` (id → reason) and
+`retired_unused` (retired ids present again). The gate stamp's grading hash covers
+the branch's entries, so after retiring, **re-run the gate** so the stamp matches;
+another branch's entries leave the stamp alone. A malformed file fails the test
+gate as `TOOL_ERROR`. Retirements are read beside the graded directory's place in
+the main checkout, so gate the project directory itself: a run on one of its
+subdirectories sees none and fails with `TEST_REMOVED`. Delivery, `cancel` and `abandon` clear the branch's entries;
+a batch delivery clears the batch branch and every member's.
+
+`retire-tests` runs **only on the lead's instruction**, never to get a build green:
+the build shows the `TEST_REMOVED` ids to the lead at the checkpoint, with why the
+ticket deletes them, and the lead decides. This is not a boundary against a build
+with a shell, which could run the command itself or, for example, repoint its
+worktree's HEAD at another branch; the audit log records every change.
+
 In **directory mode**, after the language suite (and the coverage and dep-audit
 phases) a final **`sast`** phase runs: Semgrep across all languages plus Bandit
 for Python, with severity-tiered results (HIGH → BLOCKER fails the gate;

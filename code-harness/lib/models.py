@@ -60,6 +60,10 @@ class GateResult:
     # output stays byte-identical — the keys appear only when populated.
     mode: str | None = None
     baseline_excluded: list[str] = field(default_factory=list)
+    #: Removed tests the lead retired for this branch, id to reason (ticket 0105).
+    retired_tests: dict[str, str] = field(default_factory=dict)
+    #: Retired ids that are present again, so their entries are unused.
+    retired_unused: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -78,6 +82,10 @@ class GateResult:
             d["mode"] = self.mode
         if self.baseline_excluded:
             d["baseline_excluded"] = list(self.baseline_excluded)
+        if self.retired_tests:
+            d["retired_tests"] = dict(self.retired_tests)
+        if self.retired_unused:
+            d["retired_unused"] = list(self.retired_unused)
         return d
 
 

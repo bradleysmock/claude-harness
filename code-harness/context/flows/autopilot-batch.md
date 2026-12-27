@@ -105,7 +105,7 @@ When the loop first says `ready`, run the craft polish once: `build-ticket.md` S
   ```
   git -C <worktree> rev-parse HEAD
   ```
-- **`ready`** → with everything committed, run `gate_run_on_dir("<project>", "auto", project_root, fail_fast=False)` on the batch `<project>` right before the status write (ticket 0099: it records the gate stamp the Stop hook and `deliver-batch` check). It must promote with no `stamp_write_failed`; otherwise repair as in Step 7a and return to the loop. Then set each member's `status.md` to `review-ready` on the batch branch (only now), and go to Step 5.
+- **`ready`** → with everything committed, run `gate_run_on_dir("<project>", "auto", project_root, fail_fast=False)` on the batch `<project>` right before the status write (ticket 0099: it records the gate stamp the Stop hook and `deliver-batch` check). It must promote with no `stamp_write_failed`; otherwise repair as in Step 7a and return to the loop. If it fails only with `TEST_REMOVED` ids a member deletes on purpose, stop and show them to the lead (ticket 0105): retirements for a batch go on the batch branch (`retire-tests <lead> --branch batch/<lead-slug> --reason "<why>" <test>...`), only on the lead's instruction, never to get a build green, and the gate is re-run afterwards so the stamp matches. Then set each member's `status.md` to `review-ready` on the batch branch (only now), and go to Step 5.
 - **`escalate`** with cause `recurrence` or `cap` → follow `repair-escalation.md` once, with `--loop batch`. Any other cause, or an exhausted escalation → go to Step 4. Autopilot never accepts.
 
 Members touched by a `/refine`-style semantic scope change are out of scope for autopilot batch — this flow only auto-delivers clean, mechanically-repaired builds.

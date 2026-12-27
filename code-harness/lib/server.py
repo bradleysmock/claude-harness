@@ -558,7 +558,7 @@ def _stamp_start(directory: Path, top: Path) -> tuple[str, str] | str:
     try:
         trust = trusted_root.resolve(_anchor(), directory)
         with gate_stamp.pinned_for(trust):
-            return gate_stamp.digest(top), gate_stamp.config_hash(trust.t)
+            return gate_stamp.digest(top), gate_stamp.config_hash(trust.t, branch=trust.branch)
     except (gate_stamp.StampError, trusted_root.TrustError) as exc:
         return str(exc)
 
@@ -581,11 +581,12 @@ def _write_stamp(
             if after != before:
                 changed = gate_stamp.changed_paths(top, before, after)
                 return "files changed during the run: " + ", ".join(changed)
-            if gate_stamp.config_hash(trust.t) != config:
+            if gate_stamp.config_hash(trust.t, branch=trust.branch) != config:
                 return "the grading files changed during the run"
             return gate_stamp.record(
                 directory, trust.t, after, str(promotion.get("outcome", "block")),
                 [str(g) for g in promotion.get("blocking_gates", [])], config=config,
+                branch=trust.branch,
             )
     except (gate_stamp.StampError, trusted_root.TrustError) as exc:
         return str(exc)

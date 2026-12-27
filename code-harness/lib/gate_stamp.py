@@ -44,6 +44,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from lib import retired_tests
+
 #: Seconds any one git call may take.
 GIT_TIMEOUT = 60
 #: Stamps older than this engine version fail :func:`check`. Raise it, in step
@@ -292,8 +294,12 @@ def changed_paths(checkout: Path, before: str, after: str) -> list[str]:
     return [line for line in listed.splitlines() if line]
 
 
-def config_hash(trusted_dir: Path) -> str:
-    """A hash of the trusted grading files; an absent file hashes as absent."""
+def config_hash(trusted_dir: Path, *, branch: str | None) -> str:
+    """A hash of the trusted grading files; an absent file hashes as absent.
+
+    It also covers ``branch``'s entries in the trusted retired-tests file
+    (ticket 0105), so a retirement for this branch makes its stamp stale and
+    one for another branch does not."""
     h = hashlib.sha256()
     for rel in GRADING_FILES:
         h.update(rel.encode() + b"\0")
@@ -304,6 +310,10 @@ def config_hash(trusted_dir: Path) -> str:
         except OSError as exc:
             raise StampError(f"cannot read the grading file {rel}: {exc}") from exc
         h.update(b"\0")
+    try:
+        h.update(b"retired\0" + retired_tests.digest_for(Path(trusted_dir), branch))
+    except retired_tests.RetiredTestsError as exc:
+        raise StampError(str(exc)) from exc
     return h.hexdigest()
 
 
@@ -321,7 +331,7 @@ def stamp_path(directory: Path) -> Path | None:
 
 def record(
     directory: Path, trusted_dir: Path, current: str, outcome: str, failing: list[str],
-    *, config: str | None = None,
+    *, config: str | None = None, branch: str | None = None,
 ) -> str | None:
     """Write ``directory``'s stamp atomically; the failure reason, or None.
 
@@ -331,7 +341,7 @@ def record(
     if path is None:
         return None
     try:
-        config = config if config is not None else config_hash(Path(trusted_dir))
+        config = config if config is not None else config_hash(Path(trusted_dir), branch=branch)
     except StampError as exc:
         return str(exc)
     engine, why = engine_version()
@@ -377,7 +387,7 @@ def read(directory: Path) -> dict[str, Any] | None:
     return body
 
 
-def check(directory: Path, trusted_dir: Path) -> Verdict:
+def check(directory: Path, trusted_dir: Path, *, branch: str | None = None) -> Verdict:
     """Whether ``directory`` holds a ``promote`` stamp for its current files (FR-6)."""
     try:
         current = digest(Path(directory))
@@ -400,7 +410,7 @@ def check(directory: Path, trusted_dir: Path) -> Verdict:
             "re-run the gate (restart the MCP server first if it predates the upgrade)",
             current, stamped)
     try:
-        grading = config_hash(Path(trusted_dir))
+        grading = config_hash(Path(trusted_dir), branch=branch)
     except StampError as exc:
         return Verdict(False, str(exc), current, stamped)
     if stamp["config"] != grading:

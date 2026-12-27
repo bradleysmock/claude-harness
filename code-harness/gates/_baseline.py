@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TypeVar
 
-from lib import trusted_root
+from lib import retired_tests, trusted_root
 from lib.models import GateError, GateResult
 
 #: Where per-SHA baseline caches live, relative to the gate's config root.
@@ -337,6 +337,33 @@ def run_in_detached_baseline_worktree(
 
 # ── Result finishers shared by every language dir gate ─────────────────────────
 
+def retirements() -> tuple[dict[str, str], str | None]:
+    """The tests the lead retired for the graded checkout's branch (ticket
+    0105), read from the trusted checkout only: ``({id: reason}, error)``.
+    Without trust, a checkout or a branch nothing is retired."""
+    trust = TRUST.get()
+    if trust is None or trust.branch is None:
+        return {}, None
+    try:
+        return retired_tests.for_branch(retired_tests.load(trust.t), trust.branch), None
+    except retired_tests.RetiredTestsError as exc:
+        return {}, str(exc)
+
+
+def cached_present(common_dir: Path, record: str, sha: str) -> dict[str, set[str]]:
+    """Every test id the trusted baseline caches record as present for checkout
+    ``record`` at ``sha``, per language: every run directory and run-mode variant."""
+    found: dict[str, set[str]] = {}
+    root = Path(common_dir) / "harness" / "test-baselines" / record
+    for path in sorted(root.glob(f"*/*/{sha}*.json")):
+        if path.stem != sha and not path.stem.startswith(f"{sha}-"):
+            continue
+        collection = read_collection_cache(path)
+        if collection is not None:
+            found.setdefault(path.parent.parent.name, set()).update(collection.present)
+    return found
+
+
 def build_delta_result(
     gate: str,
     start: float,
@@ -345,6 +372,7 @@ def build_delta_result(
     baseline: SuiteCollection | None,
     *,
     removed_error: Callable[[str], GateError],
+    retired: dict[str, str] | None = None,
 ) -> GateResult:
     """Turn a parsed run + resolved baseline into the gate's ``GateResult``.
 
@@ -353,8 +381,19 @@ def build_delta_result(
     failure gates, no removed-detection, ``mode="full"``). Otherwise it subtracts the
     baseline: new failures and pass→removed regressions gate; pre-existing baseline
     failures are reported as ``baseline_excluded`` (``mode="baseline-delta"``).
+
+    ``retired`` (default: :func:`retirements`) lists removed ids the lead
+    retired on purpose; exactly those are dropped from ``TEST_REMOVED``, and an
+    unreadable retirement file fails the gate as ``TOOL_ERROR`` (ticket 0105).
     """
+    if retired is None:
+        retired, problem = retirements()
+        if problem is not None:
+            err = GateError(message=f"retired tests cannot be read: {problem}", file=None,
+                            line=None, column=None, code="TOOL_ERROR", severity="error")
+            return _finish(gate, start, False, [err], "full", [])
     failing = set(failing_errors)
+    present = set(present)  # read twice below: once for the delta, once for unused retirements
     if baseline is None:
         errors = [failing_errors[t] for t in sorted(failing)]
         return _finish(gate, start, not errors, errors, "full", [])
@@ -363,8 +402,11 @@ def build_delta_result(
         current_present=present, baseline_present=baseline.present,
     )
     errors = [failing_errors[t] for t in delta.new_failures]
-    errors += [removed_error(rid) for rid in delta.removed]
-    return _finish(gate, start, not errors, errors, "baseline-delta", delta.baseline_excluded)
+    errors += [removed_error(rid) for rid in delta.removed if rid not in retired]
+    result = _finish(gate, start, not errors, errors, "baseline-delta", delta.baseline_excluded)
+    result.retired_tests = {rid: retired[rid] for rid in delta.removed if rid in retired}
+    result.retired_unused = sorted(rid for rid in retired if rid in present)
+    return result
 
 
 def strict_exit_result(
