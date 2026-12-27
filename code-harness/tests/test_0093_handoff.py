@@ -2,12 +2,17 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from test_0093_frozen_net import git, make_repo
+from test_0093_frozen_net import (
+    anchor_env,  # noqa: F401 - autouse fixture: restores the anchor
+    git,
+    make_repo,
+)
 
 from lib import test_harness_link as link
 
@@ -51,7 +56,8 @@ def project(tmp_path: Path) -> tuple[Path, Path]:
 def run(ticket: Path, proj: Path, config: Path) -> tuple[int, str]:
     result = subprocess.run([sys.executable, str(ROOT / "lib" / "test_harness_link.py"), "handoff",
                              str(ticket), str(proj)], capture_output=True, text=True, check=False,
-                            env={"CLAUDE_CONFIG_DIR": str(config), "PATH": "/usr/bin:/bin"})
+                            env={"CLAUDE_CONFIG_DIR": str(config), "PATH": "/usr/bin:/bin",
+                                 "CLAUDE_PROJECT_DIR": os.environ["CLAUDE_PROJECT_DIR"]})
     return result.returncode, result.stdout
 
 

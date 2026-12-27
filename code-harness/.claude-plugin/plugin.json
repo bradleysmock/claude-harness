@@ -5,7 +5,7 @@
   "author": {
     "name": "Bradley Smock"
   },
-  "version": "1.13.1",
+  "version": "1.14.0",
   "description": "Unified Claude Code harness: structured gate pipeline + SDLC workflow. No API key required.",
   "license": "MIT",
   "keywords": ["sdlc", "gates", "ticket", "spec", "harness"],

@@ -28,7 +28,9 @@ import subprocess
 import time
 from pathlib import Path
 
+from gates import _baseline
 from lib import test_harness_paths as thp
+from lib import trusted_root
 from lib.models import GateError, GateResult
 
 GATE = "frozen-net"
@@ -229,13 +231,24 @@ def _check_worktree(layout: thp.Layout, project: Path, base: str) -> list[GateEr
     return errors
 
 
+def _run_trust() -> trusted_root.Trust | None:
+    """The trust the server published for this run (ticket 0098), if any."""
+    return _baseline.TRUST.get()
+
+
 def run_frozen_net_gate(directory: str | Path) -> GateResult | None:
     """The gate result for ``directory``, or None when no manifest applies (FR-1)."""
     started = time.monotonic()
     try:
-        layout = thp.resolve(directory)
+        layout = thp.resolve(directory, _run_trust())
     except thp.LayoutError as exc:
-        if thp.manifest_near(directory, exc.top):
+        # Inside git, a directory the trusted repository does not list is a
+        # TOOL_ERROR whenever a net could apply: one is near, M's base tracks a
+        # manifest, or (with no trusted M) the checkout's own base does (ticket
+        # 0104, FR-4). Outside git, only a near manifest counts.
+        if thp.manifest_near(directory, exc.top) or (exc.top is not None and (
+                thp.base_tracks_manifest(exc.main) if exc.main is not None
+                else thp.own_base_tracks_manifest(exc.top))):
             return _result([_error(TOOL_ERROR, f"frozen-net layout could not be resolved: {exc}")], started)
         return None
     errors: list[GateError] = []
@@ -307,13 +320,12 @@ def check_delivery(repo: Path, tip: str) -> list[GateError]:
     except (thp.LayoutError, OSError) as exc:
         return [_error(TOOL_ERROR, f"frozen-net delivery check failed: {exc}")]
     errors: dict[tuple[str, str], GateError] = {}
-    suffix = "/" + thp.MANIFEST_REL
     for commit in dict.fromkeys((base, head)):
         try:
             tracked = _names(_git(top, "ls-tree", "-r", "-z", "--name-only", commit))
         except (thp.LayoutError, OSError) as exc:
             return [_error(TOOL_ERROR, f"frozen-net delivery check failed: {exc}")]
-        for manifest in (n for n in tracked if n == thp.MANIFEST_REL or n.endswith(suffix)):
+        for manifest in (name for name in tracked if thp.is_manifest_path(name)):
             if manifest in changed:
                 errors.setdefault((MANIFEST_CHANGED, manifest), _error(
                     MANIFEST_CHANGED, f"the branch changes {manifest}; restore it before delivering.", manifest))

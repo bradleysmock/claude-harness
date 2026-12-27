@@ -5,7 +5,14 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from test_0093_frozen_net import NET, freeze, git, make_repo, write_manifest
+from test_0093_frozen_net import (
+    NET,
+    anchor_env,  # noqa: F401 - autouse fixture: restores the anchor
+    freeze,
+    git,
+    make_repo,
+    write_manifest,
+)
 
 from gates import frozen_net as fn
 from lib import storage, ticket

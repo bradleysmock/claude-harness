@@ -478,7 +478,8 @@ def delivery_problems(repo: Path, branch: str, tip: str | None = None) -> list[s
     be exactly those: the branch's worktree must be clean (outside `.tickets/`,
     `.harness/` and `gate-findings.md`), its `HEAD` must be the tip, the tip must
     contain the commit it lands on, and its project directory must hold a
-    `promote` stamp for its current files and grading configuration."""
+    `promote` stamp for its current files and grading configuration. Every
+    check reads the worktree through the main checkout's record (ticket 0104)."""
     checkout = worktrees.find(repo, branch)
     if checkout is None:
         return [f"no worktree holds {branch!r}: delivery needs the checkout its gate ran in"]
@@ -487,24 +488,28 @@ def delivery_problems(repo: Path, branch: str, tip: str | None = None) -> list[s
     call = f'gate_run_on_dir("{project_dir}", "auto", "{main_project}")'
     problems: list[str] = []
     try:
-        dirty = gate_stamp.uncommitted(checkout)
-        if dirty:
-            problems.append(f"{checkout} has uncommitted changes: {', '.join(dirty)}")
-        head = git(checkout, "rev-parse", "HEAD").stdout.strip()
-        tip = tip or _branch_tip(repo, branch)
-        if head != tip:
-            problems.append(f"{checkout} is at {head}, not the delivered tip {tip} of {branch!r}")
-        # The squash lands on this checkout's HEAD: unless the tip already holds
-        # it, the delivered tree is one the gate never graded (main moved on).
-        target = git(repo, "rev-parse", "HEAD").stdout.strip()
-        if git(repo, "merge-base", "--is-ancestor", target, tip, check=False).returncode != 0:
-            problems.append(
-                f"{branch!r} does not contain {target}, the commit it would be delivered "
-                "onto; rebase it, then gate it again")
+        # Ticket 0104 (FR-6): the checkout's HEAD, its status, the digest and the
+        # stamp location all come from the main checkout's record of the
+        # worktree, never from the checkout's own `.git` file.
         trust = trusted_root.resolve(trusted_root.anchor(main_project), project_dir)
+        head = trust.checkout.head if trust.checkout is not None else None
+        with gate_stamp.pinned_for(trust):
+            dirty = gate_stamp.uncommitted(checkout)
+            if dirty:
+                problems.append(f"{checkout} has uncommitted changes: {', '.join(dirty)}")
+            tip = tip or _branch_tip(repo, branch)
+            if head != tip:
+                problems.append(f"{checkout} is at {head}, not the delivered tip {tip} of {branch!r}")
+            # The squash lands on this checkout's HEAD: unless the tip already holds
+            # it, the delivered tree is one the gate never graded (main moved on).
+            target = git(repo, "rev-parse", "HEAD").stdout.strip()
+            if git(repo, "merge-base", "--is-ancestor", target, tip, check=False).returncode != 0:
+                problems.append(
+                    f"{branch!r} does not contain {target}, the commit it would be delivered "
+                    "onto; rebase it, then gate it again")
+            verdict = gate_stamp.check(project_dir, trust.t)
     except (gate_stamp.StampError, trusted_root.TrustError, RuntimeError) as exc:
         return problems + [str(exc)]
-    verdict = gate_stamp.check(project_dir, trust.t)
     if not verdict.ok:
         problems.append(
             f"{project_dir} has no passing gate stamp ({verdict.reason}); run {call}")

@@ -1,26 +1,34 @@
-"""Map a gated directory onto the main checkout for test-harness artifacts (ticket 0093).
+"""Map a gated directory onto the main checkout for test-harness artifacts (tickets 0093, 0104).
 
 test-harness keeps its state in ``<project>/.test-harness/``. A build gates a
 directory G that may sit in a linked worktree, where any file can be rewritten,
-so the frozen-net gate and the handoff both need to find the main checkout M
-and the project directories whose artifacts apply to G:
+its ``.git`` file included, so the frozen-net gate and the handoff both need to
+find the main checkout M and the project directories whose artifacts apply to G
+without asking G's own git metadata:
 
-- T, G's checkout top level (``git -C G rev-parse --show-toplevel``);
-- M, the parent of the shared git directory (``--git-common-dir``);
-- the candidate projects: G's counterpart under M and each ancestor up to M.
+- the layout comes from a :class:`lib.trusted_root.Trust` (ticket 0098): the one
+  the server publishes for the run, else one resolved from the anchor. M, G's
+  checkout and its recorded ``HEAD`` all come from M's worktree records;
+- the candidate projects are G's counterpart under M and each ancestor up to M.
+
+A directory the trusted repository does not list (a pruned record, an ignored
+path, a decoy ``.git``) raises :class:`LayoutError`.
 
 In a linked worktree, trust comes from git history: the manifest that counts
-is the blob committed at the merge base of G's ``HEAD`` and the base branch
-(``refs/heads/main``, else ``refs/heads/master``, read in M). Every path here
-is ``Path.resolve()``d; every subprocess takes an argument list.
+is the blob committed at the merge base of G's recorded ``HEAD`` and the base
+branch (``refs/heads/main``, else ``refs/heads/master``, read in M). Every path
+here is ``Path.resolve()``d; every subprocess takes an argument list and a timeout.
 """
 
 from __future__ import annotations
 
+import os
 import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+from lib import gate_stamp, trusted_root
 
 #: The frozen-net manifest, relative to a project directory.
 MANIFEST_REL = ".test-harness/frozen-net.txt"
@@ -28,7 +36,10 @@ MANIFEST_REL = ".test-harness/frozen-net.txt"
 #: file where one of its parent directories should be.
 ABSENT = (FileNotFoundError, IsADirectoryError, NotADirectoryError)
 #: Base branches, as full refs: a bare ``main`` would resolve a same-named tag first.
-BASE_REFS = ("refs/heads/main", "refs/heads/master")
+#: Shared with :mod:`lib.trusted_root` so both base lookups agree.
+BASE_REFS = trusted_root.BASE_REFS
+#: Seconds any one git call may take.
+GIT_TIMEOUT = 60
 
 
 class LayoutError(Exception):
@@ -36,9 +47,11 @@ class LayoutError(Exception):
 
     ``top`` is G's checkout top level when git found it before failing."""
 
-    def __init__(self, message: str, top: Path | None = None) -> None:
+    def __init__(self, message: str, top: Path | None = None, main: Path | None = None) -> None:
         super().__init__(message)
         self.top = top
+        #: The trusted main checkout, when the anchor found one.
+        self.main = main
 
 
 @dataclass(frozen=True)
@@ -49,6 +62,8 @@ class Layout:
     #: G's counterpart under M first, then each ancestor up to and including M.
     candidates: tuple[Path, ...]
     in_worktree: bool
+    #: G's ``HEAD`` as M's worktree records hold it; None when unborn or unknown.
+    head: str | None = None
 
     def in_gated(self, project: Path) -> Path:
         """``project`` (a candidate under M) as the same directory in G's checkout."""
@@ -56,7 +71,11 @@ class Layout:
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, check=False)
+    try:
+        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, check=False,
+                              timeout=GIT_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise OSError(f"timed out after {GIT_TIMEOUT}s") from exc
 
 
 def _text(data: bytes | str) -> str:
@@ -76,28 +95,95 @@ def _out(cwd: Path, *args: str) -> str:
     return _text(result.stdout).strip()
 
 
-def resolve(gated: Path | str) -> Layout:
-    """The layout for ``gated``; :class:`LayoutError` when git fails or M is not a checkout."""
+def _git_top(path: Path) -> Path | None:
+    """The nearest directory at or above ``path`` holding a ``.git`` entry: a
+    filesystem fact that bounds the manifest search, never trusted for layout."""
+    for candidate in (path, *path.parents):
+        if os.path.lexists(candidate / ".git"):
+            return candidate
+    return None
+
+
+def resolve(gated: Path | str, trust: trusted_root.Trust | None = None) -> Layout:
+    """The layout for ``gated`` (FR-1, FR-2); :class:`LayoutError` when the
+    trusted repository does not list the checkout holding it.
+
+    ``trust`` is used when it was resolved for ``gated`` itself; otherwise one is
+    resolved from ``trust``'s main checkout, or from the anchor."""
     gated_path = Path(gated).resolve()
-    top = Path(_out(gated_path, "rev-parse", "--show-toplevel")).resolve()
-    common = Path(_out(gated_path, "rev-parse", "--git-common-dir"))
-    if not common.is_absolute():
-        common = gated_path / common
-    main = common.resolve().parent
-    try:
-        main_top = Path(_out(main, "rev-parse", "--show-toplevel")).resolve()
-    except LayoutError as exc:
-        raise LayoutError(f"the shared git directory's parent {main} is not a checkout: {exc}", top) from exc
-    if main_top != main:
-        raise LayoutError(f"the shared git directory's parent {main} is not a checkout top level", top)
-    try:
-        offset = gated_path.relative_to(top)
-    except ValueError as exc:
-        raise LayoutError(f"{gated_path} is not inside its top level {top}", top) from exc
-    counterpart = main / offset
+    top = _git_top(gated_path)
+    known_main = trust.main if trust is not None else None
+    if trust is None or trust.directory != gated_path:
+        try:
+            if known_main is not None:
+                anchor = trusted_root.Anchor(root=known_main, main=known_main,
+                                             common_dir=trust.common_dir if trust else None)
+            else:
+                anchor = trusted_root.anchor()
+            known_main = anchor.main
+            trust = trusted_root.resolve(anchor, gated_path)
+        except trusted_root.TrustError as exc:
+            raise LayoutError(f"the trusted layout for {gated_path} is unavailable: {exc}",
+                              top, known_main) from exc
+    if not trust.trusted or trust.main is None or trust.checkout is None or trust.offset is None:
+        raise LayoutError(
+            f"{gated_path} is not in a checkout the trusted repository lists", top, known_main)
+    nested = gate_stamp.nested_repository(gated_path, trust.checkout.path)
+    if nested is not None:
+        raise LayoutError(
+            f"{gated_path} is inside {nested}, a submodule or nested repository of "
+            f"{trust.checkout.path}", top, known_main)
+    main = trust.main
+    counterpart = trust.t
     candidates = [counterpart, *counterpart.parents]
     candidates = candidates[: candidates.index(main) + 1]
-    return Layout(gated_path, top, main, tuple(candidates), in_worktree=top != main)
+    checkout = trust.checkout
+    return Layout(gated_path, checkout.path, main, tuple(candidates),
+                  in_worktree=checkout.path != main, head=checkout.head)
+
+
+def base_tracks_manifest(main: Path) -> bool:
+    """Whether M's base branch tracks any frozen-net manifest (FR-4). A git
+    failure counts as yes: the caller reports it rather than skipping the gate."""
+    for ref in BASE_REFS:
+        try:
+            probe = _git(main, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        except OSError:
+            return True
+        if probe.returncode == 0:
+            break
+    else:
+        return False
+    try:
+        listing = _git(main, "ls-tree", "-r", "-z", "--name-only", ref)
+    except OSError:
+        return True
+    if listing.returncode != 0:
+        return True
+    return any(is_manifest_path(name) for name in _text(listing.stdout).split("\0"))
+
+
+def is_manifest_path(name: str) -> bool:
+    """Whether repository path ``name`` is a frozen-net manifest, at the top level
+    or in a project below it."""
+    return name == MANIFEST_REL or name.endswith("/" + MANIFEST_REL)
+
+
+def own_base_tracks_manifest(top: Path) -> bool:
+    """Whether the base branch of the repository holding ``top`` tracks a
+    frozen-net manifest (FR-4, when no trusted main is known). That repository
+    is found through ``top``'s own ``.git``, which is not trusted: it is used
+    only to report a TOOL_ERROR, never to pass. Any git failure counts as yes."""
+    try:
+        found = _git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    except OSError:
+        return True
+    if found.returncode != 0:
+        return True
+    common = Path(_text(found.stdout).strip())
+    if common.name != ".git":
+        return True  # a bare or unusual layout: cannot tell, so do not pass
+    return base_tracks_manifest(common.parent)
 
 
 def manifest_near(gated: Path | str, top: Path | None = None) -> bool:
@@ -131,7 +217,7 @@ def _maybe_file(path: Path) -> bool:
 
 
 def base_commit(layout: Layout) -> str:
-    """The merge base of G's ``HEAD`` and the base branch, as a SHA (FR-3)."""
+    """The merge base of G's recorded ``HEAD`` and the base branch, as a SHA (FR-3)."""
     for ref in BASE_REFS:
         probe = _git(layout.main, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
         if probe.returncode == 0:
@@ -139,8 +225,9 @@ def base_commit(layout: Layout) -> str:
             break
     else:
         raise LayoutError("neither refs/heads/main nor refs/heads/master exists in the main checkout")
-    head = _out(layout.gated, "rev-parse", "--verify", "HEAD^{commit}")
-    return _out(layout.main, "merge-base", head, base)
+    if not layout.head:
+        raise LayoutError(f"the worktree holding {layout.gated} has no commit")
+    return _out(layout.main, "merge-base", layout.head, base)
 
 
 def repo_path(layout: Layout, path: Path) -> str:

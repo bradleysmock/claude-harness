@@ -14,6 +14,13 @@ check the stamp instead of running a second gate of their own.
 - The stamp also records a hash of the trusted grading files, so tightening a
   threshold in the main checkout stales every earlier stamp.
 
+- The stamp records the engine version that wrote it (ticket 0104). A stamp
+  without one, or older than :data:`MIN_STAMP_ENGINE`, fails :func:`check`.
+- Callers that hold a trusted checkout record (the server, delivery, the Stop
+  hook) run these functions inside :func:`pinned_for`, so git is pointed at the
+  record's git directory and work tree from the main checkout's records and
+  never through the checkout's own ``.git`` file (ticket 0104).
+
 A stamp is a plain file: anything with a shell could forge one. It records what
 the gate saw; it is not a signature.
 
@@ -22,6 +29,9 @@ loads this standalone.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import functools
 import hashlib
 import json
 import os
@@ -29,12 +39,22 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 #: Seconds any one git call may take.
 GIT_TIMEOUT = 60
+#: Stamps older than this engine version fail :func:`check`. Raise it, in step
+#: with ``.claude-plugin/plugin.json``, only when a gate fix must void earlier
+#: verdicts; the checker's own version plays no part (ticket 0104, FR-8).
+MIN_STAMP_ENGINE = "1.14.0"
+#: The plugin manifest whose ``version`` is the engine version a stamp records.
+PLUGIN_JSON = Path(__file__).resolve().parents[1] / ".claude-plugin" / "plugin.json"
+#: GIT_DIR / GIT_WORK_TREE for the current caller, from a trusted record.
+_PINNED: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "gate_stamp_pinned", default=None)
 #: The trusted files whose contents decide a grade, relative to the trusted directory.
 GRADING_FILES = (".tickets/_standards.md", ".tickets/_thresholds.yaml", ".harness.toml")
 #: Directory names whose contents never count toward the digest.
@@ -65,7 +85,92 @@ class Verdict:
     stamped: str | None
 
 
+@contextlib.contextmanager
+def pinned(git_dir: Path, work_tree: Path) -> Iterator[None]:
+    """Run git in this context against ``git_dir`` and ``work_tree`` only."""
+    token = _PINNED.set({"GIT_DIR": str(git_dir), "GIT_WORK_TREE": str(work_tree)})
+    try:
+        yield
+    finally:
+        _PINNED.reset(token)
+
+
+def record_env(trust: Any) -> dict[str, str] | None:
+    """``GIT_DIR``/``GIT_WORK_TREE`` for ``trust``'s checkout record (a
+    ``trusted_root.Trust``), or None with no checkout (outside M). ``trust`` is
+    typed ``Any`` and read by attribute because this module stays stdlib-only
+    (see the module docstring) and does not import ``lib.trusted_root``.
+
+    The record's git directory is ``<common>/worktrees/<record>``, or the common
+    directory itself for the main checkout. A listed checkout with no record
+    name, or a directory inside a submodule of it, cannot be pinned."""
+    checkout = getattr(trust, "checkout", None)
+    common = getattr(trust, "common_dir", None)
+    if checkout is None or common is None:
+        return None
+    directory = getattr(trust, "directory", None)
+    if directory is not None and nested_repository(Path(directory), Path(checkout.path)):
+        raise StampError(
+            f"{directory} is inside a submodule or nested repository of {checkout.path}; "
+            "its files cannot be digested through the checkout's record")
+    if Path(checkout.path) == getattr(trust, "main", None):
+        git_dir = Path(common)
+    elif checkout.record:
+        git_dir = Path(common) / "worktrees" / checkout.record
+    else:
+        raise StampError(f"{checkout.path} has no worktree record in {common}")
+    return {"GIT_DIR": str(git_dir), "GIT_WORK_TREE": str(checkout.path)}
+
+
+def pinned_for(trust: Any) -> contextlib.AbstractContextManager[None]:
+    """:func:`pinned` to :func:`record_env`'s record; a no-op outside M."""
+    env = record_env(trust)
+    if env is None:
+        return contextlib.nullcontext()
+    return pinned(Path(env["GIT_DIR"]), Path(env["GIT_WORK_TREE"]))
+
+
+def nested_repository(directory: Path, checkout: Path) -> Path | None:
+    """The nearest directory from ``directory`` up to, not including,
+    ``checkout`` that holds a ``.git`` entry: a submodule or nested repository,
+    whose files the checkout's own git does not track (ticket 0104). Stdlib
+    only: the Stop hook loads this module standalone."""
+    directory, checkout = Path(directory).resolve(), Path(checkout).resolve()
+    for candidate in (directory, *directory.parents):
+        if candidate == checkout or checkout not in candidate.parents:
+            return None
+        if os.path.lexists(candidate / ".git"):
+            return candidate
+    return None
+
+
+@functools.cache
+def engine_version() -> tuple[str | None, str]:
+    """The engine version from :data:`PLUGIN_JSON`, or None and why not (FR-7)."""
+    try:
+        version = json.loads(PLUGIN_JSON.read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError, AttributeError) as exc:
+        return None, f"cannot read the engine version from {PLUGIN_JSON}: {exc}"
+    if version_key(version) is None:
+        return None, f"{PLUGIN_JSON} has no valid version (got {version!r})"
+    return str(version), ""
+
+
+def version_key(version: object) -> tuple[int, int, int] | None:
+    """``major.minor.patch`` as integers; None unless exactly three integer parts."""
+    if not isinstance(version, str):
+        return None
+    parts = version.split(".")
+    if len(parts) != 3 or not all(part.isascii() and part.isdigit() for part in parts):
+        return None
+    major, minor, patch = (int(part) for part in parts)
+    return major, minor, patch
+
+
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    extra = _PINNED.get()
+    if extra:
+        env = {**(env if env is not None else os.environ), **extra}
     try:
         return subprocess.run(  # nosec B603 B607: fixed git argv, no shell
             ["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False,
@@ -229,7 +334,11 @@ def record(
         config = config if config is not None else config_hash(Path(trusted_dir))
     except StampError as exc:
         return str(exc)
+    engine, why = engine_version()
+    if engine is None:
+        return why
     body = {
+        "engine": engine,
         "digest": current,
         "config": config,
         "outcome": outcome,
@@ -280,6 +389,16 @@ def check(directory: Path, trusted_dir: Path) -> Verdict:
     stamped = stamp["digest"]
     if stamped != current:
         return Verdict(False, "stale digest", current, stamped)
+    engine = stamp.get("engine")
+    key = version_key(engine)
+    if key is None:
+        return Verdict(False, "stamp has no valid engine version", current, stamped)
+    minimum = version_key(MIN_STAMP_ENGINE)
+    if minimum is None or key < minimum:
+        return Verdict(
+            False, f"stamped by engine {engine}, older than the minimum {MIN_STAMP_ENGINE}; "
+            "re-run the gate (restart the MCP server first if it predates the upgrade)",
+            current, stamped)
     try:
         grading = config_hash(Path(trusted_dir))
     except StampError as exc:

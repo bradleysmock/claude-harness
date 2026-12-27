@@ -518,14 +518,13 @@ def gate_run_on_dir(
     says why no stamp was written (files changed during the run, or a write error).
     """
     path = Path(directory)
-    top = gate_stamp.toplevel(path)
+    top, common = _pinned_layout(path)
     stamp_top = top if language == "auto" else None
     start = _stamp_start(path, stamp_top) if stamp_top is not None else None
     problem: str | None = None
     with contextlib.ExitStack() as stack:
         try:
-            stack.enter_context(
-                _outputs.run_outputs(gate_stamp.common_dir(path) if top is not None else None))
+            stack.enter_context(_outputs.run_outputs(common if top is not None else None))
         except OSError as exc:
             # No run directory: by-products may land in the tree, so nothing is stamped.
             problem = f"no per-run output directory: {exc}"
@@ -542,11 +541,24 @@ def gate_run_on_dir(
     return json.dumps(payload, indent=2 if "\n" in result else None)
 
 
+def _pinned_layout(directory: Path) -> tuple[Path | None, Path | None]:
+    """The checkout top level and common dir, read through the trusted record
+    (ticket 0104); (None, None) when there is none or the record cannot be pinned,
+    so nothing is stamped."""
+    try:
+        trust = trusted_root.resolve(_anchor(), directory)
+        with gate_stamp.pinned_for(trust):
+            return gate_stamp.toplevel(directory), gate_stamp.common_dir(directory)
+    except (gate_stamp.StampError, trusted_root.TrustError):
+        return None, None
+
+
 def _stamp_start(directory: Path, top: Path) -> tuple[str, str] | str:
     """The digest and grading-file hash a run starts from, or why they are unknown."""
     try:
         trust = trusted_root.resolve(_anchor(), directory)
-        return gate_stamp.digest(top), gate_stamp.config_hash(trust.t)
+        with gate_stamp.pinned_for(trust):
+            return gate_stamp.digest(top), gate_stamp.config_hash(trust.t)
     except (gate_stamp.StampError, trusted_root.TrustError) as exc:
         return str(exc)
 
@@ -563,19 +575,20 @@ def _write_stamp(
     before, config = start
     promotion = payload.get("promotion") or {}
     try:
-        after = gate_stamp.digest(top)
-        if after != before:
-            changed = gate_stamp.changed_paths(top, before, after)
-            return "files changed during the run: " + ", ".join(changed)
         trust = trusted_root.resolve(_anchor(), directory)
-        if gate_stamp.config_hash(trust.t) != config:
-            return "the grading files changed during the run"
+        with gate_stamp.pinned_for(trust):
+            after = gate_stamp.digest(top)
+            if after != before:
+                changed = gate_stamp.changed_paths(top, before, after)
+                return "files changed during the run: " + ", ".join(changed)
+            if gate_stamp.config_hash(trust.t) != config:
+                return "the grading files changed during the run"
+            return gate_stamp.record(
+                directory, trust.t, after, str(promotion.get("outcome", "block")),
+                [str(g) for g in promotion.get("blocking_gates", [])], config=config,
+            )
     except (gate_stamp.StampError, trusted_root.TrustError) as exc:
         return str(exc)
-    return gate_stamp.record(
-        directory, trust.t, after, str(promotion.get("outcome", "block")),
-        [str(g) for g in promotion.get("blocking_gates", [])], config=config,
-    )
 
 
 def _gate_run_on_dir(

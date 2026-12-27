@@ -37,9 +37,18 @@ def write_manifest(project: Path, files: list[Path], *, header: str = "# format:
     (project / thp.MANIFEST_REL).write_text(header + "".join(lines), encoding="utf-8")
 
 
+@pytest.fixture(autouse=True)
+def anchor_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Restore ``$CLAUDE_PROJECT_DIR`` after each test: :func:`make_repo` points it
+    at the repository it builds, the way the server is anchored on its project."""
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", os.environ.get("CLAUDE_PROJECT_DIR", os.getcwd()))
+
+
 def make_repo(root: Path, *, branch: str = "main") -> Path:
-    """A repo at ``root`` with project ``app/`` holding one net file; returns the project."""
+    """A repo at ``root`` with project ``app/`` holding one net file; returns the
+    project. The trusted anchor (ticket 0104) moves to the new repository."""
     root.mkdir(parents=True)
+    os.environ["CLAUDE_PROJECT_DIR"] = str(root)
     subprocess.run(["git", "init", "-q", "-b", branch, str(root)], check=True)
     app = root / "app"
     (app / "tests").mkdir(parents=True)

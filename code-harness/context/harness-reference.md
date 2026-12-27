@@ -304,7 +304,7 @@ In directory mode every suite starts with `secrets`, then `frozen-net` (ticket 0
 
 #### Frozen net (test-harness) and the handoff
 
-`frozen-net` checks test-harness's frozen characterization net, `<project>/.test-harness/frozen-net.txt` (absolute path and sha256 per file). It adds **no result** when no manifest applies, so a repo without one sees an unchanged payload. In the main checkout the working manifest is trusted; in a linked worktree only the manifest committed at the merge base of the branch and `refs/heads/main` (else `refs/heads/master`) is (`lib/test_harness_paths.py`). A repo that keeps a stale `main` beside the `master` it uses anchors on the stale `main`, so the gate misattributes a net frozen on `master` until `main` is deleted or updated. Codes: `FROZEN_NET_CHANGED` and `FROZEN_NET_MISSING` (a net file differs or is gone), `FROZEN_NET_MANIFEST_CHANGED` (the branch changed the manifest), `FROZEN_NET_STALE_BASE` (the net was frozen or changed on main after the branch point: commit it on main and rebase), `TOOL_ERROR` (the net could not be checked). Its policy is fixed: required, `pause_for_human`, and any `[policy]` key naming it is a config error; a failure is the policy pause halt, never repaired. Every squash in `lib/ticket.py` also refuses a branch that changes a manifest or a listed net file at the merge base or at the commit it lands on.
+`frozen-net` checks test-harness's frozen characterization net, `<project>/.test-harness/frozen-net.txt` (absolute path and sha256 per file). It adds **no result** when no manifest applies, so a repo without one sees an unchanged payload. In the main checkout the working manifest is trusted; in a linked worktree only the manifest committed at the merge base of the branch and `refs/heads/main` (else `refs/heads/master`) is (`lib/test_harness_paths.py`). A repo that keeps a stale `main` beside the `master` it uses anchors on the stale `main`, so the gate misattributes a net frozen on `master` until `main` is deleted or updated. Codes: `FROZEN_NET_CHANGED` and `FROZEN_NET_MISSING` (a net file differs or is gone), `FROZEN_NET_MANIFEST_CHANGED` (the branch changed the manifest), `FROZEN_NET_STALE_BASE` (the net was frozen or changed on main after the branch point: commit it on main and rebase), `TOOL_ERROR` (the net could not be checked). Its policy is fixed: required, `pause_for_human`, and any `[policy]` key naming it is a config error; a failure is the policy pause halt, never repaired. Every squash in `lib/ticket.py` also refuses a branch that changes a manifest or a listed net file at the merge base or at the commit it lands on. **Trusted layout (ticket 0104).** The gate never asks the graded checkout's own git metadata where it lives: M, the graded checkout and its `HEAD` come from the server's `Trust` for the run (else `trusted_root.resolve` from the anchor), that is, from M's worktree records. A rewritten `.git` file in a listed worktree is ignored: it is graded through M's record. A directory M does not list (a pruned record, an ignored path, another clone), or one inside a submodule or nested repository of a checkout, is a `TOOL_ERROR` whenever a net could apply: M's base branch tracks a manifest, or one is near the directory. The handoff prints an "assessments skipped" notice for such a directory instead of reading its own artifacts. Weland's copies of `gates/frozen_net.py` and `lib/test_harness_paths.py` need the same change on their next drift sync.
 
 The handoff, `python3 "${CLAUDE_PLUGIN_ROOT}/lib/test_harness_link.py" handoff <ticket-dir> <project>`, runs at Checkpoint 1 and before build Step 4 when test-harness is installed. It lists the ticket's touched files no test references, with `/test-harness:assess` and `/test-harness:run-module` suggestions, and what test-harness's `assessment/1` reports say about each. It is advisory, always exits 0 and never blocks.
 
@@ -451,6 +451,21 @@ is stamped. Stamps live under
 `<git common dir>/harness/gate-stamps/`, outside every graded tree, keyed by
 the checkout's top level and the directory's offset. If files changed during
 the run, or the write fails, the payload carries `stamp_write_failed` instead.
+
+- **Engine version (ticket 0104).** Each stamp records `engine`, the
+  `version` in `.claude-plugin/plugin.json`. A stamp without a valid
+  three-part version, or older than `gate_stamp.MIN_STAMP_ENGINE`, fails the
+  check. The minimum is raised, with the version, only when a gate fix must
+  void earlier verdicts; the version of the code doing the check plays no part,
+  so the server, the hook and delivery agree. After such an upgrade, restart
+  the MCP server and re-run the gate. Weland's copy of `gate_stamp.py` needs its
+  own `plugin.json` path on its next drift sync.
+- **Trusted reads (ticket 0104).** The server, the Stop hook and delivery
+  compute the digest, `git status` and the stamp location inside
+  `gate_stamp.pinned_for(trust)`: git runs against the worktree's record
+  (`<common>/worktrees/<record>`) and its recorded path, never through the
+  checkout's `.git` file. Delivery also takes the checkout's `HEAD` from that
+  record.
 
 - **Digest.** The git tree id of the checkout's staged, unstaged and
   untracked-not-ignored files, minus anything under `.tickets/` or `.harness/`

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -211,27 +212,31 @@ def _load_repair_integrity() -> ModuleType | None:
     return module
 
 
-def worktree_diff_against_main(worktree_dir: Path) -> str:
-    """Unified diff of the worktree against main (empty string on any failure)."""
+def worktree_diff_against_main(worktree_dir: Path, env: dict[str, str] | None = None) -> str:
+    """Unified diff of the worktree against main (empty string on any failure).
+
+    ``env`` pins git to the worktree's record in the main checkout (ticket 0104),
+    so a rewritten ``.git`` file cannot hide what the branch added."""
     if shutil.which("git") is None:
         return ""
     try:
         completed = subprocess.run(
-            ["git", "-C", str(worktree_dir), "diff", "main"],
+            ["git", "-C", str(worktree_dir), "diff", "refs/heads/main"],
             capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False,
+            env=None if env is None else {**os.environ, **env},
         )
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return completed.stdout if completed.returncode == 0 else ""
 
 
-def unexplained_suppressions(worktree_dir: Path) -> list[str]:
+def unexplained_suppressions(worktree_dir: Path, env: dict[str, str] | None = None) -> list[str]:
     """Net-new unexplained suppression pragmas in the worktree diff, as a
     one-item report section; [] when there are none or on any failure."""
     repair_integrity = _load_repair_integrity()
     if repair_integrity is None:
         return []
-    diff = worktree_diff_against_main(worktree_dir)
+    diff = worktree_diff_against_main(worktree_dir, env)
     if not diff:
         return []
     bare = [s for s in repair_integrity.added_suppressions(diff) if not s.explained]
@@ -253,7 +258,11 @@ def stamp_section(candidate: TicketContext, main_project: Path) -> str | None:
         trust = trusted_root.resolve(trusted_root.anchor(main_project), candidate.project_dir)
     except trusted_root.TrustError as exc:
         return f"its grading configuration cannot be established: {exc}"
-    verdict = gate_stamp.check(candidate.project_dir, trust.t)
+    try:
+        with gate_stamp.pinned_for(trust):  # never through the checkout's own .git (0104)
+            verdict = gate_stamp.check(candidate.project_dir, trust.t)
+    except gate_stamp.StampError as exc:
+        return f"its gate stamp cannot be read: {exc}"
     if verdict.ok:
         return None
     return "\n".join([
@@ -262,6 +271,16 @@ def stamp_section(candidate: TicketContext, main_project: Path) -> str | None:
         f"  stamped digest: {verdict.stamped or 'none'}",
         f"Run {call} and fix what it reports.",
     ])
+
+
+def _record_env(candidate: TicketContext, main_project: Path) -> dict[str, str] | None:
+    """Git pinned to the candidate's record (ticket 0104); None when it cannot be
+    (the stamp section already blocks such a candidate)."""
+    try:
+        trust = trusted_root.resolve(trusted_root.anchor(main_project), candidate.project_dir)
+        return gate_stamp.record_env(trust)
+    except (trusted_root.TrustError, gate_stamp.StampError):
+        return None
 
 
 def collect(project: Path) -> tuple[list[str], Path | None]:
@@ -276,7 +295,7 @@ def collect(project: Path) -> tuple[list[str], Path | None]:
         stamp = stamp_section(candidate, main_project)
         if stamp:
             parts.append(stamp)
-        suppressions = unexplained_suppressions(candidate.worktree_dir)
+        suppressions = unexplained_suppressions(candidate.worktree_dir, _record_env(candidate, main_project))
         if suppressions:
             parts.append("=== repair-integrity ===\n" + "\n\n".join(suppressions))
         if parts:

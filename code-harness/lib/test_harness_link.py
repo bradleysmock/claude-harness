@@ -259,7 +259,12 @@ def handoff(ticket_dir: Path, project: Path, config: Path) -> str:
     try:
         layout = thp.resolve(project)
         candidates, gated_top, main = list(layout.candidates), layout.gated_top, layout.main
-    except thp.LayoutError:
+    except thp.LayoutError as exc:
+        if exc.top is not None:
+            # Inside git but not a checkout the trusted repository lists
+            # (ticket 0104, FR-5): its own artifacts are not to be trusted.
+            return ("### test-harness handoff (advisory)\n\n"
+                    f"test-harness assessments skipped: {exc}\n")
         # Outside git: the project alone; ancestors may be unrelated (NFR-2).
         candidates, gated_top, main = [project], project, project
     missing = unreferenced(touched, project)

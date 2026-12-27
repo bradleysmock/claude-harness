@@ -126,7 +126,8 @@ def _records(common: Path) -> dict[Path, str]:
             gitdir = (record / "gitdir").read_text(encoding="utf-8").strip()
         except OSError:
             continue
-        names[Path(gitdir).resolve().parent] = record.name
+        # git 2.48+ may write the path relative to the record (worktree.useRelativePaths).
+        names[(record / gitdir).resolve().parent] = record.name
     return names
 
 
@@ -148,7 +149,10 @@ def checkouts(a: Anchor) -> list[Checkout]:
         if "worktree" in fields and "bare" not in fields:
             path = Path(fields["worktree"]).resolve()
             record = "main" if path == a.main else names.get(path, "")
-            found.append(Checkout(path=path, record=record, head=fields.get("HEAD") or None))
+            head = fields.get("HEAD") or None
+            if head is not None and not head.strip("0"):
+                head = None  # an unborn worktree reports the all-zero object id
+            found.append(Checkout(path=path, record=record, head=head))
         fields = {}
     found.sort(key=lambda c: c.path != a.main)
     return found
