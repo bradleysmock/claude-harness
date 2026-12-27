@@ -92,8 +92,16 @@ def commit(repo: Path, subject: str, *extra: str) -> None:
     git(repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", subject, *extra)
 
 
+#: Seconds a fetch may take (shared with `lib.storage.guard`).
+FETCH_TIMEOUT_SECONDS = 20
+#: Seconds a ledger push may take before the transaction gives up.
+PUSH_TIMEOUT_SECONDS = 60
+
+
 def has_remote(repo: Path) -> bool:
-    return bool(git(repo, "remote", check=False).stdout.strip())
+    """Whether ``origin`` exists. Every fetch and push here targets ``origin``,
+    so a repository with only another remote is local (ticket 0103)."""
+    return git(repo, "remote", "get-url", "origin", check=False).returncode == 0
 
 
 # ── the single push function ───────────────────────────────────────────────
@@ -108,11 +116,13 @@ def _consult_backend(repo: Path, args: tuple[str, ...]) -> None:
     storage.guard_push(repo, args)
 
 
-def push(repo: Path, *args: str, guard: PushGuard | None = None) -> subprocess.CompletedProcess[str]:
+def push(
+    repo: Path, *args: str, guard: PushGuard | None = None, timeout: float | None = None,
+) -> subprocess.CompletedProcess[str]:
     """Push with `args`, after the backend has had its say. Never raises on a
     rejected push; the caller reads the return code."""
     (guard or _consult_backend)(repo, args)
-    return git(repo, "push", *args, check=False)
+    return git(repo, "push", *args, check=False, timeout=timeout)
 
 
 def push_current_branch(repo: Path) -> bool:
@@ -228,8 +238,8 @@ def create_orphan_ledger(repo: Path, remote: bool, ledger: LedgerRef = SHARED_LE
     ).stdout.strip()
     if remote:
         # A rejected push is fine: the fetch below adopts the winner.
-        push(repo, "origin", f"{sha}:refs/heads/{ledger.branch}")
-        git(repo, "fetch", "origin", ledger.refspec, check=False)
+        push(repo, "origin", f"{sha}:refs/heads/{ledger.branch}", timeout=PUSH_TIMEOUT_SECONDS)
+        git(repo, "fetch", "origin", ledger.refspec, check=False, timeout=FETCH_TIMEOUT_SECONDS)
     else:
         # Empty old value: only if the ref still does not exist.
         git(repo, "update-ref", ledger.local_ref, sha, "", check=False)
@@ -238,10 +248,14 @@ def create_orphan_ledger(repo: Path, remote: bool, ledger: LedgerRef = SHARED_LE
 def ensure_ledger(repo: Path, *, push: bool = True, ledger: LedgerRef = SHARED_LEDGER) -> None:
     """Guarantee the ledger branch exists. Idempotent."""
     remote = push and uses_remote(repo, ledger)
-    if remote:
-        git(repo, "fetch", "origin", ledger.refspec, check=False)
-    if ledger_ref_name(repo, remote, ledger) is None:
-        create_orphan_ledger(repo, remote, ledger)
+    try:
+        if remote:
+            git(repo, "fetch", "origin", ledger.refspec, check=False, timeout=FETCH_TIMEOUT_SECONDS)
+        if ledger_ref_name(repo, remote, ledger) is None:
+            create_orphan_ledger(repo, remote, ledger)
+    except subprocess.TimeoutExpired as exc:
+        # git() runs ["git", "-C", repo, <subcommand>, ...]: index 3 names the step.
+        raise RuntimeError(f"ensure_ledger: git {exc.cmd[3]} timed out after {exc.timeout}s") from exc
 
 
 def blob_bytes(repo: Path, spec: str) -> bytes:
@@ -300,6 +314,24 @@ def ledger_txn(
     ledger: LedgerRef = SHARED_LEDGER,
     guard: PushGuard | None = None,
 ):
+    """:func:`_ledger_txn`, with a network timeout reported as a RuntimeError."""
+    try:
+        return _ledger_txn(repo, mutate, push_remote=push_remote, max_retries=max_retries,
+                           ledger=ledger, guard=guard)
+    except subprocess.TimeoutExpired as exc:
+        # git() runs ["git", "-C", repo, <subcommand>, ...]: index 3 names the step.
+        raise RuntimeError(f"ledger_txn: git {exc.cmd[3]} timed out after {exc.timeout}s") from exc
+
+
+def _ledger_txn(
+    repo: Path,
+    mutate,
+    *,
+    push_remote: bool = True,
+    max_retries: int = 5,
+    ledger: LedgerRef = SHARED_LEDGER,
+    guard: PushGuard | None = None,
+):
     """Run `mutate(records) -> (file_updates, result, subject)` against the ledger
     tree and publish it, via plumbing. Empty `file_updates` is a no-op. `mutate`
     is re-invoked on every retry against the newer ledger."""
@@ -307,11 +339,11 @@ def ledger_txn(
     delay = 0.02
     for _attempt in range(max_retries + 1):
         if remote:
-            git(repo, "fetch", "origin", ledger.refspec, check=False)
+            git(repo, "fetch", "origin", ledger.refspec, check=False, timeout=FETCH_TIMEOUT_SECONDS)
         if ledger_ref_name(repo, remote, ledger) is None:
             create_orphan_ledger(repo, remote, ledger)
             if remote:
-                git(repo, "fetch", "origin", ledger.refspec, check=False)
+                git(repo, "fetch", "origin", ledger.refspec, check=False, timeout=FETCH_TIMEOUT_SECONDS)
         base_ref = ledger_ref_name(repo, remote, ledger)
         if base_ref is None:
             raise RuntimeError("ledger_txn: harness-tickets ref unavailable")
@@ -327,9 +359,10 @@ def ledger_txn(
             if swapped.returncode == 0:
                 return result
         elif push(
-            repo, "origin", f"{new_sha}:refs/heads/{ledger.branch}", guard=guard
+            repo, "origin", f"{new_sha}:refs/heads/{ledger.branch}", guard=guard,
+            timeout=PUSH_TIMEOUT_SECONDS,
         ).returncode == 0:
-            git(repo, "fetch", "origin", ledger.refspec, check=False)
+            git(repo, "fetch", "origin", ledger.refspec, check=False, timeout=FETCH_TIMEOUT_SECONDS)
             return result
         # Rejected: a concurrent writer advanced origin first.
         time.sleep(delay)

@@ -188,6 +188,24 @@ class LocalStorage(CommittedStorage):
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "status.md").write_text(stub, encoding="utf-8")
 
+    def discard_claim(self, project: Path, slug: str) -> None:
+        """Undo a failed claim's state (ticket 0103): file the cached stub under
+        `abandoned/`, marked abandoned, so nothing reads it as in progress."""
+        root = self._writable_root(project)
+        source = root / check_ident(slug)
+        if not source.is_dir():
+            return
+        target = root / "abandoned" / slug
+        if target.exists():
+            shutil.rmtree(source)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source.rename(target)
+        status = target / "status.md"
+        text = _read_file(status)
+        if text is not None:
+            status.write_text(layout.stamp_status(text, "abandoned"), encoding="utf-8")
+
     def _require_dir(self, project: Path, ident: str) -> Path:
         self._writable_root(project)
         return super()._require_dir(project, ident)

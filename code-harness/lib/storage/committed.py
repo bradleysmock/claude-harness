@@ -396,6 +396,11 @@ class CommittedStorage:
         if push and gitio.has_remote(project):
             gitio.push_current_branch(worktree)
 
+    def discard_claim(self, project: Path, slug: str) -> None:
+        """Undo a failed claim's state (ticket 0103): the stub lives on the
+        branch, which the caller removes, so there is nothing else to undo."""
+        check_ident(slug)
+
     def sync(self, project: Path, ident: str) -> tuple[str, ...] | None:
         """The working copy is the committed copy: nothing to refresh."""
         check_ident(ident)

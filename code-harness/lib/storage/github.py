@@ -305,6 +305,22 @@ class GitHubStorage(LocalStorage):
         record = self._record(project, slug)
         if record["issue"] is not None:
             return record
+        number = self._find_issue(slug, record, client)
+        if number is None:
+            marker = codec.Marker(client.repo, slug, "-", 1, 1, record["epoch"], "-", record["key"])
+            title = _fields(record).get("title", slug)
+            number = client.create_issue(f"{slug[:4]}: {title}", codec.body(marker, trust.PLACEHOLDER))
+
+        def bind(current: dict) -> None:
+            if current["issue"] not in (None, number):
+                raise StorageError(f"{slug} was bound to another issue meanwhile")
+            current["issue"] = number
+
+        return self._change_record(project, slug, bind)
+
+    def _find_issue(self, slug: str, record: dict, client: Gh) -> int | None:
+        """The issue a lost create left for ``record``: one a writer opened that
+        carries its marker; None when there is none."""
         epoch = record["epoch"]
         matches = []
         for head in client.issues():
@@ -321,19 +337,7 @@ class GitHubStorage(LocalStorage):
                 f"multiple issues carry the marker of {slug}: {sorted(matches)}; "
                 "keep only one"
             )
-        if matches:
-            number = matches[0]
-        else:
-            marker = codec.Marker(client.repo, slug, "-", 1, 1, epoch, "-", record["key"])
-            title = _fields(record).get("title", slug)
-            number = client.create_issue(f"{slug[:4]}: {title}", codec.body(marker, trust.PLACEHOLDER))
-
-        def bind(current: dict) -> None:
-            if current["issue"] not in (None, number):
-                raise StorageError(f"{slug} was bound to another issue meanwhile")
-            current["issue"] = number
-
-        return self._change_record(project, slug, bind)
+        return matches[0] if matches else None
 
     def _remote(self, project: Path, slug: str) -> tuple[dict, dict[str, str], list[str]]:
         """(record, document texts, problems) from a strict fetch."""
@@ -896,6 +900,30 @@ class GitHubStorage(LocalStorage):
         self._ensure_record(project, slug, stub)
         self._mirror(project)
         self._ensure_issue(project, slug, self.client(project))
+
+    def discard_claim(self, project: Path, slug: str) -> None:
+        """Undo a failed claim's state (ticket 0103): mark its control record
+        abandoned and file the cache under `abandoned/`; close its issue
+        `not_planned`: the bound one, or one a lost create left (never create
+        one to close it)."""
+        check_ident(slug)
+        record = records.read(project, slug)
+        if record is None or record.get("epoch") != self.epoch(project):
+            LocalStorage.discard_claim(self, project, slug)
+            return
+
+        def abandon(current: dict) -> None:
+            text = current["files"].get("status.md", "")
+            current["files"]["status.md"] = layout.stamp_status(text, "abandoned")
+            current["closed"] = "abandoned"
+
+        changed = self._change_record(project, slug, abandon)
+        client = self.client(project)
+        number = changed.get("issue")
+        if number is None:
+            number = self._find_issue(slug, changed, client)
+        if number is not None:
+            client.update_issue(number, state="closed", state_reason="not_planned")
 
     def close_stage(self, project: Path, slug: str, outcome: str) -> None:
         """Nothing goes into the delivery commit. A cancelled ticket's last

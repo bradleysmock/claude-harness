@@ -1003,8 +1003,7 @@ def _this_clone(
     if current == to:
         raise MigrationError(f"this clone is already in `{to}` mode")
     report = Report()
-    lock_root = layout.tickets_root(main)
-    ticket._acquire_ticket_lock(lock_root)
+    locks = ticket._acquire_claim_locks(main)
     try:
         local = LocalStorage()
         local_file = main / settings.LOCAL_SETTINGS_FILE
@@ -1061,7 +1060,7 @@ def _this_clone(
         report.applied = True
         return report
     finally:
-        ticket._release_ticket_lock(lock_root)
+        ticket._release_claim_locks(locks)
 
 
 # ── recovery ──────────────────────────────────────────────────────────────

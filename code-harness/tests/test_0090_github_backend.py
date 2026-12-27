@@ -443,19 +443,33 @@ def test_a_stale_epoch_clone_cannot_write(tmp_path: Path, project: Path, hub: Fa
     assert not [c for c in hub.read()["calls"][before:] if c["method"] != "GET" and c["path"] != "graphql"]
 
 
+def cut_short(project: Path) -> None:
+    """A claim whose issue create fails and whose process dies before the undo
+    (ticket 0103 undoes a claim that fails while it runs): the record stays,
+    unbound, for a later publish to bind."""
+    undo = ticket._undo_claim
+    ticket._undo_claim = lambda *a, **k: ([], None)
+    try:
+        with pytest.raises(ticket.ClaimFailed):
+            ticket.claim(project, "widget", "Widget", push=True)
+    finally:
+        ticket._undo_claim = undo
+
+
 def test_a_gh_failure_fails_the_operation_and_keeps_the_mode(project: Path, hub: FakeHub) -> None:
     hub.fault("POST issues", "fail")
-    with pytest.raises(StorageError):
+    with pytest.raises(ticket.ClaimFailed):
         ticket.claim(project, "widget", "Widget", push=True)
     assert backend(project).name == "github"
     assert mode.resolve(project) == "github"
 
 
 @pytest.mark.parametrize("kind", ["fail", "lose"])
-def test_a_retried_create_makes_one_issue(project: Path, hub: FakeHub, kind: str) -> None:
+def test_a_retried_create_makes_one_issue(
+    project: Path, hub: FakeHub, kind: str
+) -> None:
     hub.fault("POST issues", kind)
-    with pytest.raises(StorageError):
-        ticket.claim(project, "widget", "Widget", push=True)
+    cut_short(project)
     store = backend(project)
     store.publish(project, "0001-widget", "")
     store.publish(project, "0001-widget", "")
@@ -466,8 +480,7 @@ def test_a_spoofed_marker_is_not_adopted_and_two_real_ones_block(
     project: Path, hub: FakeHub
 ) -> None:
     hub.fault("POST issues", "lose")
-    with pytest.raises(StorageError):
-        ticket.claim(project, "widget", "Widget", push=True)
+    cut_short(project)
     real = hub.issue()
 
     def add(number: int, author: str):
@@ -586,12 +599,13 @@ def test_adopt_clears_a_lost_publish_and_its_stray_comments(
     assert store.preflight(project, slug, "build") == []
 
 
-def test_an_unlisted_issue_that_lags_search_is_never_read(project: Path, hub: FakeHub) -> None:
+def test_an_unlisted_issue_that_lags_search_is_never_read(
+    project: Path, hub: FakeHub
+) -> None:
     """A known limit: a lost create that search does not show yet is made again.
     Only the bound issue is ever read."""
     hub.fault("POST issues", "lose")
-    with pytest.raises(StorageError):
-        ticket.claim(project, "widget", "Widget", push=True)
+    cut_short(project)
     hub.edit(lambda s: s.__setitem__("hidden_from_search", [1]))
     store = backend(project)
     store.publish(project, "0001-widget", "")
@@ -673,8 +687,7 @@ def test_a_lost_create_is_not_matched_to_another_projects_issue(
     first, second = make_github(tmp_path / "first"), make_github(tmp_path / "second")
     claim_and_publish(first)
     hub.fault("POST issues", "fail")  # theirs was never created
-    with pytest.raises(StorageError):
-        ticket.claim(second, "widget", "Widget", push=True)
+    cut_short(second)
     backend(second).publish(second, "0001-widget", "")
     from lib.storage import records
 

@@ -11,11 +11,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
+from typing import NoReturn
 
 # `bin/` and the command documents run this file as a script, where sys.path[0]
 # is `lib/` rather than the plugin root that `lib.worktrees` is imported from.
@@ -49,7 +53,9 @@ LEDGER_FILE = gitio.LEDGER_FILE
 # the ledger's push-first-wins race remains the cross-machine arbiter. Path
 # and `pid:epoch` content format are unchanged from the prior hand-run Bash
 # protocol — only the acquire/steal/heartbeat/release logic moved into Python.
-_LOCK_STALE_SECONDS = 60
+#: Older than any claim transaction can take (fetch + push + fetch, with
+#: gitio's timeouts), so a live claim's lock is never stolen as stale.
+_LOCK_STALE_SECONDS = 180
 _LOCK_LIVE_RETRIES = 5
 _LOCK_SLEEP_SECONDS = 2
 _LOCK_MAX_ITERATIONS = 25
@@ -73,8 +79,24 @@ def _ticket_number(dir_name: str) -> int | None:
 
 
 def next_number(repo: Path) -> int:
-    """Next ticket number = max(claim.number in ledger) + 1; 1 with no ledger."""
-    return _next_number(ledger_read(repo))
+    """The next free number: one more than any ledger claim, ticket branch or
+    ticket directory holds (ticket 0103, FR-2). Does not fetch."""
+    return _next_number(ledger_read(repo), _held_numbers(repo))
+
+
+def fetch_holders(repo: Path) -> bool:
+    """Refresh the ledger and origin's `ticket/*` branches; True without origin
+    or on success, False when a fetch failed (ticket 0103, FR-3)."""
+    if not gitio.has_remote(repo):
+        return True
+    ok = _backend(repo).ledger_fetch(repo)
+    try:
+        fetched = git(repo, "fetch", "-q", "origin",
+                      "+refs/heads/ticket/*:refs/remotes/origin/ticket/*",
+                      check=False, timeout=gitio.FETCH_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return False
+    return ok and fetched.returncode == 0
 
 
 def format_number(n: int) -> str:
@@ -102,13 +124,52 @@ def set_status(repo: Path, ident: str, new_status: str, *, push: bool = False) -
     return _backend(repo).set_status(repo, ident, new_status, push=push)
 
 
-def _next_number(records: list[dict]) -> int:
+def _next_number(records: list[dict], held: Iterable[int] = ()) -> int:
+    """One more than the largest ledger claim or other holder (ticket 0103, FR-2)."""
     claims = [
         r["number"]
         for r in records
         if r.get("event") == "claim" and isinstance(r.get("number"), int)
     ]
-    return (max(claims) + 1) if claims else 1
+    numbers = [*claims, *held]
+    return (max(numbers) + 1) if numbers else 1
+
+
+_HELD = re.compile(r"([0-9]{4})-")
+#: Where ticket directories live under a tickets root, besides the root itself.
+_HOLDER_BASES = (
+    (), (layout.COMPLETED,), ("cancelled",), ("abandoned",),
+    (layout.LOCAL,), (layout.GITHUB,),
+    *((backend, folder) for backend in (layout.LOCAL, layout.GITHUB)
+      for folder in (layout.COMPLETED, "cancelled", "abandoned")),
+)
+
+
+def _held_number(name: str) -> int | None:
+    """The number a branch or directory name holds: a leading `NNNN-` only."""
+    match = _HELD.match(name)
+    return int(match.group(1)) if match else None
+
+
+def _held_numbers(repo: Path) -> set[int]:
+    """Numbers held outside the ledger: `ticket/NNNN-*` branches (local and
+    origin's) and `NNNN-*` ticket directories under the main checkout."""
+    held: set[int] = set()
+    refs = git(repo, "for-each-ref", "--format=%(refname)", "refs/heads/ticket/",
+               "refs/remotes/origin/ticket/").stdout.split()  # a failure raises: never guess
+    for ref in refs:
+        number = _held_number(ref.rsplit("/ticket/", 1)[-1])
+        if number is not None:
+            held.add(number)
+    root = layout.tickets_root(storage.guard.main_dir(repo))
+    for base in _HOLDER_BASES:
+        directory = root.joinpath(*base)
+        try:
+            names = [entry.name for entry in directory.iterdir() if entry.is_dir()]
+        except OSError:
+            continue
+        held.update(n for n in map(_held_number, names) if n is not None)
+    return held
 
 
 # ── ledger (the backend owns where it lives) ───────────────────────────────
@@ -177,7 +238,24 @@ def _create_branch_and_worktree(
 
 
 def _lock_path(tickets_root: Path) -> Path:
+    """The legacy per-checkout lock, `<tickets root>/.ticket.lock`."""
     return tickets_root / ".ticket.lock"
+
+
+def _shared_lock_path(repo: Path) -> Path | None:
+    """The repository-wide lock in the git common directory (ticket 0103, FR-4);
+    None outside git."""
+    common = gate_stamp.common_dir(repo)
+    return None if common is None else common / "harness" / "ticket.lock"
+
+
+def _claim_locks(repo: Path) -> list[Path]:
+    """The locks a claim holds, in acquisition order: the shared lock, then the
+    legacy one. Holding both keeps a session still running older code, which
+    takes only the legacy lock, excluded during the transition."""
+    legacy = _lock_path(layout.tickets_root(repo))
+    shared = _shared_lock_path(repo)
+    return [legacy] if shared is None else [shared, legacy]
 
 
 def _parse_lock_content(text: str) -> tuple[int, int] | None:
@@ -241,14 +319,14 @@ def _lock_capture(lock: Path, expected: str) -> bool:
     return False
 
 
-def _reap_stale_lock_temps(tickets_root: Path, lock: Path) -> None:
-    """Self-heal orphaned `.ticket.lock.stale-<pid>` temps (left by a process
-    killed mid-steal). A temp whose FILENAME-suffix pid is still alive is
+def _reap_stale_lock_temps(lock: Path) -> None:
+    """Self-heal orphaned `<lock>.stale-<pid>` temps beside *lock* (left by a
+    process killed mid-steal). A temp whose FILENAME-suffix pid is still alive is
     owned by a running steal-in-progress and is left untouched. Otherwise: if
     its content's pid is alive, restore the content to *lock* non-clobberingly
     (skipped if a live lock already occupies the path); either way, the temp
     itself is removed."""
-    for temp in tickets_root.glob(".ticket.lock.stale-*"):
+    for temp in lock.parent.glob(f"{lock.name}.stale-*"):
         suffix = temp.name.rsplit("-", 1)[-1]
         try:
             filename_pid = int(suffix)
@@ -275,18 +353,17 @@ def _lock_timeout_error(lock: Path, raw_content: str) -> RuntimeError:
     return RuntimeError(f"timed out acquiring {lock} — held by {holder}")
 
 
-def _acquire_ticket_lock(tickets_root: Path) -> None:
-    """Atomically acquire `.tickets/.ticket.lock` (`O_CREAT|O_EXCL`), stealing
+def _acquire_ticket_lock(lock: Path) -> None:
+    """Atomically acquire *lock* (`O_CREAT|O_EXCL`), stealing
     a stale lock via the rename-verify primitive and retrying a live one up to
     `_LOCK_LIVE_RETRIES` times. A whole-loop ceiling of `_LOCK_MAX_ITERATIONS`
     bounds every path (steal attempts and live-retry sleeps combined) so an
     adversarial re-steal loop cannot spin forever."""
-    tickets_root.mkdir(parents=True, exist_ok=True)
-    lock = _lock_path(tickets_root)
+    lock.parent.mkdir(parents=True, exist_ok=True)
     live_retries = 0
     last_observed = ""
     for _iteration in range(_LOCK_MAX_ITERATIONS):
-        _reap_stale_lock_temps(tickets_root, lock)
+        _reap_stale_lock_temps(lock)
         try:
             fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
@@ -311,13 +388,12 @@ def _acquire_ticket_lock(tickets_root: Path) -> None:
     raise _lock_timeout_error(lock, last_observed)
 
 
-def _release_ticket_lock(tickets_root: Path) -> None:
+def _release_ticket_lock(lock: Path) -> None:
     """Never raises — called from `finally`, so it can never mask a primary
     exception. A missing lock or a read error is a no-op (leaves the lock in
     place); ownership is checked via the same rename-verify primitive as
     steal, so a foreign lock (one this process no longer owns) is left
     untouched."""
-    lock = _lock_path(tickets_root)
     try:
         current = lock.read_text(encoding="utf-8")
     except OSError:
@@ -327,13 +403,12 @@ def _release_ticket_lock(tickets_root: Path) -> None:
         _lock_capture(lock, current)
 
 
-def _heartbeat_ticket_lock(tickets_root: Path) -> bool:
+def _heartbeat_ticket_lock(lock: Path) -> bool:
     """Refresh the lock's epoch if this process still owns it; called once per
     `_tickets_txn` retry/renumber iteration from `claim()`'s `build()`
     closure. Returns False (and warns to stderr) the moment ownership is lost
     — a missing lock or a foreign pid — so the caller stops heartbeating and
-    the final release is skipped, never overwriting a successor's lock."""
-    lock = _lock_path(tickets_root)
+    the final release still runs but leaves alone a lock another pid now holds."""
     try:
         current = lock.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -358,43 +433,66 @@ class _LockOwnershipLost(RuntimeError):
     a claim event anyway would let a second, now-concurrent claimant silently
     lose its update — exactly the double-claim bug this lock exists to
     prevent. Aborting before any ledger write is cheap and self-contained;
-    `claim()`'s `finally` already skips `_release_ticket_lock` on this path,
-    so the successor's lock is never touched."""
+    `claim()`'s `finally` still releases, and `_release_ticket_lock` leaves
+    alone any lock another pid now holds, so the successor's lock is never touched."""
 
 
-def claim(repo: Path, slug: str, title: str, *, push: bool = False, max_retries: int = 5) -> str:
+class ClaimFailed(RuntimeError):
+    """A claim won its number but could not finish; the number was abandoned
+    (ticket 0103, FR-5)."""
+
+
+def claim(
+    repo: Path, slug: str, title: str, *, push_ledger: bool = True, push_branch: bool = False,
+    push: bool | None = None, max_retries: int = 5,
+) -> str:
     """Claim the next ticket number on `.harness-tickets` and open its branch.
 
     The number-allocation arbiter is the `claim` line in the ledger (not a `main`
     commit): append `claim`, commit + push `.harness-tickets` first-wins; on a
     rejected push, renumber against the newer ledger and retry (§1a). Only AFTER
     the winning push do we create the branch/worktree and write the `claimed`
-    stub ON THE BRANCH. **No `main` commit.**
+    stub. **No `main` commit.**
 
-    Raises `_LockOwnershipLost` if a heartbeat during a retry/renumber iteration
-    detects that a successor has stolen `.tickets/.ticket.lock` — this aborts
-    before any ledger write, fail-closed against a lost double-claim guard."""
+    Ticket 0103: the ledger is pushed by default and the ticket branch is not
+    (`push=` sets both, for older callers). The number also skips any held by a
+    `ticket/NNNN-*` branch or a ticket directory. The claim holds the
+    repository-wide lock (plus the legacy per-checkout one). If anything after
+    the ledger append fails, the claim is undone, its number is recorded as
+    abandoned, and :class:`ClaimFailed` is raised.
+
+    Raises `_LockOwnershipLost` if a heartbeat detects that a successor has
+    stolen a lock — this aborts before any ledger write."""
+    if push is not None:
+        push_ledger = push_branch = push
     check_ident(f"0000-{slug}")  # the slug becomes a path and a branch name
     if "\n" in title or "\r" in title:
         raise InvalidIdentifier("a ticket title must be one line")
     who = owner(repo)
     worktrees.relative_root(repo)  # a bad worktree setting fails before any ledger write
-    ensure_tickets_branch(repo, push=push)
+    ensure_tickets_branch(repo, push=push_ledger)
+    if push_ledger:
+        fetch_holders(repo)  # best effort: the ledger transaction fetches it again
 
-    tickets_root = layout.tickets_root(repo)
-    _acquire_ticket_lock(tickets_root)
-    lock_owned = True
+    locks = _acquire_claim_locks(repo)
+    owned = True
+
+    def heartbeat() -> None:
+        nonlocal owned
+        if owned and not all(_heartbeat_ticket_lock(lock) for lock in locks):
+            owned = False
+        if not owned:
+            raise _LockOwnershipLost(
+                f"claim() aborted: lock ownership of {', '.join(map(str, locks))} "
+                "was lost mid-claim (a successor now holds it)"
+            )
+
+    held = _held_numbers(repo)
+    attempted: dict = {}
 
     def build(records: list[dict]) -> tuple[list[dict], str]:
-        nonlocal lock_owned
-        if lock_owned:
-            lock_owned = _heartbeat_ticket_lock(tickets_root)
-            if not lock_owned:
-                raise _LockOwnershipLost(
-                    f"claim() aborted: lock ownership of {_lock_path(tickets_root)} "
-                    "was lost mid-claim (a successor now holds it)"
-                )
-        number = _next_number(records)
+        heartbeat()
+        number = _next_number(records, held)
         full = f"{format_number(number)}-{slug}"
         event = {
             "event": "claim",
@@ -405,16 +503,162 @@ def claim(repo: Path, slug: str, title: str, *, push: bool = False, max_retries:
             "branch": f"ticket/{full}",
             "ts": gitio.now(),
         }
+        attempted.clear()
+        attempted.update(event)
         return [event], full
 
     try:
-        full_slug = ledger_append(repo, build, push=push, max_retries=max_retries)
-        # Create-after-push: only the winning number reaches here.
-        _create_branch_and_worktree(repo, full_slug, slug, title, who, push=push)
+        failure: BaseException | None = None
+        try:
+            full_slug = ledger_append(repo, build, push=push_ledger, max_retries=max_retries)
+        except BaseException as exc:
+            # A push that timed out after origin took it, or an interrupt in the
+            # fetch after it, still won the number: undo it like any other failure.
+            won = _recorded_claim(repo, attempted)
+            if won is None:
+                raise
+            if won is _UNKNOWN:
+                number = format_number(attempted["number"])
+                raise ClaimFailed(
+                    f"claim of {number}-{slug} failed and the ledger could not be re-read to "
+                    f"tell whether origin recorded it: {exc}. Check the ledger; if it shows "
+                    f"the claim, run `ticket.py abandon {number}`"
+                ) from exc
+            full_slug, failure = str(won), exc
+        if failure is None:
+            try:
+                heartbeat()
+                # Create-after-push: only the winning number reaches here.
+                _create_branch_and_worktree(repo, full_slug, slug, title, who, push=push_branch)
+            except BaseException as exc:
+                failure = exc
+        if failure is not None:
+            _fail_claim(repo, full_slug, slug, failure, push_ledger=push_ledger,
+                        push_branch=push_branch)
         return full_slug
     finally:
-        if lock_owned:
-            _release_ticket_lock(tickets_root)
+        _release_claim_locks(locks)  # each release checks the lock is still ours
+
+
+#: `_recorded_claim`'s answer when the ledger could not be fetched or read, so
+#: it may hold the claim: `claim()` must not guess, and tells the user to check.
+_UNKNOWN = object()
+
+
+def _recorded_claim(repo: Path, attempted: dict) -> object:
+    """The full slug of ``attempted`` if the ledger holds it, after a fresh
+    fetch; None when it does not, or before any attempt; ``_UNKNOWN`` when the
+    ledger cannot be fetched or read, so it may hold the claim."""
+    if not attempted:
+        return None
+    try:
+        fetched = _backend(repo).ledger_fetch(repo)
+        records = ledger_read(repo)
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        return _UNKNOWN
+    if fetched is False:
+        return _UNKNOWN
+    keys = ("event", "number", "slug", "owner", "ts")
+    if any(all(r.get(k) == attempted[k] for k in keys) for r in records):
+        return f"{format_number(attempted['number'])}-{attempted['slug']}"
+    return None
+
+
+def _fail_claim(
+    repo: Path, full_slug: str, slug: str, failure: BaseException, *, push_ledger: bool,
+    push_branch: bool,
+) -> NoReturn:
+    """Undo the claim, then raise: an interrupt unchanged, anything else as ClaimFailed."""
+    problems, interrupt = _undo_claim(repo, full_slug, slug, failure, push_ledger=push_ledger,
+                                      push_branch=push_branch)
+    number = full_slug[:4]
+    hint = (f" (if the ledger does not show it, run `ticket.py abandon {number}`)"
+            if problems or interrupt is not None else "")
+    if not isinstance(failure, Exception) or interrupt is not None:
+        print(f"claim: {full_slug} was interrupted after its number was recorded; "
+              f"number {number} is abandoned{hint}", file=sys.stderr)
+        raise interrupt if interrupt is not None else failure
+    detail = f"; the undo also failed: {'; '.join(problems)}" if problems else ""
+    raise ClaimFailed(
+        f"claim of {full_slug} failed after its number was recorded: {failure}{detail}. "
+        f"Number {number} is abandoned{hint}"
+    ) from failure
+
+
+def _acquire_claim_locks(repo: Path) -> list[Path]:
+    """Take every lock in :func:`_claim_locks` in order; on failure release the
+    ones already taken. Returns the held locks."""
+    locks: list[Path] = []
+    try:
+        for lock in _claim_locks(repo):
+            _acquire_ticket_lock(lock)
+            locks.append(lock)
+    except BaseException:
+        _release_claim_locks(locks)
+        raise
+    return locks
+
+
+def _release_claim_locks(locks: list[Path]) -> None:
+    """Release ``locks`` in reverse acquisition order."""
+    for lock in reversed(locks):
+        _release_ticket_lock(lock)
+
+
+def _undo_claim(
+    repo: Path, full_slug: str, slug: str, exc: BaseException, *, push_ledger: bool,
+    push_branch: bool,
+) -> tuple[list[str], BaseException | None]:
+    """Best-effort undo of a claim whose number was recorded but whose branch,
+    worktree, cache or issue could not all be made (FR-5).
+
+    The ledger's `abandoned` event goes first: it is the durable record, and
+    idempotent. Every step runs even if one is interrupted; the first interrupt
+    is returned for the caller to re-raise. Returns (failed steps, interrupt)."""
+    problems: list[str] = []
+    interrupt: BaseException | None = None
+    branch = f"ticket/{full_slug}"
+    reason = f"claim failed: {_one_line(str(exc) or type(exc).__name__)}"
+
+    def abandon() -> None:
+        _append_lifecycle(repo, "abandoned", int(full_slug[:4]),
+                          {"slug": slug, "reason": reason}, push=push_ledger)
+
+    steps = (
+        (f"recording number {full_slug[:4]} as abandoned", abandon),
+        ("discarding the ticket's state", lambda: _backend(repo).discard_claim(repo, full_slug)),
+        (f"removing {branch}", lambda: problems.extend(
+            _remove_claim_branch(repo, branch, push=push_branch))),
+    )
+    for what, step in steps:
+        try:
+            step()
+        except Exception as err:  # noqa: BLE001 - best effort: each failure is reported
+            problems.append(f"{what}: {err}")
+        except BaseException as err:  # noqa: BLE001 - kept and re-raised by the caller after the rest
+            problems.append(f"{what}: interrupted")
+            interrupt = interrupt or err
+    return problems, interrupt
+
+
+def _remove_claim_branch(repo: Path, branch: str, *, push: bool) -> list[str]:
+    """Remove the claim's worktree and branch (and origin's when it was
+    pushed); what is still there afterwards."""
+    left: list[str] = []
+    _remove_worktree_and_branch(repo, branch)
+    if worktrees.find(repo, branch) is not None:
+        left.append(f"the worktree of {branch} is still there")
+    if git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
+        left.append(f"the local branch {branch} is still there")
+    if push and gitio.has_remote(repo):
+        listed = git(repo, "ls-remote", "--heads", "origin", branch, check=False,
+                     timeout=gitio.FETCH_TIMEOUT_SECONDS)
+        if listed.returncode == 0 and listed.stdout.strip():
+            deleted = gitio.push(repo, "origin", "--delete", branch,
+                                 timeout=gitio.PUSH_TIMEOUT_SECONDS)
+            if deleted.returncode != 0:
+                left.append(f"origin's {branch} could not be deleted: {deleted.stderr.strip()}")
+    return left
 
 
 def _fold_archive(repo: Path, slug: str) -> None:
@@ -1336,12 +1580,25 @@ def _run(argv: list[str]) -> int:
         print(set_status(repo, positional[0], positional[1], push=push))
         return 0
     if cmd == "claim":
-        push = "--push" in argv
+        flags = {a for a in argv[1:] if a.startswith("--")}
+        known = {"--push", "--push-ledger", "--no-push-ledger", "--push-branch", "--no-push-branch"}
         positional = [a for a in argv[1:] if not a.startswith("--")]
-        if len(positional) < 2:
-            print("usage: ticket claim <slug> <title> [--push]", file=sys.stderr)
+        if len(positional) < 2 or flags - known or (
+                {"--push-ledger", "--no-push-ledger"} <= flags) or (
+                {"--push-branch", "--no-push-branch"} <= flags) or (
+                "--push" in flags and flags & {"--no-push-ledger", "--no-push-branch"}):
+            print("usage: ticket claim <slug> <title> [--push] [--push-ledger|--no-push-ledger] "
+                  "[--push-branch|--no-push-branch]", file=sys.stderr)
             return 2
-        print(claim(repo, positional[0], positional[1], push=push))
+        push_both = "--push" in flags
+        push_ledger = "--no-push-ledger" not in flags
+        push_branch = push_both or "--push-branch" in flags
+        try:
+            print(claim(repo, positional[0], positional[1], push_ledger=push_ledger,
+                        push_branch=push_branch))
+        except ClaimFailed as exc:
+            print(f"claim: {exc}", file=sys.stderr)
+            return 1
         return 0
     if cmd == "deliver":
         positional = [a for a in argv[1:] if not a.startswith("--")]
@@ -1411,6 +1668,9 @@ def _run(argv: list[str]) -> int:
         print(f"migrated {count} ledger event(s)")
         return 0
     if cmd == "next-number":
+        if not fetch_holders(repo):
+            print("next-number: could not fetch from origin; the number may be stale",
+                  file=sys.stderr)
         print(format_number(next_number(repo)))
         return 0
     if cmd == "list-json":

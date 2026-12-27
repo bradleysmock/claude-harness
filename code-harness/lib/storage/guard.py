@@ -17,7 +17,7 @@ EPOCH_EVENT = "epoch"
 #: Per-clone memory that this clone has seen an epoch; once it has, a ledger it
 #: cannot refresh blocks writes instead of being tolerated.
 SEEN_FILE = ".harness/tickets-epoch"
-FETCH_TIMEOUT_SECONDS = 20
+FETCH_TIMEOUT_SECONDS = gitio.FETCH_TIMEOUT_SECONDS
 
 
 def main_dir(project: Path) -> Path:

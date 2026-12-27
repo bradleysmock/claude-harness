@@ -10,7 +10,7 @@ All SDLC work is tracked under `.tickets/`.
 
 ```
 .tickets/
-  .ticket.lock       # `claim()` acquires/releases this itself (atomic O_CREAT|O_EXCL, rename-verify steal) — path and pid:epoch format unchanged
+  .ticket.lock       # legacy claim lock, still taken during the transition; the main one is <git common dir>/harness/ticket.lock (ticket 0103). `claim()` acquires/releases both itself (atomic O_CREAT|O_EXCL, rename-verify steal; pid:epoch content)
   .active            # Active session ticket slug (scopes stop hook)
   _standards.md
   _learnings.md
@@ -96,7 +96,15 @@ the archive is a validation error (`ValueError`), not silently ignored.
 > code plus one squash per delivered ticket, with no coordination churn.
 
 > **The `harness-tickets` ledger is the number arbiter.** Next number =
-> `max(claim.number) + 1` over `ledger.jsonl`. Every mutation commits **and
+> one more than the largest number held by a `claim` in `ledger.jsonl`, a
+> `ticket/NNNN-*` branch (local or `origin`'s) or an `NNNN-*` ticket directory
+> under the main checkout (ticket 0103; `next-number` fetches the ledger and
+> `origin`'s `ticket/*` first and warns if it cannot). A claim pushes the ledger
+> by default and the ticket branch only with `--push-branch` (or `--push`, both).
+> If a claim fails after winning its number, it is undone (worktree, branch and
+> ticket state; a GitHub issue is closed `not_planned`), an `abandoned` event
+> records the number, and the CLI exits 1. Only a remote named `origin` counts.
+> Every mutation commits **and
 > pushes** to origin before returning (§1a push invariant): `origin`'s ref *is*
 > the coordination point, so a local-only append reserves nothing. A rejected
 > `claim` push renumbers against the newer ledger and retries; other events

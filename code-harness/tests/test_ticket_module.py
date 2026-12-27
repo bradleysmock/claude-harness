@@ -34,8 +34,10 @@ def _seed_claims(repo: Path, numbers: list[int]) -> None:
 def test_next_number_empty(tmp_path: Path) -> None:
     # NEW CONTRACT: next_number reads the .harness-tickets ledger, not .tickets/*.
     # A repo with no ledger (no claim ever made) starts at 1.
+    # Ticket 0103: a ticket directory holds its number too, so the seeded
+    # `.tickets/0008-thing` makes the next number 9 even with no ledger.
     repo = _init_repo(tmp_path)
-    assert ticket.next_number(repo) == 1
+    assert ticket.next_number(repo) == 9
 
 
 def test_next_number_derives_from_ledger(tmp_path: Path) -> None:
@@ -44,8 +46,8 @@ def test_next_number_derives_from_ledger(tmp_path: Path) -> None:
     # filesystem scan survives only for one-time migration (see test file
     # test_harness_tickets_branch.py::test_migrate_seeds_from_filesystem).
     repo = _init_repo(tmp_path)
-    _seed_claims(repo, [1, 3, 7])
-    assert ticket.next_number(repo) == 8  # max(1,3,7)+1 from the ledger
+    _seed_claims(repo, [1, 3, 12])
+    assert ticket.next_number(repo) == 13  # max(1,3,12)+1 from the ledger (above the 0008 dir)
 
 
 def test_format_number_zero_pads() -> None:

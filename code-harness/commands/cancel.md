@@ -32,9 +32,7 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
 
 3. **Clear the active-ticket sentinel** if `.tickets/.active` exists and contains this ticket's slug: `rm -f .tickets/.active`.
 
-4. **Release the ticket lock** if `.tickets/.ticket.lock` exists (guards against a crash mid-claim): `rm -f .tickets/.ticket.lock`.
-
-5. **Cancel via the helper** — one main-free transaction. It appends the `cancelled` ledger event (pushed first-wins, honoring the §1a push invariant), snapshots the ticket docs onto `harness-tickets` (so `/reopen` can restore them), and removes the worktree + branch (local and `origin`). Under `--abandon`, use `abandon`:
+4. **Cancel via the helper** — one main-free transaction. It appends the `cancelled` ledger event (pushed first-wins, honoring the §1a push invariant), snapshots the ticket docs onto `harness-tickets` (so `/reopen` can restore them), and removes the worktree + branch (local and `origin`). Under `--abandon`, use `abandon`:
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" cancel XXXX --push
    # or, for the abandoned path:
@@ -45,7 +43,7 @@ If a ticket number is provided as an argument, resolve it from the `harness-tick
 
    **Partial-cleanup guard:** if the worktree or branch was already partially removed, the helper's removals are best-effort (`--force`) and will not error out; it always finishes by ensuring both are gone.
 
-6. **Audit record (ticket 0075).** `lib.audit.record("abandon" if abandon_flag else "cancel", "XXXX", "lead-confirmed cleanup", root=project_root)`.
+5. **Audit record (ticket 0075).** `lib.audit.record("abandon" if abandon_flag else "cancel", "XXXX", "lead-confirmed cleanup", root=project_root)`.
 
-7. **Report completion.**
+6. **Report completion.**
    Confirm what was cleaned up (worktree, branch removed local+origin, docs archived onto `harness-tickets`), note that **no `main` commit was made**, and remind the lead that `/reopen XXXX` restores the ticket from its `harness-tickets` archive onto a fresh branch.

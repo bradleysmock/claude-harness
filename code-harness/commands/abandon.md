@@ -15,7 +15,7 @@ If a ticket number is provided, resolve it from the `harness-tickets` ledger's `
 
 2. **Confirm with the lead.** Show what will happen (main-free): an `abandoned` event is appended to the `harness-tickets` ledger and pushed, the ticket docs are archived onto `harness-tickets` under `abandoned/XXXX-<slug>/`, the worktree is removed, the branch deleted (local + origin), and the `.active` sentinel cleared if it matches. Stop if the lead declines.
 
-3. **Clear sentinels:** `rm -f .tickets/.active` (if it names this ticket) and `rm -f .tickets/.ticket.lock`.
+3. **Clear sentinels:** `rm -f .tickets/.active` (if it names this ticket). (The claim lock needs no clearing: a stale one is stolen automatically.)
 
 4. **Abandon via the helper** — one main-free transaction (ledger `abandoned` event pushed first-wins, docs archived onto `harness-tickets`, worktree + branch removed local and origin):
 

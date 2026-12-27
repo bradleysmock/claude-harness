@@ -186,18 +186,18 @@ def test_lock_capture_vanished_at_reread_returns_false(
 # ── _release_ticket_lock ─────────────────────────────────────────────────────
 
 def test_release_missing_lock_is_noop(tmp_path: Path) -> None:
-    ticket._release_ticket_lock(tmp_path)  # must not raise
+    ticket._release_ticket_lock(_lock(tmp_path))  # must not raise
 
 
 def test_release_own_lock_removes_it(tmp_path: Path) -> None:
     _write_lock(tmp_path, ticket.os.getpid(), 1000)
-    ticket._release_ticket_lock(tmp_path)
+    ticket._release_ticket_lock(_lock(tmp_path))
     assert not _lock(tmp_path).exists()
 
 
 def test_release_foreign_lock_leaves_it_untouched(tmp_path: Path) -> None:
     _write_lock(tmp_path, ticket.os.getpid() + 1, 1000)
-    ticket._release_ticket_lock(tmp_path)
+    ticket._release_ticket_lock(_lock(tmp_path))
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{ticket.os.getpid() + 1}:1000"
 
 
@@ -208,7 +208,7 @@ def test_heartbeat_own_lock_rewrites_epoch(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(ticket.time, "time", clock.time)
     own = ticket.os.getpid()
     _write_lock(tmp_path, own, 1)
-    assert ticket._heartbeat_ticket_lock(tmp_path) is True
+    assert ticket._heartbeat_ticket_lock(_lock(tmp_path)) is True
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{own}:5000"
 
 
@@ -217,7 +217,7 @@ def test_heartbeat_foreign_pid_stops_and_warns(
 ) -> None:
     foreign = ticket.os.getpid() + 1
     _write_lock(tmp_path, foreign, 1)
-    assert ticket._heartbeat_ticket_lock(tmp_path) is False
+    assert ticket._heartbeat_ticket_lock(_lock(tmp_path)) is False
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{foreign}:1"  # untouched
     assert "no longer owned" in capsys.readouterr().err
 
@@ -225,7 +225,7 @@ def test_heartbeat_foreign_pid_stops_and_warns(
 def test_heartbeat_missing_lock_stops_and_warns(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert ticket._heartbeat_ticket_lock(tmp_path) is False
+    assert ticket._heartbeat_ticket_lock(_lock(tmp_path)) is False
     assert "vanished" in capsys.readouterr().err
 
 
@@ -237,7 +237,7 @@ def test_reap_dead_filename_and_dead_content_pid_unlinks_temp(
     monkeypatch.setattr(ticket.os, "kill", _dead_kill)
     temp = tmp_path / ".ticket.lock.stale-424242"
     temp.write_text("999999:1", encoding="utf-8")
-    ticket._reap_stale_lock_temps(tmp_path, _lock(tmp_path))
+    ticket._reap_stale_lock_temps(_lock(tmp_path))
     assert not temp.exists()
     assert not _lock(tmp_path).exists()
 
@@ -256,7 +256,7 @@ def test_reap_dead_filename_alive_content_restores_lock(
     monkeypatch.setattr(ticket.os, "kill", _kill)
     temp = tmp_path / f".ticket.lock.stale-{filename_pid}"
     temp.write_text(f"{live_content_pid}:1", encoding="utf-8")
-    ticket._reap_stale_lock_temps(tmp_path, _lock(tmp_path))
+    ticket._reap_stale_lock_temps(_lock(tmp_path))
     assert not temp.exists()
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{live_content_pid}:1"
 
@@ -267,7 +267,7 @@ def test_reap_alive_filename_pid_left_untouched(
     monkeypatch.setattr(ticket.os, "kill", _alive_kill)
     temp = tmp_path / ".ticket.lock.stale-777"
     temp.write_text("777:1", encoding="utf-8")
-    ticket._reap_stale_lock_temps(tmp_path, _lock(tmp_path))
+    ticket._reap_stale_lock_temps(_lock(tmp_path))
     assert temp.exists()  # still owned by a running process — left alone
 
 
@@ -276,7 +276,7 @@ def test_reap_alive_filename_pid_left_untouched(
 def test_acquire_fresh_lock_succeeds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = _FakeTime(start=42)
     monkeypatch.setattr(ticket.time, "time", clock.time)
-    ticket._acquire_ticket_lock(tmp_path)
+    ticket._acquire_ticket_lock(_lock(tmp_path))
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{ticket.os.getpid()}:42"
 
 
@@ -286,7 +286,7 @@ def test_acquire_steals_stale_epoch_lock(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(ticket.time, "sleep", clock.sleep)
     monkeypatch.setattr(ticket.os, "kill", _alive_kill)  # holder pid alive, but epoch is stale
     _write_lock(tmp_path, 424242, 1_000_000 - ticket._LOCK_STALE_SECONDS - 1)
-    ticket._acquire_ticket_lock(tmp_path)
+    ticket._acquire_ticket_lock(_lock(tmp_path))
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{ticket.os.getpid()}:1000000"
     assert clock.sleeps == []  # stolen immediately, no live-retry wait
 
@@ -296,7 +296,7 @@ def test_acquire_steals_dead_pid_lock(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setattr(ticket.time, "time", clock.time)
     monkeypatch.setattr(ticket.os, "kill", _dead_kill)
     _write_lock(tmp_path, 424242, 1_000_000)  # fresh epoch, but the pid is dead
-    ticket._acquire_ticket_lock(tmp_path)
+    ticket._acquire_ticket_lock(_lock(tmp_path))
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{ticket.os.getpid()}:1000000"
 
 
@@ -311,7 +311,7 @@ def test_acquire_malformed_lock_is_steal_eligible_without_calling_kill(
 
     monkeypatch.setattr(ticket.os, "kill", _fail_if_called)
     _write_lock(tmp_path, 0, 1_000_000)  # pid <= 0 — malformed, never os.kill'ed
-    ticket._acquire_ticket_lock(tmp_path)
+    ticket._acquire_ticket_lock(_lock(tmp_path))
     assert _lock(tmp_path).read_text(encoding="utf-8") == f"{ticket.os.getpid()}:1000000"
 
 
@@ -324,7 +324,7 @@ def test_acquire_live_lock_retries_five_times_then_raises(
     monkeypatch.setattr(ticket.os, "kill", _alive_kill)
     _write_lock(tmp_path, 424242, 1_000_000)  # fresh epoch, alive pid — always live
     with pytest.raises(RuntimeError, match="424242"):
-        ticket._acquire_ticket_lock(tmp_path)
+        ticket._acquire_ticket_lock(_lock(tmp_path))
     assert clock.sleeps == [ticket._LOCK_SLEEP_SECONDS] * ticket._LOCK_LIVE_RETRIES
 
 
@@ -340,7 +340,7 @@ def test_acquire_unparseable_holder_names_unknown_holder(
     monkeypatch.setattr(ticket, "_lock_capture", lambda lock, expected: False)
     _write_lock(tmp_path, 0, 1_000_000)  # pid <= 0 — malformed
     with pytest.raises(RuntimeError, match="unknown holder") as exc_info:
-        ticket._acquire_ticket_lock(tmp_path)
+        ticket._acquire_ticket_lock(_lock(tmp_path))
     assert "0:1000000" in str(exc_info.value)
 
 
@@ -355,7 +355,7 @@ def test_acquire_ceiling_raises_on_adversarial_re_steal(
     # lock file, so `os.open(O_EXCL)` keeps failing — an adversarial re-steal.
     monkeypatch.setattr(ticket, "_lock_capture", lambda lock, expected: True)
     with pytest.raises(RuntimeError):
-        ticket._acquire_ticket_lock(tmp_path)
+        ticket._acquire_ticket_lock(_lock(tmp_path))
     assert clock.sleeps == []  # every round stole "successfully" — no live wait
 
 
@@ -364,13 +364,13 @@ def test_two_interleaved_acquisitions_never_both_hold(
 ) -> None:
     clock = _FakeTime(start=1_000_000)
     monkeypatch.setattr(ticket.time, "time", clock.time)
-    ticket._acquire_ticket_lock(tmp_path)  # first acquirer holds it
+    ticket._acquire_ticket_lock(_lock(tmp_path))  # first acquirer holds it
     first_holder = _lock(tmp_path).read_text(encoding="utf-8")
 
     monkeypatch.setattr(ticket.time, "sleep", clock.sleep)
     monkeypatch.setattr(ticket.os, "kill", _alive_kill)  # first holder looks alive to the second
     with pytest.raises(RuntimeError):
-        ticket._acquire_ticket_lock(tmp_path)  # second acquirer must not also succeed
+        ticket._acquire_ticket_lock(_lock(tmp_path))  # second acquirer must not also succeed
     assert _lock(tmp_path).read_text(encoding="utf-8") == first_holder  # unchanged
 
 
@@ -483,8 +483,9 @@ def test_problem_phase_1_has_no_manual_lock_bash() -> None:
 
 def test_problem_phase_1_runs_single_claim_call() -> None:
     phase_1 = _problem_phase_1()
-    assert '${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" claim <slug> "<title>" --push' in phase_1
-    assert "acquires" in phase_1 and "itself" in phase_1  # built-in-lock note
+    # Ticket 0103: the ledger is pushed by default; the branch is not.
+    assert '${CLAUDE_PLUGIN_ROOT}/lib/ticket.py" claim <slug> "<title>"`' in phase_1
+    assert "takes the repository-wide lock" in phase_1 and "no separate manual lock step" in phase_1
 
 
 # ── hooks/ticket_commit_guard.py IGNORED_STALE_PREFIX ───────────────────────
