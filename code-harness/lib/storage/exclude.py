@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lib import gitio, worktrees
+from lib import git_exclude, gitio, worktrees
 from lib.storage import layout
 from lib.storage.base import StorageError
 
@@ -18,29 +18,20 @@ def _entry(main: Path, folder: str = layout.LOCAL) -> str:
     return f"/{prefix}{layout.TICKETS_DIR}/{folder}/"
 
 
-def _exclude_file(main: Path) -> Path:
-    common = gitio.git(main, "rev-parse", "--git-common-dir").stdout.strip()
-    return (main / common).resolve() / "info" / "exclude"
-
-
 def add(main: Path, folder: str = layout.LOCAL) -> None:
-    path = _exclude_file(main)
     entry = _entry(main, folder)
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    if entry in text.splitlines():
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    separator = "" if not text or text.endswith("\n") else "\n"
-    path.write_text(f"{text}{separator}{entry}\n", encoding="utf-8")
+    try:
+        git_exclude.add(main, [entry])
+    except git_exclude.GitExcludeError as exc:
+        raise StorageError(f"cannot update .git/info/exclude: {exc}") from exc
 
 
 def remove(main: Path) -> None:
-    path = _exclude_file(main)
-    if not path.exists():
-        return
     entry = _entry(main)
-    lines = path.read_text(encoding="utf-8").splitlines()
-    path.write_text("".join(f"{ln}\n" for ln in lines if ln != entry), encoding="utf-8")
+    try:
+        git_exclude.remove(main, [entry])
+    except git_exclude.GitExcludeError as exc:
+        raise StorageError(f"cannot update .git/info/exclude: {exc}") from exc
 
 
 def verify(main: Path, folder: str = layout.LOCAL) -> None:

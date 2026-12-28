@@ -16,13 +16,13 @@ import contextlib
 import fcntl
 import hashlib
 import json
-import os
 import subprocess
-import tempfile
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+
+from lib import git_exclude
 
 REL = Path(".harness") / "retired-tests.json"
 LOCK_REL = Path(".harness") / "retired-tests.lock"
@@ -98,19 +98,7 @@ def _locked(t: Path) -> Iterator[None]:
 
 def _write(t: Path, entries: list[Entry]) -> None:
     payload = {"format": FORMAT, "entries": [asdict(e) for e in entries]}
-    _replace(Path(t) / REL, json.dumps(payload, indent=1, sort_keys=True) + "\n")
-
-
-def _replace(path: Path, text: str) -> None:
-    """Write ``text`` to ``path`` atomically: a reader sees the old or the new file."""
-    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(text)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    git_exclude.replace_atomically(Path(t) / REL, json.dumps(payload, indent=1, sort_keys=True) + "\n")
 
 
 def check_reason(reason: str) -> str:
@@ -151,18 +139,14 @@ def ensure_ignored(main: Path) -> None:
     ``<common>/info/exclude`` when nothing else does; refuse if it still is not."""
     if _ignored(main):
         return
-    common = _git(main, "rev-parse", "--path-format=absolute", "--git-common-dir")
     prefix = _git(main, "rev-parse", "--show-prefix")
-    if not common or prefix is None:
+    if prefix is None:
         raise RetiredTestsError(f"{main} is not in a git checkout")
     entry = f"/{prefix}.harness/"  # the prefix is "" at the top level, else "app/"
-    exclude = Path(common) / "info" / "exclude"
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    with _locked(main):
-        text = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
-        if entry not in text.splitlines():
-            separator = "" if not text or text.endswith("\n") else "\n"
-            _replace(exclude, f"{text}{separator}{entry}\n")
+    try:
+        git_exclude.add(main, [entry])
+    except git_exclude.GitExcludeError as exc:
+        raise RetiredTestsError(f"cannot resolve the git common dir of {main}: {exc}") from exc
     if not _ignored(main):
         raise RetiredTestsError(f"{main}/.harness is tracked or still not ignored by git")
 

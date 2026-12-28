@@ -14,7 +14,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from lib import settings
+from lib import git_exclude, settings
 
 #: CLI exit code for "no worktree for that branch" — distinct from errors, so a
 #: read path can fall back on a miss without swallowing a real failure.
@@ -263,13 +263,10 @@ def _exclude(project: Path, root: str) -> None:
     """Ignore the root through `info/exclude`, anchored at the git top level."""
     offset = project_offset(project)
     pattern = "/" + (offset / root).as_posix() + "/"
-    path = project / _git_out(project, "rev-parse", "--git-path", "info/exclude").strip()
-    existing = path.read_text(encoding="utf-8") if path.exists() else ""
-    if pattern in existing.splitlines():
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    separator = "" if not existing or existing.endswith("\n") else "\n"
-    path.write_text(f"{existing}{separator}{pattern}\n", encoding="utf-8")
+    try:
+        git_exclude.add(project, [pattern])
+    except git_exclude.GitExcludeError as exc:
+        raise WorktreeError(str(exc)) from exc
 
 
 def create(repo: Path, branch: str, base: str, *, resume: bool = False) -> Path:
