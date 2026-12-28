@@ -32,7 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"41531ad1a0b9b7a203dcf624c14f05de5e781701c2c46a6bf765fdfbd7adac94\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"070918cff2697279\"\n   }\n  }\n },\n \"version\": 1\n}\n",
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [\n    {\n     \"blocking\": true,\n     \"clean\": false,\n     \"findings\": [\n      {\n       \"header\": \"**MAJOR** \\u00b7 Core / Testability \\u00b7 `lib/ticket.py:472`\",\n       \"id\": \"F1\",\n       \"panel\": \"Core\",\n       \"severity\": \"MAJOR\",\n       \"text\": \"F1. claim() already fails outside git before the locks, so the FR-2 refusal never fires and its test passes on main.\"\n      }\n     ],\n     \"panels\": [\n      \"Core\",\n      \"Python\"\n     ],\n     \"resolved\": [],\n     \"returned\": [],\n     \"snapshot\": {\n      \"base\": \"\",\n      \"commit\": \"\",\n      \"design\": \"41531ad1a0b9b7a203dcf624c14f05de5e781701c2c46a6bf765fdfbd7adac94\",\n      \"members\": [],\n      \"tree\": \"\"\n     },\n     \"still\": [],\n     \"type\": \"round\"\n    }\n   ],\n   \"pending\": null\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0109\ntitle: Claims take only the repository-wide lock\nbranch: ticket/0109-drop-legacy-claim-lock\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
  "issue": 133,
