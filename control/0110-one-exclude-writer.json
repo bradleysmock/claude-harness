@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\",\n     \"Python\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"545ef297aac3d05a1c51d570a223915bd8007497b8c3d2bc396ea805c7010631\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"eac6c922ade87c2b\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0110\ntitle: One locked writer for .git/info/exclude\nbranch: ticket/0110-one-exclude-writer\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
  "issue": 134,
