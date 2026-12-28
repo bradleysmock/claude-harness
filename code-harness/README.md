@@ -48,7 +48,7 @@ dir = ".worktrees"   # relative, first component hidden; e.g. ".claude/worktrees
 
 ## Ticket storage
 
-Tickets are `committed` (tracked and shared; the default), `local` (untracked in one clone, with documents never pushed), or `github` (one issue per ticket, files cached locally, control state on the `harness-tickets` branch; needs the `gh` CLI, logged in). `/init` asks which; `/storage` migrates between them. The autopilot watcher does not support `github`.
+Tickets are `committed` (tracked and shared; the default), `local` (untracked in one clone, with documents never pushed), or `github` (one issue per ticket, files cached locally, control state on the `harness-tickets` branch; needs the `gh` CLI, logged in). `/init` asks which; `/storage` migrates between them. With no setting, a repository whose git ignores `.tickets/` and tracks nothing there is `local`. The autopilot watcher does not support `github`.
 
 ## Pipeline
 

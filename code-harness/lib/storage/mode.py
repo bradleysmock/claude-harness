@@ -4,7 +4,10 @@ The committed setting names the project's mode; `.harness/local.toml` may only
 tighten it to `local`. The mode a clone last used is recorded, and a different
 one is accepted only when a migration explains it: a new project epoch that the
 ledger agrees with, or `migrate-storage --this-clone`, which records the state
-itself. Anything else fails rather than quietly reading the wrong place."""
+itself. Anything else fails rather than quietly reading the wrong place.
+
+With no setting, a repository whose git ignores `.tickets/` and tracks nothing
+there runs in `local` mode: the committed backend could not add a ticket file."""
 from __future__ import annotations
 
 import json
@@ -66,6 +69,31 @@ def open_local_tickets(main: Path) -> list[str]:
     return sorted(c.name for c in root.iterdir() if c.is_dir() and c.name[:4].isdigit())
 
 
+#: A path the committed backend would `git add` for a new ticket.
+_TICKET_PROBE = f"{layout.TICKETS_DIR}/0000-probe/status.md"
+
+
+def tickets_ignored(main: Path) -> bool:
+    """Whether the repository keeps ticket files out of git: git ignores a new
+    ticket's path and tracks nothing under `.tickets/`. A git failure answers no."""
+    ignored = gitio.git(main, "check-ignore", "-q", "--no-index", _TICKET_PROBE, check=False)
+    if ignored.returncode != 0:
+        return False
+    tracked = gitio.git(main, "ls-files", "--", f"{layout.TICKETS_DIR}/", check=False)
+    return tracked.returncode == 0 and not tracked.stdout.strip()
+
+
+def effective_mode(
+    project: settings.TicketSettings, override: str | None, *, tickets_ignored: bool
+) -> str:
+    """The mode the settings name, except that the default becomes `local` where
+    the repository ignores its tickets: committed tickets cannot exist there."""
+    named = override or project.storage
+    if named == "committed" and project.epoch is None and tickets_ignored:
+        return "local"
+    return named
+
+
 def _shared_claims(main: Path) -> bool:
     try:
         return any(r.get("event") == "claim" for r in gitio.ledger_read(main))
@@ -96,7 +124,9 @@ def resolve(main: Path) -> str:
         override = settings.load_ticket_override(main)
     except settings.SettingsError as exc:
         raise StorageConfigError(str(exc)) from exc
-    mode = override or project.storage
+    detects = override is None and project.storage == "committed" and project.epoch is None
+    ignored = detects and tickets_ignored(main)
+    mode = effective_mode(project, override, tickets_ignored=ignored)
     state = read_state(main)
     pinned = override is not None and project.storage != "local"
     wanted = State(mode, project.epoch, pinned)
@@ -107,7 +137,7 @@ def resolve(main: Path) -> str:
             raise StorageConfigError(f"the local override was added without a migration; {how} (--this-clone)")
         if mode == "committed" and project.epoch is None:
             return mode  # the default: nothing to remember
-        if mode == "local" and project.epoch is None and (
+        if mode == "local" and project.epoch is None and not (ignored or tickets_ignored(main)) and (
             _committed_tickets(main) or _shared_claims(main)
         ):
             raise StorageConfigError(f"the mode is `local` but committed tickets exist; {how}")
