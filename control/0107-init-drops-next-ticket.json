@@ -6,7 +6,7 @@
  "files": {
   "status.md": "status: claimed\nticket: 0107\ntitle: /init stops writing NEXT_TICKET\nbranch: ticket/0107-init-drops-next-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
- "issue": null,
+ "issue": 131,
  "key": "5b623f530e88413d9c886fd151d5dd69",
  "obsolete": [],
  "pending": null
