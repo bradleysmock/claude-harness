@@ -17,7 +17,7 @@ All SDLC work is tracked under `.tickets/`.
   XXXX-<slug>/
     ...
   completed/         # Archived tickets (status: done / cancelled / abandoned)
-# Next number = max(claim.number in the harness-tickets ledger) + 1. No counter file.
+# Next number = 1 + the largest number held by a ledger claim, a ticket/NNNN-* branch or an NNNN-* ticket directory (0103). No counter file.
 ```
 
 Numbers are four-digit zero-padded (`0001`, `0002`, ...). `status.md` format:
