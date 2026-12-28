@@ -6,27 +6,27 @@
    "chunks": [
     0
    ],
-   "digest": "71f593c7d44c362402becec778576c101890e44bba8aad86433e53bac032df65",
+   "digest": "c101327529ca243c35e8696e0a46c8158ef7a58a5c4499c4da476cdaf1876826",
    "parts": [
-    "71f593c7d44c362402becec778576c101890e44bba8aad86433e53bac032df65"
+    "c101327529ca243c35e8696e0a46c8158ef7a58a5c4499c4da476cdaf1876826"
    ]
   },
   "requirements.md": {
    "chunks": [
-    8156491971
+    8156731487
    ],
-   "digest": "b687cd7e8bf740ea0bc4fe21c5fafe7e555341004d7d85fd0ae35ed75706aa66",
+   "digest": "b7f432d3d1e562afafd3758ecd3b1fc7cfdea20ff3b875b8186b33269751ee6e",
    "parts": [
-    "b687cd7e8bf740ea0bc4fe21c5fafe7e555341004d7d85fd0ae35ed75706aa66"
+    "b7f432d3d1e562afafd3758ecd3b1fc7cfdea20ff3b875b8186b33269751ee6e"
    ]
   },
   "solution.md": {
    "chunks": [
-    8156492741
+    8156732225
    ],
-   "digest": "57a6a4486ed9984d674f71b00708e22366b497ea1abcbba9f05c49d9f68a70ff",
+   "digest": "0fcb5ef1707778a47d1798978bda689594205af207e890378762ea2316303e31",
    "parts": [
-    "57a6a4486ed9984d674f71b00708e22366b497ea1abcbba9f05c49d9f68a70ff"
+    "0fcb5ef1707778a47d1798978bda689594205af207e890378762ea2316303e31"
    ]
   }
  },
@@ -37,37 +37,9 @@
  },
  "issue": 131,
  "key": "5b623f530e88413d9c886fd151d5dd69",
- "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "c101327529ca243c35e8696e0a46c8158ef7a58a5c4499c4da476cdaf1876826",
-    "parts": [
-     "c101327529ca243c35e8696e0a46c8158ef7a58a5c4499c4da476cdaf1876826"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8156731487
-    ],
-    "digest": "b7f432d3d1e562afafd3758ecd3b1fc7cfdea20ff3b875b8186b33269751ee6e",
-    "parts": [
-     "b7f432d3d1e562afafd3758ecd3b1fc7cfdea20ff3b875b8186b33269751ee6e"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8156732225
-    ],
-    "digest": "0fcb5ef1707778a47d1798978bda689594205af207e890378762ea2316303e31",
-    "parts": [
-     "0fcb5ef1707778a47d1798978bda689594205af207e890378762ea2316303e31"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "obsolete": [
+  8156491971,
+  8156492741
+ ],
+ "pending": null
 }
