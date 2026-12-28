@@ -213,3 +213,4 @@
 {"event":"claim","number":108,"slug":"ledger-branch-events","title":"The plugin reads the ledger's branch events, so a ticket's extra branches are claimed","owner":"bradleysmock@gmail.com","branch":"ticket/0108-ledger-branch-events","ts":"2026-12-28T16:10:43+00:00"}
 {"event":"claim","number":109,"slug":"drop-legacy-claim-lock","title":"Claims take only the repository-wide lock","owner":"bradleysmock@gmail.com","branch":"ticket/0109-drop-legacy-claim-lock","ts":"2026-12-28T16:11:04+00:00"}
 {"event":"claim","number":110,"slug":"one-exclude-writer","title":"One locked writer for .git/info/exclude","owner":"bradleysmock@gmail.com","branch":"ticket/0110-one-exclude-writer","ts":"2026-12-28T16:11:25+00:00"}
+{"event":"delivered","number":107,"sha":"94ecc76e97f8e63b10473783482dc46e20ccd5d3","ts":"2026-12-28T17:27:44+00:00"}
