@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0110\ntitle: One locked writer for .git/info/exclude\nbranch: ticket/0110-one-exclude-writer\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
+  "status.md": "status: solution\nticket: 0110\ntitle: One locked writer for .git/info/exclude\nbranch: ticket/0110-one-exclude-writer\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
  "issue": 134,
  "key": "096906b2056b4db1bdc60ca0d5cbfc51",
