@@ -212,3 +212,4 @@
 {"event":"claim","number":107,"slug":"init-drops-next-ticket","title":"/init stops writing NEXT_TICKET","owner":"bradleysmock@gmail.com","branch":"ticket/0107-init-drops-next-ticket","ts":"2026-12-28T16:10:22+00:00"}
 {"event":"claim","number":108,"slug":"ledger-branch-events","title":"The plugin reads the ledger's branch events, so a ticket's extra branches are claimed","owner":"bradleysmock@gmail.com","branch":"ticket/0108-ledger-branch-events","ts":"2026-12-28T16:10:43+00:00"}
 {"event":"claim","number":109,"slug":"drop-legacy-claim-lock","title":"Claims take only the repository-wide lock","owner":"bradleysmock@gmail.com","branch":"ticket/0109-drop-legacy-claim-lock","ts":"2026-12-28T16:11:04+00:00"}
+{"event":"claim","number":110,"slug":"one-exclude-writer","title":"One locked writer for .git/info/exclude","owner":"bradleysmock@gmail.com","branch":"ticket/0110-one-exclude-writer","ts":"2026-12-28T16:11:25+00:00"}
