@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0109\ntitle: Claims take only the repository-wide lock\nbranch: ticket/0109-drop-legacy-claim-lock\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
+  "status.md": "status: solution\nticket: 0109\ntitle: Claims take only the repository-wide lock\nbranch: ticket/0109-drop-legacy-claim-lock\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
  "issue": 133,
  "key": "1474ed3d9e6848b99c3bb565db14d321",
