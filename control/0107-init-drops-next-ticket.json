@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0107\ntitle: /init stops writing NEXT_TICKET\nbranch: ticket/0107-init-drops-next-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
+  "status.md": "status: solution\nticket: 0107\ntitle: /init stops writing NEXT_TICKET\nbranch: ticket/0107-init-drops-next-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
  "issue": 131,
  "key": "5b623f530e88413d9c886fd151d5dd69",
