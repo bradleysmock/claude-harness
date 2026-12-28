@@ -214,3 +214,4 @@
 {"event":"claim","number":109,"slug":"drop-legacy-claim-lock","title":"Claims take only the repository-wide lock","owner":"bradleysmock@gmail.com","branch":"ticket/0109-drop-legacy-claim-lock","ts":"2026-12-28T16:11:04+00:00"}
 {"event":"claim","number":110,"slug":"one-exclude-writer","title":"One locked writer for .git/info/exclude","owner":"bradleysmock@gmail.com","branch":"ticket/0110-one-exclude-writer","ts":"2026-12-28T16:11:25+00:00"}
 {"event":"delivered","number":107,"sha":"94ecc76e97f8e63b10473783482dc46e20ccd5d3","ts":"2026-12-28T17:27:44+00:00"}
+{"event":"delivered","number":110,"sha":"665e1e8c5840cbc007b87dec290df0a6bb4309ee","ts":"2026-12-28T21:24:04+00:00"}
