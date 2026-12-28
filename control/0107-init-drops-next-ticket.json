@@ -32,6 +32,7 @@
  },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
+  "review-record.json": "{\n \"loops\": {\n  \"design\": {\n   \"events\": [],\n   \"pending\": {\n    \"panels\": [\n     \"Core\"\n    ],\n    \"snapshot\": {\n     \"base\": \"\",\n     \"commit\": \"\",\n     \"design\": \"db416adf37624e0252087185d29eeeff91e753b6e3df2d39b5d19a6db47caef7\",\n     \"members\": [],\n     \"tree\": \"\"\n    },\n    \"token\": \"feaaa88b4a910f63\"\n   }\n  }\n },\n \"version\": 1\n}\n",
   "status.md": "status: solution\nticket: 0107\ntitle: /init stops writing NEXT_TICKET\nbranch: ticket/0107-init-drops-next-ticket\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
  },
  "issue": 131,
