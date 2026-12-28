@@ -1,0 +1,13 @@
+{
+ "approval": null,
+ "closed": null,
+ "docs": {},
+ "epoch": "8f445dacbf594eb29062f4975a051f8d",
+ "files": {
+  "status.md": "status: claimed\nticket: 0108\ntitle: The plugin reads the ledger's branch events, so a ticket's extra branches are claimed\nbranch: ticket/0108-ledger-branch-events\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
+ },
+ "issue": null,
+ "key": "e8cbfe57f0834a2487275c5b6a76d848",
+ "obsolete": [],
+ "pending": null
+}
