@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "dec05a386a50a6bd0fe07ed8cc39eab5314355b5dd21a8b91b0943389df19a96",
+   "parts": [
+    "dec05a386a50a6bd0fe07ed8cc39eab5314355b5dd21a8b91b0943389df19a96"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    8156529045
+   ],
+   "digest": "1dedae6d10cbc5cbd731462cbc2caa5a423014b108ad5753b0e714ea1d63a458",
+   "parts": [
+    "1dedae6d10cbc5cbd731462cbc2caa5a423014b108ad5753b0e714ea1d63a458"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    8156529939
+   ],
+   "digest": "bf088f8e357dccd05342cc093e6834aebdb36573cd8c83e781d2e975e30d3484",
+   "parts": [
+    "bf088f8e357dccd05342cc093e6834aebdb36573cd8c83e781d2e975e30d3484"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0110\ntitle: One locked writer for .git/info/exclude\nbranch: ticket/0110-one-exclude-writer\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2026-12-28\n"
@@ -9,36 +37,5 @@
  "issue": 134,
  "key": "096906b2056b4db1bdc60ca0d5cbfc51",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "dec05a386a50a6bd0fe07ed8cc39eab5314355b5dd21a8b91b0943389df19a96",
-    "parts": [
-     "dec05a386a50a6bd0fe07ed8cc39eab5314355b5dd21a8b91b0943389df19a96"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8156529045
-    ],
-    "digest": "1dedae6d10cbc5cbd731462cbc2caa5a423014b108ad5753b0e714ea1d63a458",
-    "parts": [
-     "1dedae6d10cbc5cbd731462cbc2caa5a423014b108ad5753b0e714ea1d63a458"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8156529939
-    ],
-    "digest": "bf088f8e357dccd05342cc093e6834aebdb36573cd8c83e781d2e975e30d3484",
-    "parts": [
-     "bf088f8e357dccd05342cc093e6834aebdb36573cd8c83e781d2e975e30d3484"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
