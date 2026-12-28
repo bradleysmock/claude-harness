@@ -209,3 +209,4 @@
 {"event":"delivered","number":105,"sha":"d9cd5c7deef1306a29d73f196096dc537c2966e4","ts":"2026-12-27T03:51:52+00:00"}
 {"event":"delivered","number":103,"sha":"313bf9dbe50d778537ab08b9403030fa20b57d1b","ts":"2026-12-27T04:43:41+00:00"}
 {"event":"delivered","number":106,"sha":"bbe32103ef0761d6cb4489bb7ef65f69f877782c","ts":"2026-12-27T05:15:40+00:00"}
+{"event":"claim","number":107,"slug":"init-drops-next-ticket","title":"/init stops writing NEXT_TICKET","owner":"bradleysmock@gmail.com","branch":"ticket/0107-init-drops-next-ticket","ts":"2026-12-28T16:10:22+00:00"}
