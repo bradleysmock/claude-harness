@@ -215,3 +215,4 @@
 {"event":"claim","number":110,"slug":"one-exclude-writer","title":"One locked writer for .git/info/exclude","owner":"bradleysmock@gmail.com","branch":"ticket/0110-one-exclude-writer","ts":"2026-12-28T16:11:25+00:00"}
 {"event":"delivered","number":107,"sha":"94ecc76e97f8e63b10473783482dc46e20ccd5d3","ts":"2026-12-28T17:27:44+00:00"}
 {"event":"delivered","number":110,"sha":"665e1e8c5840cbc007b87dec290df0a6bb4309ee","ts":"2026-12-28T21:24:04+00:00"}
+{"event":"delivered","number":108,"sha":"a4295447f7a1906d396e11528fbcd4ca88f49c6c","ts":"2026-12-29T10:32:00+00:00"}
