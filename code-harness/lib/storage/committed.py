@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from lib import gitio, ticket_deps, worktrees
+from lib import gitio, ledger_events, ticket_deps, worktrees
 from lib.storage import guard, layout
 from lib.storage.base import (
     CLOSED_FOLDERS,
@@ -228,6 +228,9 @@ class CommittedStorage:
             if local is not None and not local.completed:
                 return local.path
         if self._in_git(project):
+            adopted = self._adopted_dir(project, ident)
+            if adopted is not None:
+                return adopted
             for slug in self._branch_slugs(project, ident):
                 # The one worktree lookup: it also finds a detached (mid-rebase) one.
                 checkout = worktrees.find(project, f"ticket/{slug}")
@@ -238,6 +241,36 @@ class CommittedStorage:
                     return contained(candidate, candidate.parent)
         ref = self.find(project, ident)
         return None if ref is None else ref.path
+
+    def _adopted_dir(self, project: Path, ident: str) -> Path | None:
+        """An open ticket's copy on its preferred branch (ticket 0108): the first
+        branch, latest adoption first, whose worktree holds the status. The
+        ledger is read only when more than one local branch carries the number,
+        or when the only one's worktree has no directory under its own slug;
+        an unreadable ledger then raises."""
+        number = ident[:4]
+        slugs = self._branch_slugs(project, number)
+        if len(slugs) == 1:
+            checkout = worktrees.find(project, f"ticket/{slugs[0]}")
+            if checkout is None or self.worktree_dir(project, checkout, slugs[0]).is_dir():
+                return None
+        if not slugs:
+            return None
+        records = self.ledger_read(project)
+        num = int(number)
+        full = ledger_events.full_slug(records, num)
+        if full is None or ident not in (number, full) or not ledger_events.is_open(records, num):
+            return None
+        check_ident(full)  # it came from the shared ledger and is joined into paths
+        for branch in ledger_events.ticket_branches(records, num):
+            checkout = worktrees.find(project, branch)
+            if checkout is None:
+                continue
+            for candidate in (self.status_dir(project, checkout, full),
+                              layout.join_ticket_dir(checkout, Path("."), full)):
+                if (candidate / "status.md").is_file():
+                    return contained(candidate, candidate.parent)
+        return None
 
     @staticmethod
     def _branch_slugs(project: Path, ident: str) -> list[str]:

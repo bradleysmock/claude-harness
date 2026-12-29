@@ -110,6 +110,18 @@ the archive is a validation error (`ValueError`), not silently ignored.
 > `claim` push renumbers against the newer ledger and retries; other events
 > rebase the append and retry with the same number. The `harness-tickets` branch
 > is **never merged into `main`**.
+>
+> **Adopted branches (ticket 0108):** a line
+> `{"event": "branch", "number": N, "branch": "ticket/NNNN-<slug>", "ts": ...}`
+> adopts a further branch for ticket N (an implementation branch after a design
+> branch, say). It claims no number. It counts only after N's latest claim, never
+> for the claim's own branch, and the branch name must start with `ticket/NNNN-`.
+> While the ticket is open, `list`, `control set` (from the main checkout),
+> `cancel`/`abandon` and the Stop hook read the ticket from its preferred
+> checkout: the latest adopted branch whose worktree holds the status, then the
+> claim branch. Delivery and closing clear the retired tests of every adopted
+> branch. Like every other event the line must be pushed (`ledger_append` with
+> `push=True`): an unpushed line adopts nothing for other clones.
 
 > **Archive lifecycle:** `/deliver` folds the `→ done` transition **and** the
 > `<slug>/ → completed/<slug>/` archive into the single `git merge

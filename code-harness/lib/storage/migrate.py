@@ -344,7 +344,7 @@ def _archive_colliding(main: Path, items: list[ClosedTicket], report: Report) ->
 
 
 def _merge_local_events(main: Path, events: list[dict]) -> None:
-    wanted = [r for r in events if r.get("event") in ("claim", "reopened", *_TERMINAL)]
+    wanted = [r for r in events if r.get("event") in ("claim", "reopened", "branch", *_TERMINAL)]
 
     def build(records: list[dict]) -> tuple[list[dict], None]:
         seen = {gitio.dump_line(r) for r in records}
@@ -369,7 +369,7 @@ def _publish_archives(main: Path, items: list[ClosedTicket], events: list[dict])
         added = [
             r for r in events
             if r.get("number") in moved
-            and r.get("event") in ("claim", "reopened", *_TERMINAL)
+            and r.get("event") in ("claim", "reopened", "branch", *_TERMINAL)
             and gitio.dump_line(r) not in known
         ]
         if added:
@@ -668,7 +668,7 @@ def _merge_shared_events(main: Path, items: list[ClosedTicket], events: list[dic
         return [
             r for r in events
             if r.get("number") in moved
-            and r.get("event") in ("claim", "reopened", *_TERMINAL)
+            and r.get("event") in ("claim", "reopened", "branch", *_TERMINAL)
             and gitio.dump_line(r) not in known
         ], None
 

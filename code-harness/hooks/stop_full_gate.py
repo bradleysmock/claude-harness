@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lib import (  # noqa: E402  (must follow the sys.path insert above)
     gate_stamp,
+    ledger_events,
     stop_release,
     storage,
     trusted_root,
@@ -73,6 +74,8 @@ class TicketContext:
     worktree_dir: Path
     #: The project directory inside the checkout (root plus the monorepo offset).
     project_dir: Path
+    #: The checkout's branch (ticket 0108), adopted or the claim's own; None for a batch.
+    branch: str | None = None
 
 
 # ── FR-3: the project, found without git ────────────────────────────────────
@@ -181,16 +184,27 @@ def discover_tickets_to_gate(project: Path) -> list[TicketContext]:
         if any(_review_ready(s) for s in statuses):
             name = worktrees.dir_name(entry.branch or "")
             found.append(TicketContext(name, None, entry.path.resolve(), project_dir.resolve()))
+    records: list[dict] | None = None  # the ledger, read at most once (0108)
     for slug, entry in tickets:
-        if slug in members:
-            continue  # gated through its batch worktree
         try:
             status_dir = backend.status_dir(main_project, entry.path, slug)
         except InvalidIdentifier:
-            continue  # not a harness ticket branch
+            status_dir = None
+        if status_dir is None or not (status_dir / "status.md").exists():
+            # Not the claim's own checkout: is the branch adopted by an open
+            # ticket? An unreadable ledger raises, and the caller blocks.
+            if records is None:
+                records = backend.ledger_read(main_project)
+            claimed = ledger_events.ticket_for_branch(records, entry.branch or "")
+            if claimed is None:
+                continue  # not a harness ticket branch, or not adopted
+            slug = claimed
+            status_dir = backend.status_dir(main_project, entry.path, slug)
+        if slug in members:
+            continue  # gated through its batch worktree
         if _review_ready(status_dir):
             found.append(TicketContext(
-                slug, status_dir, entry.path.resolve(), (entry.path / offset).resolve()))
+                slug, status_dir, entry.path.resolve(), (entry.path / offset).resolve(), entry.branch))
     return _narrow(found, read_active(main_project))
 
 
@@ -299,7 +313,8 @@ def collect(project: Path) -> tuple[list[str], Path | None]:
         if suppressions:
             parts.append("=== repair-integrity ===\n" + "\n\n".join(suppressions))
         if parts:
-            sections.append(f"--- {candidate.name} ---\n" + "\n\n".join(parts))
+            on = f"branch: {candidate.branch}\n" if candidate.branch else ""
+            sections.append(f"--- {candidate.name} ---\n{on}" + "\n\n".join(parts))
     return sections, main_project
 
 

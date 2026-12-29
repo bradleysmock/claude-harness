@@ -30,6 +30,7 @@ from lib import (  # noqa: E402  (must follow the sys.path insert above)
     audit,
     gate_stamp,
     gitio,
+    ledger_events,
     retired_tests,
     review_loop,
     settings,
@@ -43,7 +44,7 @@ from lib.gitio import (  # noqa: E402  (same)
     git,
 )
 from lib.storage import layout  # noqa: E402  (same)
-from lib.storage.base import InvalidIdentifier, check_ident  # noqa: E402  (same)
+from lib.storage.base import InvalidIdentifier, StorageError, check_ident  # noqa: E402  (same)
 
 LEDGER_FILE = gitio.LEDGER_FILE
 
@@ -908,6 +909,9 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
     # The smoke test sits between commit and publish: a marker or epoch set
     # meanwhile must stop the push, not just the ledger record after it.
     _backend(repo).check_writable(repo)
+    # Read before the push: once delivered, the ledger no longer lists the
+    # adopted branches as the ticket's (ticket 0108).
+    branches = _branches_to_clear(repo, slug, branch)
     if not gitio.push_current_branch(repo):
         raise RuntimeError(
             f"deliver_publish: pushing the squashed commit to origin was rejected — "
@@ -922,7 +926,23 @@ def deliver_publish(repo: Path, slug: str, branch: str) -> None:
         _append_lifecycle(repo, "delivered", number, {"sha": sha})
     _backend(repo).close_finalize(repo, slug, "delivered")
     _cleanup_delivered(repo, branch)
-    _clear_retired(repo, slug, [branch])
+    _clear_retired(repo, slug, branches)
+
+
+def _branches_to_clear(repo: Path, slug: str, branch: str) -> list[str]:
+    """``branch`` and every branch the ledger adopted for ``slug``'s ticket,
+    whose retirements go with the ticket. A ledger error leaves ``[branch]``,
+    with a warning: the delivery itself must not fail on it."""
+    number = _slug_number(slug)
+    if number is None:
+        return [branch]
+    try:
+        found = ledger_events.ticket_branches(ledger_read(repo), number)
+    except StorageError as exc:
+        print(f"ticket: cannot read the ledger for {slug}'s adopted branches: {exc}; "
+              f"clearing only {branch}'s retired tests", file=sys.stderr)
+        return [branch]
+    return list(dict.fromkeys([branch, *found]))
 
 
 def deliver_squash(repo: Path, branch: str, slug: str, title: str) -> str:
@@ -1073,6 +1093,8 @@ def deliver_squash_batch(
     # the source history — otherwise the squashed commits would survive only locally
     # while their branches are deleted. On a rejected push, stop with everything
     # intact so the lead can rebase and retry.
+    retiring = [batch_branch, *(b for member in members for b in
+                                _branches_to_clear(repo, member["slug"], f"ticket/{member['slug']}"))]
     if not gitio.push_current_branch(repo):
         raise RuntimeError(
             f"deliver_squash_batch: pushing the {len(subjects)} squashed commit(s) to "
@@ -1092,8 +1114,7 @@ def deliver_squash_batch(
     _cleanup_delivered(repo, batch_branch)
     for member in members:
         _cleanup_delivered(repo, f"ticket/{member['slug']}")
-    _clear_retired(repo, members[0]["slug"],
-                   [batch_branch, *(f"ticket/{member['slug']}" for member in members)])
+    _clear_retired(repo, members[0]["slug"], retiring)
     return subjects
 
 
@@ -1124,7 +1145,7 @@ def _full_slug_of(record: dict) -> str:
 def _branch_of(record: dict, full_slug: str) -> str:
     """The record's ledger branch, or the conventional `ticket/<full_slug>` when
     an older/migrated claim record lacks the field."""
-    return record.get("branch", f"ticket/{full_slug}")
+    return record.get("branch") or f"ticket/{full_slug}"
 
 
 def _title_of(record: dict, full_slug: str) -> str:
@@ -1153,7 +1174,11 @@ def _terminate(repo: Path, ident: str, event: str, *, push: bool = True) -> int:
     number = record["number"]
     full_slug = _full_slug_of(record)
     branch = _branch_of(record, full_slug)
-    docs = _read_ticket_docs(repo, full_slug, branch)
+    preferred = ledger_events.ticket_branches(ledger_read(repo), number) or [branch]
+    branches = list(dict.fromkeys([branch, *preferred]))
+    # The documents come from the ticket's checkout: its preferred branch whose
+    # worktree holds the status (ticket 0108), else the claim branch.
+    docs = _read_ticket_docs(repo, full_slug, _checkout_branch(repo, full_slug, preferred) or branch)
     outcome = "cancelled" if event == "cancelled" else "abandoned"
     backend = _backend(repo)
     backend.close_stage(repo, full_slug, outcome)
@@ -1161,8 +1186,23 @@ def _terminate(repo: Path, ident: str, event: str, *, push: bool = True) -> int:
     backend.ledger_close(repo, line, docs, push=push)
     backend.close_finalize(repo, full_slug, outcome)
     _remove_branch_and_worktree(repo, branch, push=push)
-    _clear_retired(repo, full_slug, [branch])
+    _clear_retired(repo, full_slug, branches)
     return number
+
+
+def _checkout_branch(repo: Path, full_slug: str, branches: list[str]) -> str | None:
+    """The first of ``branches`` (in preference order) whose worktree holds
+    ``full_slug``'s status; None when none does."""
+    backend = _backend(repo)
+    for candidate in branches:
+        worktree = worktrees.find(repo, candidate)
+        if worktree is None:
+            continue
+        for directory in (backend.status_dir(repo, worktree, full_slug),
+                          _join_ticket_dir(worktree, Path("."), full_slug)):
+            if (directory / "status.md").is_file():
+                return candidate
+    return None
 
 
 # ── retired tests (ticket 0105) ─────────────────────────────────────────────
@@ -1395,6 +1435,7 @@ def list_tickets(repo: Path) -> list[dict]:
     project = (entries[0].path / offset).resolve()
 
     backend = _backend(repo)
+    preferences = ledger_events.branches_by_number(records)  # one ledger pass (NFR-2)
     out: list[dict] = []
     for num in sorted(claims):
         claim_rec = claims[num]
@@ -1403,11 +1444,16 @@ def list_tickets(repo: Path) -> list[dict]:
         term = terminal.get(num)
         if term == "delivered":
             continue  # surfaced from completed/ below, with its final docs
+        own = ledger_events.claim_branch(claim_rec)
+        # An open ticket is read from its first branch, latest adoption first,
+        # whose worktree holds its status (ticket 0108); a closed one from its
+        # claim branch only, so a leftover adopted worktree cannot override it.
+        branches = preferences.get(num, [own]) if term is None else [own]
         fields: dict[str, str] = {}
-        worktree = worktrees.find(
-            repo, claim_rec.get("branch", f"ticket/{full}"), entries, project
-        )
-        if worktree is not None:
+        for candidate in branches or [own]:
+            worktree = worktrees.find(repo, candidate, entries, project)
+            if worktree is None:
+                continue
             # Where the backend keeps it, else the flat one older checkouts used.
             for directory in (
                 backend.status_dir(repo, worktree, full),
@@ -1417,6 +1463,8 @@ def list_tickets(repo: Path) -> list[dict]:
                 if text is not None:
                     fields = layout.parse_fields(text)
                     break
+            if fields:
+                break
         out.append(
             {
                 "number": format_number(num),
@@ -1426,7 +1474,8 @@ def list_tickets(repo: Path) -> list[dict]:
                 "owner": fields.get("owner", claim_rec.get("owner", "")),
                 "effort": fields.get("effort"),
                 "depends_on": fields.get("depends-on", fields.get("depends_on", "")),
-                "branch": claim_rec.get("branch", f"ticket/{full}"),
+                "branch": own,
+                "branches": branches or [own],
                 "completed": term in ("cancelled", "abandoned"),
                 "updated": fields.get("updated", ""),
             }
@@ -1448,6 +1497,7 @@ def list_tickets(repo: Path) -> list[dict]:
                 "effort": fields.get("effort"),
                 "depends_on": fields.get("depends-on", fields.get("depends_on", "")),
                 "branch": fields.get("branch", f"ticket/{ref.slug}"),
+                "branches": [fields.get("branch", f"ticket/{ref.slug}")],
                 "updated": fields.get("updated", ""),
                 "completed": True,
             }
