@@ -13,20 +13,20 @@
   },
   "requirements.md": {
    "chunks": [
-    8293512354
+    8293587186
    ],
-   "digest": "4304ac2c0abda87c4b26de76a82746d152fcfe6085befe9e18c0a54fd2135009",
+   "digest": "ae81d7500137173371e0677b8eb478a926d29c4a05acc1ee32e6ae9e1f4e600c",
    "parts": [
-    "4304ac2c0abda87c4b26de76a82746d152fcfe6085befe9e18c0a54fd2135009"
+    "ae81d7500137173371e0677b8eb478a926d29c4a05acc1ee32e6ae9e1f4e600c"
    ]
   },
   "solution.md": {
    "chunks": [
-    8293512846
+    8293587751
    ],
-   "digest": "07ffc0ba6ae1cf0895f5466d181b9c5c9587e8854d17f95debae8ae09e2182bc",
+   "digest": "4cd31f8fb61e6f5ea22aa958471a412a0c11d464259176696e5facd189684092",
    "parts": [
-    "07ffc0ba6ae1cf0895f5466d181b9c5c9587e8854d17f95debae8ae09e2182bc"
+    "4cd31f8fb61e6f5ea22aa958471a412a0c11d464259176696e5facd189684092"
    ]
   }
  },
@@ -37,28 +37,9 @@
  },
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
- "obsolete": [],
- "pending": {
-  "docs": {
-   "requirements.md": {
-    "chunks": [
-     8293587186
-    ],
-    "digest": "ae81d7500137173371e0677b8eb478a926d29c4a05acc1ee32e6ae9e1f4e600c",
-    "parts": [
-     "ae81d7500137173371e0677b8eb478a926d29c4a05acc1ee32e6ae9e1f4e600c"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8293587751
-    ],
-    "digest": "4cd31f8fb61e6f5ea22aa958471a412a0c11d464259176696e5facd189684092",
-    "parts": [
-     "4cd31f8fb61e6f5ea22aa958471a412a0c11d464259176696e5facd189684092"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "obsolete": [
+  8293512354,
+  8293512846
+ ],
+ "pending": null
 }
