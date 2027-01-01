@@ -8,6 +8,8 @@ Choose or change where tickets are stored (`/storage`).
 | `local` | untracked, in this clone only | no: documents never leave the machine; titles, slugs, and lead-approved learnings still do |
 | `github` | one issue per ticket; a gitignored cache here | yes: through the issues, and control records on `harness-tickets` |
 
+A project with no `[tickets]` setting whose ignore rules cover `.tickets/`, with nothing under it tracked, is `local` without a migration: ticket files sit under `.tickets/local/` in the main project dir, and stay there.
+
 Run every command from the main project root. Always show its full output to the lead, including every colliding or refused ticket.
 
 ## Migrate the project
