@@ -4,7 +4,7 @@
  "docs": {},
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
-  "status.md": "status: claimed\nticket: 0111\ntitle: Load-proof timing tests, git-exact exclude matching, adopted-branch batch test\nbranch: ticket/0111-load-proof-tests-exclude-matching\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2027-01-01\ntype: bug\neffort: small\n"
+  "status.md": "status: solution\nticket: 0111\ntitle: Load-proof timing tests, git-exact exclude matching, adopted-branch batch test\nbranch: ticket/0111-load-proof-tests-exclude-matching\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2027-01-01\ntype: bug\neffort: small\n"
  },
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
