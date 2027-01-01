@@ -217,3 +217,4 @@
 {"event":"delivered","number":110,"sha":"665e1e8c5840cbc007b87dec290df0a6bb4309ee","ts":"2026-12-28T21:24:04+00:00"}
 {"event":"delivered","number":108,"sha":"a4295447f7a1906d396e11528fbcd4ca88f49c6c","ts":"2026-12-29T10:32:00+00:00"}
 {"event":"delivered","number":109,"sha":"d8858239664c7e8927427b3a89d9c58e3ef93af3","ts":"2027-01-01T04:10:34+00:00"}
+{"event":"claim","number":111,"slug":"load-proof-tests-exclude-matching","title":"Load-proof timing tests, git-exact exclude matching, adopted-branch batch test","owner":"bradleysmock@gmail.com","branch":"ticket/0111-load-proof-tests-exclude-matching","ts":"2027-01-01T22:56:54+00:00"}
