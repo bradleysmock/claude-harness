@@ -48,12 +48,11 @@ from lib.storage.base import InvalidIdentifier, StorageError, check_ident  # noq
 
 LEDGER_FILE = gitio.LEDGER_FILE
 
-# ── local same-machine claim lock (.tickets/.ticket.lock) ──────────────────
+# ── the claim lock (<git common dir>/harness/ticket.lock) ──────────────────
 # Guards `claim()`'s number-scan-through-branch-creation critical section
-# against concurrent same-machine claims (concurrent autopilots are routine);
-# the ledger's push-first-wins race remains the cross-machine arbiter. Path
-# and `pid:epoch` content format are unchanged from the prior hand-run Bash
-# protocol — only the acquire/steal/heartbeat/release logic moved into Python.
+# against concurrent claims from any checkout or worktree of the repository
+# (concurrent autopilots are routine); the ledger's push-first-wins race
+# remains the cross-machine arbiter. The lock holds `pid:epoch`.
 #: Older than any claim transaction can take (fetch + push + fetch, with
 #: gitio's timeouts), so a live claim's lock is never stolen as stale.
 _LOCK_STALE_SECONDS = 180
@@ -238,25 +237,23 @@ def _create_branch_and_worktree(
     _backend(repo).materialize_claim(repo, full_slug, stub, push=push)
 
 
-def _lock_path(tickets_root: Path) -> Path:
-    """The legacy per-checkout lock, `<tickets root>/.ticket.lock`."""
-    return tickets_root / ".ticket.lock"
-
-
 def _shared_lock_path(repo: Path) -> Path | None:
     """The repository-wide lock in the git common directory (ticket 0103, FR-4);
-    None outside git."""
+    None when the common directory cannot be resolved: outside git, or git
+    failed or timed out."""
     common = gate_stamp.common_dir(repo)
     return None if common is None else common / "harness" / "ticket.lock"
 
 
 def _claim_locks(repo: Path) -> list[Path]:
-    """The locks a claim holds, in acquisition order: the shared lock, then the
-    legacy one. Holding both keeps a session still running older code, which
-    takes only the legacy lock, excluded during the transition."""
-    legacy = _lock_path(layout.tickets_root(repo))
+    """The locks a claim holds: the repository-wide one (ticket 0109). Raises
+    when the git common directory cannot be resolved, rather than locking
+    nothing other checkouts would see."""
     shared = _shared_lock_path(repo)
-    return [legacy] if shared is None else [shared, legacy]
+    if shared is None:
+        raise RuntimeError(f"cannot resolve the git common directory for {repo}; "
+                           "claims need it for their lock")
+    return [shared]
 
 
 def _parse_lock_content(text: str) -> tuple[int, int] | None:
@@ -458,7 +455,7 @@ def claim(
     Ticket 0103: the ledger is pushed by default and the ticket branch is not
     (`push=` sets both, for older callers). The number also skips any held by a
     `ticket/NNNN-*` branch or a ticket directory. The claim holds the
-    repository-wide lock (plus the legacy per-checkout one). If anything after
+    repository-wide lock. If anything after
     the ledger append fails, the claim is undone, its number is recorded as
     abandoned, and :class:`ClaimFailed` is raised.
 

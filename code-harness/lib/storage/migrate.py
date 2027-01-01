@@ -992,7 +992,7 @@ def _this_clone(
     main: Path, to: str, current: str, project: settings.TicketSettings,
     override: str | None, *, apply: bool, confirm: bool,
 ) -> Report:
-    """Into or out of the per-clone override. Holds the local lock; writes no
+    """Into or out of the per-clone override. Holds the repository-wide claim lock; writes no
     marker or epoch and removes nothing shared."""
     from lib import ticket  # the claim lock lives there; ticket imports storage
 

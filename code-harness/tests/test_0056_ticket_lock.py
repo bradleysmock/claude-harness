@@ -379,6 +379,7 @@ def test_two_interleaved_acquisitions_never_both_hold(
 def test_claim_lock_absent_after_success(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     ticket.claim(repo, "widget", "Widget")
+    assert [lock.exists() for lock in ticket._claim_locks(repo)] == [False]
     assert not (repo / ".tickets" / ".ticket.lock").exists()
 
 
@@ -402,7 +403,7 @@ def test_claim_lock_released_and_exception_propagates_on_forced_failure(
     monkeypatch.setattr(ticket, "ledger_append", _boom)
     with pytest.raises(RuntimeError, match="boom"):
         ticket.claim(repo, "widget", "Widget")
-    assert not (repo / ".tickets" / ".ticket.lock").exists()  # released despite the raise
+    assert not ticket._claim_locks(repo)[0].exists()  # released despite the raise
 
 
 def test_claim_heartbeats_each_renumber_iteration(
@@ -418,7 +419,7 @@ def test_claim_heartbeats_each_renumber_iteration(
         for _ in range(3):  # simulate 3 renumber/retry iterations
             clock.now += 10
             _, result = build([])
-            seen_epochs.append((repo_ / ".tickets" / ".ticket.lock").read_text(encoding="utf-8"))
+            seen_epochs.append(ticket._claim_locks(repo_)[0].read_text(encoding="utf-8"))
         return result
 
     monkeypatch.setattr(ticket, "ledger_append", _fake_ledger_append)
@@ -441,7 +442,7 @@ def test_claim_lost_ownership_mid_build_raises_before_writing(
     def _fake_ledger_append(repo_, build, *, push, max_retries):
         nonlocal reached_return
         # A successor steals the lock before this iteration's heartbeat runs.
-        (repo_ / ".tickets" / ".ticket.lock").write_text(f"{successor_pid}:1", encoding="utf-8")
+        ticket._claim_locks(repo_)[0].write_text(f"{successor_pid}:1", encoding="utf-8")
         build([])  # must raise — must not reach the line below
         reached_return = True
         return None
@@ -451,7 +452,7 @@ def test_claim_lost_ownership_mid_build_raises_before_writing(
         ticket.claim(repo, "widget", "Widget")
     assert reached_return is False
     # the successor's lock must survive claim()'s finally untouched
-    assert (repo / ".tickets" / ".ticket.lock").read_text(encoding="utf-8") == f"{successor_pid}:1"
+    assert ticket._claim_locks(repo)[0].read_text(encoding="utf-8") == f"{successor_pid}:1"
     assert "no longer owned" in capsys.readouterr().err
 
 
@@ -526,6 +527,7 @@ def test_guard_does_not_ignore_unrelated_stale_substring(tmp_path: Path) -> None
 
 def test_harness_reference_lock_line_notes_claim_manages_it() -> None:
     text = (_REPO_ROOT / "context" / "harness-reference.md").read_text(encoding="utf-8")
-    lock_line = next(line for line in text.splitlines() if ".ticket.lock " in line)
+    lock_line = next((line for line in text.splitlines() if "harness/ticket.lock" in line), None)
+    assert lock_line is not None
     assert "claim()" in lock_line
     assert "pid:epoch" in lock_line

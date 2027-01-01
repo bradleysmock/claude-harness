@@ -122,7 +122,7 @@ def test_a_pushed_branch_is_deleted_from_origin_on_undo(tmp_path: Path, monkeypa
 def test_a_lost_heartbeat_after_the_append_undoes_the_claim(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     project = make_repo(tmp_path / "repo")
-    beats = iter([True, True, False, False])  # build's beats pass, the one before materialize fails
+    beats = iter([True, False, False])  # build's beat passes, the one before materialize fails
     monkeypatch.setattr(ticket, "_heartbeat_ticket_lock", lambda lock: next(beats))
     with pytest.raises(ticket.ClaimFailed, match="lock ownership"):
         ticket.claim(project, "widget", "Widget")
@@ -178,7 +178,7 @@ def test_a_lost_lock_still_releases_the_locks_it_owns(tmp_path: Path, monkeypatc
     monkeypatch.setattr(ticket, "_heartbeat_ticket_lock", lambda lock: False)
     with pytest.raises(ticket._LockOwnershipLost):
         ticket.claim(project, "widget", "Widget")
-    assert [lock.exists() for lock in ticket._claim_locks(project)] == [False, False]
+    assert [lock.exists() for lock in ticket._claim_locks(project)] == [False]
 
 
 def test_a_nested_project_counts_its_own_ticket_directories(tmp_path: Path) -> None:

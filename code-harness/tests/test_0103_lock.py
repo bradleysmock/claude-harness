@@ -1,5 +1,5 @@
-"""Ticket 0103 FR-4: one claim lock per repository, in the git common directory,
-held together with the legacy per-checkout lock during the transition."""
+"""Ticket 0103 FR-4: one claim lock per repository, in the git common directory
+(the legacy per-checkout lock was dropped by ticket 0109)."""
 from __future__ import annotations
 
 import os
@@ -30,23 +30,18 @@ def test_every_checkout_shares_the_lock_in_the_common_dir(tmp_path: Path) -> Non
     linked = tmp_path / "linked"
     git(project, "worktree", "add", "-q", "-b", "side", str(linked))
     shared = project / ".git" / "harness" / "ticket.lock"
-    assert ticket._claim_locks(project) == [shared, project / ".tickets" / ".ticket.lock"]
+    assert ticket._claim_locks(project) == [shared]
     assert ticket._claim_locks(linked)[0] == shared
 
 
-@pytest.mark.parametrize("which", ["shared", "legacy"])
-def test_a_held_lock_makes_a_claim_wait_then_time_out(
-        tmp_path: Path, quick: None, which: str) -> None:
+def test_a_held_lock_makes_a_claim_wait_then_time_out(tmp_path: Path, quick: None) -> None:
     project = make_repo(tmp_path / "repo")
-    shared, legacy = ticket._claim_locks(project)
-    held = shared if which == "shared" else legacy
+    [held] = ticket._claim_locks(project)
     live(held)
     with pytest.raises(RuntimeError, match=f"timed out acquiring {held}"):
         ticket.claim(project, "widget", "Widget", push_ledger=False)
     assert events(project, "claim") == []
     assert held.exists()
-    other = legacy if which == "shared" else shared
-    assert not other.exists()  # what was taken first is released
 
 
 def test_a_claim_from_a_linked_worktree_waits_for_the_main_checkouts_claim(
@@ -59,10 +54,11 @@ def test_a_claim_from_a_linked_worktree_waits_for_the_main_checkouts_claim(
         ticket.claim(linked, "widget", "Widget", push_ledger=False)
 
 
-def test_a_claim_releases_both_locks(tmp_path: Path) -> None:
+def test_a_claim_releases_its_lock(tmp_path: Path) -> None:
     project = make_repo(tmp_path / "repo")
     ticket.claim(project, "widget", "Widget", push_ledger=False)
-    assert [lock.exists() for lock in ticket._claim_locks(project)] == [False, False]
+    assert [lock.exists() for lock in ticket._claim_locks(project)] == [False]
+    assert not (project / ".tickets" / ".ticket.lock").exists()
 
 
 def test_stale_temps_are_reaped_beside_the_shared_lock(tmp_path: Path) -> None:
@@ -80,7 +76,7 @@ def test_stale_temps_are_reaped_beside_the_shared_lock(tmp_path: Path) -> None:
 def test_a_claim_takes_the_shared_lock_first_and_releases_it_last(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     project = make_repo(tmp_path / "repo")
-    shared, legacy = ticket._claim_locks(project)
+    [shared] = ticket._claim_locks(project)
     seen: list[tuple[str, Path]] = []
     acquire, release = ticket._acquire_ticket_lock, ticket._release_ticket_lock
 
@@ -95,5 +91,4 @@ def test_a_claim_takes_the_shared_lock_first_and_releases_it_last(
     monkeypatch.setattr(ticket, "_acquire_ticket_lock", acquiring)
     monkeypatch.setattr(ticket, "_release_ticket_lock", releasing)
     ticket.claim(project, "widget", "Widget", push_ledger=False)
-    assert seen == [("acquire", shared), ("acquire", legacy),
-                    ("release", legacy), ("release", shared)]
+    assert seen == [("acquire", shared), ("release", shared)]

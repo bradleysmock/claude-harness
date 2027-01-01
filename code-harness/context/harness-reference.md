@@ -10,7 +10,7 @@ All SDLC work is tracked under `.tickets/`.
 
 ```
 .tickets/
-  .ticket.lock       # legacy claim lock, still taken during the transition; the main one is <git common dir>/harness/ticket.lock (ticket 0103). `claim()` acquires/releases both itself (atomic O_CREAT|O_EXCL, rename-verify steal; pid:epoch content)
+  .ticket.lock       # leftover from releases before 1.14.0; nothing takes it (ticket 0109). The claim lock is <git common dir>/harness/ticket.lock (ticket 0103): `claim()` acquires/releases it itself (atomic O_CREAT|O_EXCL, rename-verify steal; pid:epoch content)
   .active            # Active session ticket slug (scopes stop hook)
   _standards.md
   _learnings.md
