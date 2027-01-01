@@ -38,5 +38,18 @@
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "solution.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "3af0422cc46787f3cd0b1c3789c813229c0ececc4867344ae828cc00b777e9d3",
+    "parts": [
+     "3af0422cc46787f3cd0b1c3789c813229c0ececc4867344ae828cc00b777e9d3"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
