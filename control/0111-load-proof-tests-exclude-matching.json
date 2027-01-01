@@ -1,7 +1,35 @@
 {
  "approval": null,
  "closed": null,
- "docs": {},
+ "docs": {
+  "problem.md": {
+   "chunks": [
+    0
+   ],
+   "digest": "7d8f4a3ce6d60661eb848bcc753963e0a14b6873472f3b09836546a19caa1210",
+   "parts": [
+    "7d8f4a3ce6d60661eb848bcc753963e0a14b6873472f3b09836546a19caa1210"
+   ]
+  },
+  "requirements.md": {
+   "chunks": [
+    8293032157
+   ],
+   "digest": "84d94a06d55b813569ca5ad01d147be90c91e7614ead173a4dfbc34bf6a7abfa",
+   "parts": [
+    "84d94a06d55b813569ca5ad01d147be90c91e7614ead173a4dfbc34bf6a7abfa"
+   ]
+  },
+  "solution.md": {
+   "chunks": [
+    8293032586
+   ],
+   "digest": "5d7dc16c416e294fc3e8595bd137f2333d998db089bc47be3eee84b0d7dd9a79",
+   "parts": [
+    "5d7dc16c416e294fc3e8595bd137f2333d998db089bc47be3eee84b0d7dd9a79"
+   ]
+  }
+ },
  "epoch": "8f445dacbf594eb29062f4975a051f8d",
  "files": {
   "status.md": "status: solution\nticket: 0111\ntitle: Load-proof timing tests, git-exact exclude matching, adopted-branch batch test\nbranch: ticket/0111-load-proof-tests-exclude-matching\nowner: bradleysmock@gmail.com\nsource: local\nexternal_id:\nupdated: 2027-01-01\ntype: bug\neffort: small\n"
@@ -9,36 +37,5 @@
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "problem.md": {
-    "chunks": [
-     0
-    ],
-    "digest": "7d8f4a3ce6d60661eb848bcc753963e0a14b6873472f3b09836546a19caa1210",
-    "parts": [
-     "7d8f4a3ce6d60661eb848bcc753963e0a14b6873472f3b09836546a19caa1210"
-    ]
-   },
-   "requirements.md": {
-    "chunks": [
-     8293032157
-    ],
-    "digest": "84d94a06d55b813569ca5ad01d147be90c91e7614ead173a4dfbc34bf6a7abfa",
-    "parts": [
-     "84d94a06d55b813569ca5ad01d147be90c91e7614ead173a4dfbc34bf6a7abfa"
-    ]
-   },
-   "solution.md": {
-    "chunks": [
-     8293032586
-    ],
-    "digest": "5d7dc16c416e294fc3e8595bd137f2333d998db089bc47be3eee84b0d7dd9a79",
-    "parts": [
-     "5d7dc16c416e294fc3e8595bd137f2333d998db089bc47be3eee84b0d7dd9a79"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
