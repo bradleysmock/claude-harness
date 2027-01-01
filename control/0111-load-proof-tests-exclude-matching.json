@@ -5,6 +5,15 @@
  },
  "closed": null,
  "docs": {
+  "critic-findings.md": {
+   "chunks": [
+    8294064052
+   ],
+   "digest": "7a110cd43d9ac5d47842bc8db9e154d99a9ab143961dcf5dc0a3698f765d6efb",
+   "parts": [
+    "7a110cd43d9ac5d47842bc8db9e154d99a9ab143961dcf5dc0a3698f765d6efb"
+   ]
+  },
   "problem.md": {
    "chunks": [
     0
@@ -41,18 +50,5 @@
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
  "obsolete": [],
- "pending": {
-  "docs": {
-   "critic-findings.md": {
-    "chunks": [
-     8294064052
-    ],
-    "digest": "7a110cd43d9ac5d47842bc8db9e154d99a9ab143961dcf5dc0a3698f765d6efb",
-    "parts": [
-     "7a110cd43d9ac5d47842bc8db9e154d99a9ab143961dcf5dc0a3698f765d6efb"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "pending": null
 }
