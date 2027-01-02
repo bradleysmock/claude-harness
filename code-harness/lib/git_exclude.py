@@ -97,22 +97,49 @@ def replace_atomically(path: Path, text: str) -> None:
         raise
 
 
+def _trim_trailing_spaces(line: str) -> str:
+    """Git's ``trim_trailing_spaces`` (``dir.c``): drop the trailing spaces, but
+    not one escaped by a backslash; a backslash escapes whatever follows it."""
+    end, i = 0, 0
+    while i < len(line):
+        if line[i] == "\\":
+            i += 2  # the backslash and the character it escapes both stay
+            end = min(i, len(line))
+            continue
+        i += 1
+        if line[i - 1] != " ":
+            end = i
+    return line[:end]
+
+
+def _normalized(line: str, first: bool) -> str:
+    """``line`` as git reads it from the file: a UTF-8 BOM is skipped at the start
+    of the file only, then one trailing CR is dropped, then trailing spaces."""
+    if first:
+        line = line.removeprefix("\ufeff")
+    return _trim_trailing_spaces(line.removesuffix("\r"))
+
+
 def _checked(lines: Iterable[str]) -> list[str]:
     wanted = list(lines)
     for line in wanted:
         if not line or "\n" in line or "\r" in line:
             raise ValueError(f"not a single exclude line: {line!r}")
+        # first=True is the strictest reading (it also strips a BOM), so a line
+        # passes only if git reads it as written wherever it lands in the file.
+        if _normalized(line, first=True) != line:
+            raise ValueError(f"git would not read the exclude line as written: {line!r}")
     return wanted
 
 
 def add(repo: Path, lines: Iterable[str]) -> list[str]:
-    """Append each of ``lines`` the file does not already hold; return those added."""
+    """Append each of ``lines`` git does not already read in the file; return those added."""
     wanted = _checked(lines)
     common = _common_dir(repo)
     path = _target(common)
     with _locked(common):
         text = _read(path)
-        present = {line.removesuffix("\r") for line in _lines(text)}  # git strips a CR
+        present = {_normalized(line, i == 0) for i, line in enumerate(_lines(text))}
         added = [line for line in dict.fromkeys(wanted) if line not in present]
         if added:
             separator = "" if not text or text.endswith("\n") else "\n"
@@ -121,7 +148,11 @@ def add(repo: Path, lines: Iterable[str]) -> list[str]:
 
 
 def remove(repo: Path, lines: Iterable[str]) -> list[str]:
-    """Drop every whole-line occurrence of each of ``lines``; return those removed."""
+    """Drop every line git reads as one of ``lines``; return those removed.
+
+    Kept lines are written back unchanged. A BOM-prefixed line that was not first
+    and becomes first is kept as written, so git then reads it without the BOM:
+    only a hand edit puts a BOM mid-file, and rewriting its bytes would be worse."""
     unwanted = set(_checked(lines))
     common = _common_dir(repo)
     path = _target(common)
@@ -129,9 +160,9 @@ def remove(repo: Path, lines: Iterable[str]) -> list[str]:
         if not path.exists():
             return []
         kept, removed = [], []
-        for line in _lines(_read(path)):
-            if line.removesuffix("\r") in unwanted:  # git strips a CR
-                removed.append(line.removesuffix("\r"))
+        for i, line in enumerate(_lines(_read(path))):
+            if (normal := _normalized(line, i == 0)) in unwanted:
+                removed.append(normal)
             else:
                 kept.append(line)
         if removed:

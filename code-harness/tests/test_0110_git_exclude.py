@@ -380,3 +380,75 @@ def test_the_callers_no_longer_write_the_file_themselves() -> None:
             if function is retired_tests.ensure_ignored and banned == "rev-parse":
                 continue  # it still reads --show-prefix for the entry
             assert banned not in body, (function.__qualname__, banned)
+
+
+# ── Ticket 0111: git's normalization of a line ─────────────────────────────
+
+def _write_bytes(repo: Path, text: str) -> None:
+    _exclude(repo).write_bytes(text.encode("utf-8"))
+
+
+def _read_bytes(repo: Path) -> str:
+    return _exclude(repo).read_bytes().decode("utf-8")
+
+
+def test_unescaped_trailing_spaces_match(repo: Path) -> None:  # AC-1
+    _write_bytes(repo, "/x/  \n")
+    assert git_exclude.add(repo, ["/x/"]) == []
+    assert git_exclude.remove(repo, ["/x/"]) == ["/x/"]
+    assert _read_bytes(repo) == ""
+
+
+def test_a_bom_on_the_first_line_matches_and_is_kept(repo: Path) -> None:  # AC-2
+    _write_bytes(repo, "\ufeff/x/\n/y/\n")
+    assert git_exclude.add(repo, ["/x/"]) == []
+    assert git_exclude.remove(repo, ["/y/"]) == ["/y/"]
+    assert _read_bytes(repo) == "\ufeff/x/\n"
+
+
+def test_removing_the_bom_line_leaves_exactly_the_rest(repo: Path) -> None:  # AC-2
+    _write_bytes(repo, "\ufeff/x/\n/y/\n")
+    assert git_exclude.remove(repo, ["/x/"]) == ["/x/"]
+    assert _read_bytes(repo) == "/y/\n"
+
+
+@pytest.mark.parametrize(("line", "wanted", "matches"), [
+    ("/x/\\ ", "/x/", False),        # an escaped space stays  (AC-3)
+    ("/x/\\  ", "/x/\\ ", True),     # ... and only the unescaped one goes
+    ("foo\\\\ ", "foo\\\\", True),   # an escaped backslash does not escape the space
+    ("/x/ \r", "/x/", True),         # the CR goes first, then the spaces  (AC-4)
+    ("/x/\r ", "/x/", False),        # a space after the CR is not trailing whitespace before it
+    ("/x/\t", "/x/", False),         # git trims spaces only
+])
+def test_trailing_whitespace_follows_git(repo: Path, line: str, wanted: str, matches: bool) -> None:
+    _write_bytes(repo, f"/keep/\n{line}\n")
+    assert git_exclude.add(repo, [wanted]) == ([] if matches else [wanted])
+    _write_bytes(repo, f"/keep/\n{line}\n")
+    assert git_exclude.remove(repo, [wanted]) == ([wanted] if matches else [])
+
+
+def test_a_bom_after_the_first_line_is_part_of_the_line(repo: Path) -> None:  # AC-5
+    _write_bytes(repo, "/y/\n\ufeff/x/\n")
+    assert git_exclude.add(repo, ["/x/"]) == ["/x/"]
+    _write_bytes(repo, "/y/\n\ufeff/x/\n")
+    assert git_exclude.remove(repo, ["/y/"]) == ["/y/"]
+    # Kept as written, though git now reads it without the BOM (documented).
+    assert _read_bytes(repo) == "\ufeff/x/\n"
+
+
+@pytest.mark.parametrize("line", ["/x/ ", "\ufeff/x/"])
+def test_a_line_git_would_normalize_is_refused(repo: Path, line: str) -> None:  # AC-6
+    _write_bytes(repo, "/a/\n")
+    with pytest.raises(ValueError):
+        git_exclude.add(repo, [line])
+    with pytest.raises(ValueError):
+        git_exclude.remove(repo, [line])
+    assert _read_bytes(repo) == "/a/\n"
+
+
+def test_nothing_matching_does_not_rewrite(repo: Path) -> None:
+    _write_bytes(repo, "\ufeff/a/  \n/b/\\ \n")
+    before = os.stat(_exclude(repo)).st_ino
+    assert git_exclude.remove(repo, ["/c/"]) == []
+    assert os.stat(_exclude(repo)).st_ino == before
+    assert _read_bytes(repo) == "\ufeff/a/  \n/b/\\ \n"

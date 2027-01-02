@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pytest
+from timing_support import best_of
 
 from lib import ticket_templates as tt
 
@@ -226,9 +226,12 @@ def test_format_type_field_generic() -> None:
 
 def test_load_template_absent_dir_is_fast(tmp_path: Path) -> None:
     absent = tmp_path / "_templates"  # never created
-    start = time.perf_counter()
-    for _ in range(100):
-        assert tt.load_template("bug", absent) == []
-    elapsed_ms = (time.perf_counter() - start) * 1000
-    # Relaxed CI threshold (NFR-1 documents 10ms local / 50ms CI).
+    assert tt.load_template("bug", absent) == []
+
+    def hundred() -> None:
+        for _ in range(100):
+            tt.load_template("bug", absent)
+    # Relaxed CI threshold (NFR-1 documents 10ms local / 50ms CI); CPU time,
+    # best of a few runs, so a loaded machine does not fail it (ticket 0111).
+    elapsed_ms = best_of(hundred, budget=0.050) * 1000
     assert elapsed_ms < 50.0, f"100 iterations took {elapsed_ms:.1f}ms"

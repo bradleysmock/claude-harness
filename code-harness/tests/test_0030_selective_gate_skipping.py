@@ -8,9 +8,10 @@ fail-fast interaction (FR-9), init threading, the server changed_files parameter
 from __future__ import annotations
 
 import inspect
-import time
 from pathlib import Path
 from types import SimpleNamespace
+
+from timing_support import best_of
 
 import gates
 from gates import go as gomod
@@ -73,11 +74,8 @@ def test_perf_budget_10k_files(  # NFR-1: < 10 ms for 10k files x 5 patterns
 ) -> None:
     files = [f"src/pkg/module_{i}.rs" for i in range(10_000)]
     pats = ["*.py", "*.pyi", "*.ts", "*.tsx", "*.js"]  # deliberately no match
-    has_scope_match(files, pats)  # warm
-    best = min(
-        (lambda s: (has_scope_match(files, pats), time.perf_counter() - s)[1])(time.perf_counter())
-        for _ in range(10)
-    )
+    assert has_scope_match(files, pats) is False
+    best = best_of(lambda: has_scope_match(files, pats), budget=0.010, repeats=10)
     assert best < 0.010, f"scope match took {best * 1e3:.2f} ms (> 10 ms budget)"
 
 

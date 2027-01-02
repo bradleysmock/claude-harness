@@ -1,15 +1,14 @@
 """Tests for ticket_deps.py — dependency parsing, cycle detection, layering, Mermaid."""
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pytest
+from timing_support import best_of
 
 from lib.ticket_deps import (
     MERMAID_UNSAFE_CHARS,
     TicketCyclicDependencyError,
-    TicketGraph,
     TicketInfo,
     assert_acyclic,
     assert_acyclic_with_proposed,
@@ -369,15 +368,11 @@ def test_cycle_and_topo_perf_200_nodes():
         infos[num] = _info(num, deps=deps)
     graph = build_graph(infos)
 
-    best = min(
-        _time_once(graph) for _ in range(5)
-    )
-    # NFR-1 target is < 50 ms; assert a generous non-flaky ceiling.
-    assert best < 0.05, f"cycle+topo took {best * 1000:.2f} ms (target < 50 ms)"
-
-
-def _time_once(graph: TicketGraph) -> float:
-    start = time.perf_counter()
     assert check_cycle(graph) is None
-    topo_layers(graph)
-    return time.perf_counter() - start
+
+    def cycle_and_topo() -> None:
+        check_cycle(graph)
+        topo_layers(graph)
+    best = best_of(cycle_and_topo, budget=0.05)
+    # NFR-1 target is < 50 ms.
+    assert best < 0.05, f"cycle+topo took {best * 1000:.2f} ms (target < 50 ms)"

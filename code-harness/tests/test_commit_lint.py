@@ -8,10 +8,10 @@ build a throwaway git repo under ``tmp_path`` and call ``run()`` end-to-end
 from __future__ import annotations
 
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
+from timing_support import best_of
 
 from gates.commit_lint import (
     DEFAULT_ALLOWED_TYPES,
@@ -71,10 +71,11 @@ def test_pattern_is_not_redos_prone() -> None:
     # D-01: an adversarial 200-char subject must match in well under 100ms.
     adversarial = "feat" + "(" * 50 + "x" * 150
     pattern = _compile_subject_pattern(CommitLintConfig())
-    start = time.monotonic()
-    for _ in range(200):
-        pattern.match(adversarial[:200])
-    assert (time.monotonic() - start) < 0.1
+    def match_200() -> None:
+        for _ in range(200):
+            pattern.match(adversarial[:200])
+    elapsed = best_of(match_200, budget=0.1)
+    assert elapsed < 0.1, f"200 matches took {elapsed * 1000:.1f}ms"
 
 
 # ── Unit: _standards.md parsing (FR-9, D2-04) ────────────────────────────────

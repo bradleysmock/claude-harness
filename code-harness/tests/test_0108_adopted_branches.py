@@ -10,9 +10,18 @@ from pathlib import Path
 
 import pytest
 from gh_support import claim, git, install, make_github, make_repo
+from review_support import clean_round
 from test_0099_hook import _batch, run_hook, stamp
 
-from lib import autopilot_watch, gitio, retired_tests, storage, ticket, worktrees
+from lib import (
+    autopilot_watch,
+    gate_stamp,
+    gitio,
+    retired_tests,
+    storage,
+    ticket,
+    worktrees,
+)
 from lib.storage import layout
 from lib.storage.base import StorageReadError
 
@@ -337,6 +346,74 @@ def test_deliver_publish_falls_back_to_the_claim_branch_on_a_ledger_error(
     branches = {e.branch for e in retired_tests.load(t)}
     assert f"ticket/{slug}" not in branches and "ticket/0001-impl" in branches
     assert "ledger unreadable" in capsys.readouterr().err
+
+
+# ── Ticket 0111: an adopted branch's retirements in a batch delivery ────────
+
+def _adopted_batch(project: Path, adopter: int) -> tuple[list[dict], Path]:
+    """A two-member batch, ``[alpha, beta]``, where member ``adopter`` adopted
+    ``ticket/<nnnn>-impl``. Both delivery checks are met for real: the batch is
+    reviewed, and stamped after the retirements so the stamp covers them (the
+    ``reviewed`` fixture would re-stamp without them and be refused)."""
+    slugs = [claim(project, "alpha")[0], claim(project, "beta")[0]]
+    adopted = f"ticket/{slugs[adopter][:4]}-impl"
+    adopted_worktree(project, slugs[adopter], adopted)
+    first, second = slugs
+    batch = worktrees.create(project, f"batch/{first}", f"ticket/{first}")
+    batch_project = batch / worktrees.project_offset(project)
+    # What a real batch's member import leaves on the tip.
+    git(batch, "checkout", f"ticket/{second}", "--",
+        str(batch_project / layout.TICKETS_DIR / second))
+    members = []
+    for slug in slugs:
+        (batch_project / f"{slug[5:]}.py").write_text("VALUE = 1\n", encoding="utf-8")
+        git(batch, "add", "-A")
+        git(batch, "commit", "-qm", f"feat: {slug}")
+        members.append({"slug": slug, "title": slug, "head": git(batch, "rev-parse", "HEAD")})
+    clean_round(project, first, "batch", branch=f"batch/{first}", members=slugs)
+    t = _retire(project, adopted)
+    for branch in (f"ticket/{first}", f"ticket/{second}", f"batch/{first}", "ticket/other"):
+        _retire(project, branch)
+    gate_stamp.record(batch_project, worktrees.main_project_dir(project),
+                      gate_stamp.digest(batch_project), "promote", [], branch=f"batch/{first}")
+    return members, t
+
+
+def _deliver_batch(project: Path, members: list[dict], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gitio, "push_current_branch", lambda _repo: True)
+    monkeypatch.setattr(ticket, "_cleanup_delivered", lambda _repo, _branch: None)
+    ticket.deliver_squash_batch(project, f"batch/{members[0]['slug']}", members)
+
+
+def test_batch_delivery_clears_the_adopted_branchs_retirements(
+        committed: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    members, t = _adopted_batch(committed, adopter=0)
+    _deliver_batch(committed, members, monkeypatch)
+    assert {e.branch for e in retired_tests.load(t)} == {"ticket/other"}
+
+
+@pytest.mark.parametrize("adopter", [0, 1])
+def test_batch_delivery_falls_back_to_the_claim_branches_on_a_ledger_error(
+        committed: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        adopter: int) -> None:
+    members, t = _adopted_batch(committed, adopter)
+    real = ticket.ledger_read
+    calls = {"n": 0}
+
+    def first_fails(repo: Path) -> list[dict]:  # the first member's _branches_to_clear
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise StorageReadError("ledger unreadable")
+        return real(repo)
+    monkeypatch.setattr(ticket, "ledger_read", first_fails)
+    _deliver_batch(committed, members, monkeypatch)
+    adopted = f"ticket/{members[adopter]['slug'][:4]}-impl"
+    # One member's ledger error keeps only its own adopted branch's entries.
+    expected = {"ticket/other", adopted} if adopter == 0 else {"ticket/other"}
+    assert {e.branch for e in retired_tests.load(t)} == expected
+    err = capsys.readouterr().err
+    assert "ledger unreadable" in err
+    assert members[0]["slug"] in err and members[1]["slug"] not in err
 
 
 # ── FR-8: migration keeps branch lines ──────────────────────────────────────
