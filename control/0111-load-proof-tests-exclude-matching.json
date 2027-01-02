@@ -50,5 +50,18 @@
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
  "obsolete": [],
- "pending": null
+ "pending": {
+  "docs": {
+   "critic-findings.md": {
+    "chunks": [
+     null
+    ],
+    "digest": "a396723a708c1916188e9a5ea15bdb05a3998906f15182b602a68a3dd416167b",
+    "parts": [
+     "a396723a708c1916188e9a5ea15bdb05a3998906f15182b602a68a3dd416167b"
+    ]
+   }
+  },
+  "owner": "bradleysmock@gmail.com:9d0e31a8"
+ }
 }
