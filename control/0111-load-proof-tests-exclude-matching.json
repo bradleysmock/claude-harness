@@ -7,11 +7,11 @@
  "docs": {
   "critic-findings.md": {
    "chunks": [
-    8294101196
+    8294155269
    ],
-   "digest": "e4ad76a02fe6a9d04d0119fa9f33acd296b7314bc785b4860936d62aeaaa0654",
+   "digest": "a396723a708c1916188e9a5ea15bdb05a3998906f15182b602a68a3dd416167b",
    "parts": [
-    "e4ad76a02fe6a9d04d0119fa9f33acd296b7314bc785b4860936d62aeaaa0654"
+    "a396723a708c1916188e9a5ea15bdb05a3998906f15182b602a68a3dd416167b"
    ]
   },
   "problem.md": {
@@ -49,19 +49,8 @@
  },
  "issue": 136,
  "key": "3b5449462e6e4fd2ba08a994d78befe4",
- "obsolete": [],
- "pending": {
-  "docs": {
-   "critic-findings.md": {
-    "chunks": [
-     8294155269
-    ],
-    "digest": "a396723a708c1916188e9a5ea15bdb05a3998906f15182b602a68a3dd416167b",
-    "parts": [
-     "a396723a708c1916188e9a5ea15bdb05a3998906f15182b602a68a3dd416167b"
-    ]
-   }
-  },
-  "owner": "bradleysmock@gmail.com:9d0e31a8"
- }
+ "obsolete": [
+  8294101196
+ ],
+ "pending": null
 }
